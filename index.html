@@ -1,1 +1,177 @@
-.
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#101522">
+<title>Chatly AI</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#101522;color:#f5f6ff;font-family:Arial,sans-serif;min-height:100vh}
+header{height:65px;padding:0 20px;display:flex;align-items:center;justify-content:space-between;background:#171f30;border-bottom:1px solid #303b55}
+.logo{font-size:23px;font-weight:bold;color:#a6b3ff}
+.status{font-size:12px;color:#aab5cd}
+main{max-width:850px;margin:auto;padding:20px;display:flex;flex-direction:column;height:calc(100vh - 65px)}
+.top{background:#1a2233;border:1px solid #303b55;border-radius:15px;padding:14px;margin-bottom:15px}
+.top strong{display:block;margin-bottom:7px}
+.top p{margin:0;color:#aab5cd;font-size:13px;overflow-wrap:anywhere}
+#messages{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:12px;padding:5px 0 20px}
+.message{padding:13px 16px;border-radius:15px;max-width:85%;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere}
+.user{align-self:flex-end;background:#596bd0;color:white}
+.ai{align-self:flex-start;background:#202b40;border:1px solid #35435e}
+.who{font-size:11px;opacity:.7;margin-bottom:5px}
+.composer{display:flex;gap:9px;padding-top:12px;border-top:1px solid #303b55}
+textarea{flex:1;resize:none;min-height:52px;max-height:130px;padding:15px;border-radius:13px;border:1px solid #3a4762;background:#1a2233;color:white;font:16px Arial;outline:none}
+button{border:0;border-radius:12px;padding:13px 18px;background:#7588ff;color:white;font-weight:bold;cursor:pointer}
+button:disabled{opacity:.5;cursor:wait}
+.tools{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+.tools button{background:#303b55;font-size:12px}
+#typing{font-size:12px;color:#aab5cd;padding:5px;min-height:22px}
+@media(max-width:500px){main{padding:12px}.message{max-width:94%}.composer{gap:6px}button{padding:12px}}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">Chatly AI ✦</div>
+  <div class="status" id="status">Проверяем Qwen...</div>
+</header>
+<main>
+  <section class="top">
+    <strong>Локальный интеллект · Qwen 2.5 0.5B</strong>
+    <p id="connection">Проверяем соединение с локальным сервером на этом компьютере...</p>
+    <div class="tools">
+      <button id="check" type="button">Проверить подключение</button>
+      <button id="clear" type="button">Очистить чат</button>
+    </div>
+  </section>
+  <div id="messages" aria-live="polite"></div>
+  <div id="typing"></div>
+  <div class="composer">
+    <textarea id="prompt" placeholder="Напиши сообщение..." rows="1" aria-label="Сообщение"></textarea>
+    <button id="send" type="button" aria-label="Отправить">➤</button>
+  </div>
+</main>
+<script>
+(() => {
+  // localhost означает компьютер, на котором открыт браузер.
+  const API = "http://localhost:8080/v1";
+  const messagesEl = document.getElementById("messages");
+  const promptInput = document.getElementById("prompt");
+  const sendButton = document.getElementById("send");
+  const statusText = document.getElementById("status");
+  const connectionText = document.getElementById("connection");
+  const typing = document.getElementById("typing");
+  let modelId = "local-model";
+  let history = [];
+
+  function saveHistory() {
+    try { localStorage.setItem("chatly_ai_history", JSON.stringify(history)); } catch (_) {}
+  }
+
+  function addMessage(role, text) {
+    const item = document.createElement("div");
+    item.className = "message " + (role === "user" ? "user" : "ai");
+    const who = document.createElement("div");
+    who.className = "who";
+    who.textContent = role === "user" ? "Ты" : "Chatly AI · Qwen";
+    const content = document.createElement("div");
+    content.textContent = text;
+    item.append(who, content);
+    messagesEl.appendChild(item);
+    messagesEl.scrollTop = messagesEl.scrollHeight;
+  }
+
+  function renderHistory() {
+    messagesEl.replaceChildren();
+    history.forEach(m => addMessage(m.role, m.content));
+  }
+
+  async function checkConnection() {
+    statusText.textContent = "Проверяем...";
+    statusText.style.color = "#aab5cd";
+    connectionText.textContent = "Обращаемся к http://localhost:8080 ...";
+    try {
+      const response = await fetch(API + "/models");
+      if (!response.ok) throw new Error("HTTP " + response.status);
+      const data = await response.json();
+      if (data.data && data.data[0] && data.data[0].id) modelId = data.data[0].id;
+      statusText.textContent = "● Qwen онлайн";
+      statusText.style.color = "#55d99a";
+      connectionText.textContent = "Сервер найден. Модель: " + modelId;
+      return true;
+    } catch (error) {
+      statusText.textContent = "● Нет соединения";
+      statusText.style.color = "#ff8585";
+      connectionText.textContent = "Не удалось связаться с Qwen: " + error.message +
+        ". Убедись, что Start-Qwen-Server.bat запущен и окно сервера не закрыто.";
+      return false;
+    }
+  }
+
+  async function sendMessage() {
+    const text = promptInput.value.trim();
+    if (!text || sendButton.disabled) return;
+    promptInput.value = "";
+    history.push({ role: "user", content: text });
+    addMessage("user", text);
+    saveHistory();
+    sendButton.disabled = true;
+    typing.textContent = "Qwen думает...";
+    try {
+      const response = await fetch(API + "/chat/completions", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          model: modelId,
+          messages: [
+            { role: "system", content: "Ты Chatly AI — дружелюбный русскоязычный помощник. Отвечай на русском языке, понятно и по существу." },
+            ...history.slice(-20)
+          ],
+          temperature: 0.7,
+          max_tokens: 256,
+          stream: false
+        })
+      });
+      if (!response.ok) throw new Error("HTTP " + response.status + ": " + (await response.text()).slice(0, 400));
+      const data = await response.json();
+      const answer = data.choices?.[0]?.message?.content?.trim();
+      if (!answer) throw new Error("Модель вернула пустой ответ.");
+      history.push({ role: "assistant", content: answer });
+      addMessage("assistant", answer);
+      saveHistory();
+    } catch (error) {
+      addMessage("assistant", "Не удалось получить ответ от Qwen. " + error.message +
+        "\nПроверь, что сервер запущен. Если в ошибке есть CORS или Failed to fetch, пришли её мне.");
+    } finally {
+      sendButton.disabled = false;
+      typing.textContent = "";
+      promptInput.focus();
+    }
+  }
+
+  sendButton.addEventListener("click", sendMessage);
+  promptInput.addEventListener("keydown", event => {
+    if (event.key === "Enter" && !event.shiftKey) {
+      event.preventDefault();
+      sendMessage();
+    }
+  });
+  document.getElementById("check").addEventListener("click", checkConnection);
+  document.getElementById("clear").addEventListener("click", () => {
+    history = [];
+    saveHistory();
+    messagesEl.replaceChildren();
+  });
+
+  try {
+    const saved = JSON.parse(localStorage.getItem("chatly_ai_history") || "[]");
+    if (Array.isArray(saved)) history = saved.filter(m =>
+      m && (m.role === "user" || m.role === "assistant") && typeof m.content === "string"
+    );
+  } catch (_) {}
+  renderHistory();
+  checkConnection();
+})();
+</script>
+</body>
+</html>
