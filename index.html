@@ -148,7 +148,7 @@ button,input,textarea{font:inherit}button{cursor:pointer;color:inherit;border:0}
   const node=addMessage("assistant",(modelId==="qwen"?"Qwen":"TinyLlama")+" отвечает…");
   controller=new AbortController();
   let timedOut=false;
-  const timeoutId=setTimeout(()=>{timedOut=true;controller?.abort();},modelId==="tinyllama"?300000:120000);
+  const timeoutId=setTimeout(()=>{timedOut=true;controller?.abort();},300000);
   try{
    await systemPromptReady;
    const selectedApi=apiForModel(modelId);
@@ -185,7 +185,7 @@ button,input,textarea{font:inherit}button{cursor:pointer;color:inherit;border:0}
    setStatus((modelId==="qwen"?"Qwen":"TinyLlama")+" ответила","ok");
   }catch(e){
    const isMixedContent=window.location.protocol==="https:"&&/^http:\/\//i.test(apiForModel(modelId));
-   const message=timedOut?"Превышено время ожидания (5 минут для TinyLlama, 2 минуты для Qwen). Проверь окно сервера и попробуй ещё раз.":e.name==="AbortError"?"Генерация остановлена.":(e instanceof TypeError&&/fetch/i.test(e.message))?(isMixedContent?"Браузер не смог выполнить запрос с HTTPS-страницы к HTTP-серверу локальной сети. Нужен HTTPS-туннель к компьютеру; простой перезапуск модели это не исправит. Адрес сервера сейчас: "+apiForModel(modelId):"Не удалось связаться с сервером. Проверь адрес API, доступность компьютера и настройки CORS. Адрес: "+apiForModel(modelId)):"Ошибка: "+(e.message||String(e));
+   const message=timedOut?"Превышено время ожидания (5 минут). Проверь окно сервера выбранной модели и попробуй ещё раз.":e.name==="AbortError"?"Генерация остановлена.":(e instanceof TypeError&&/fetch/i.test(e.message))?(isMixedContent?"Браузер не смог выполнить запрос с HTTPS-страницы к HTTP-серверу локальной сети. Нужен HTTPS-туннель к компьютеру; простой перезапуск модели это не исправит. Адрес сервера сейчас: "+apiForModel(modelId):"Не удалось связаться с сервером. Проверь адрес API, доступность компьютера и настройки CORS. Адрес: "+apiForModel(modelId)):"Ошибка: "+(e.message||String(e));
    const managerMessage="ИИ не ответила. Попробуйте другую модель или проверьте подключение к интернету и доступность сервера.\n\nПодробности: "+message;
    node.textContent="";
    const managerNode=addMessage("manager",managerMessage);
