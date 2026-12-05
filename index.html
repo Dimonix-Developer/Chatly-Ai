@@ -67,7 +67,7 @@ button,input,textarea{font:inherit}button{cursor:pointer;color:inherit;border:0}
 <main class="main">
   <header class="topbar">
     <div class="top-left"><button class="icon-btn" id="menuToggle" aria-label="Открыть меню">☰</button><div><div class="model-name">Chatly AI</div><select id="modelSelect" aria-label="Выбрать модель" title="Выбрать доступную модель"><option value="qwen">⚡ Qwen 2.5 0.5B · проверка…</option><option value="tinyllama">🐢 TinyLlama 1.1B · проверка…</option></select></div></div>
-    <div class="status" id="status">● Проверяем сервер…</div>
+    <button class="icon-btn" id="imageGeneratorTop" type="button" title="Открыть генератор изображений" aria-label="Открыть генератор изображений">🎨</button><div class="status" id="status">● Проверяем сервер…</div>
   </header>
   <section class="content">
     <div class="welcome" id="welcome"><div class="welcome-mark">✦</div><h1>Чем займёмся сегодня?</h1><p>Задай вопрос, попроси объяснить тему или помоги себе разобраться в новой идее.</p></div>
@@ -437,6 +437,7 @@ button,input,textarea{font:inherit}button{cursor:pointer;color:inherit;border:0}
   finally{button.disabled=false;}
  }
  $("imageGeneratorOpen").onclick=showImageMode;
+ $("imageGeneratorTop").onclick=showImageMode;
  $("imageBack").onclick=showChatMode;
  $("imageGenerate").onclick=generateImage;
 
