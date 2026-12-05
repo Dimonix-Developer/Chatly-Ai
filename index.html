@@ -150,13 +150,17 @@ button,input,textarea{font:inherit}button{cursor:pointer;color:inherit;border:0}
   const startedAt=Date.now();
   let receivedText=false;
   const progressTimer=setInterval(()=>{
-   if(receivedText)return;
-   const seconds=Math.floor((Date.now()-startedAt)/1000);
-   const progressText=activeModelName+" обрабатывает запрос… ("+seconds+" сек)";
-   node.textContent=progressText;
-   setStatus(progressText);
+   const seconds=((Date.now()-startedAt)/1000).toFixed(1);
+   if(receivedText){
+    const approxTokens=Math.max(1,Math.round(node.textContent.length/4));
+    setStatus(activeModelName+" печатает ответ · ~"+approxTokens+" токенов · "+seconds+" сек");
+   }else{
+    const progressText=activeModelName+" обрабатывает запрос… ("+seconds+" сек)";
+    node.textContent=progressText;
+    setStatus(progressText);
+   }
   },500);
-  setStatus(activeModelName+" обрабатывает запрос… (0 сек)");
+  setStatus(activeModelName+" · подключение к серверу…");
   controller=new AbortController();
   let timedOut=false;
   const timeoutId=setTimeout(()=>{timedOut=true;controller?.abort();},300000);
@@ -185,6 +189,8 @@ button,input,textarea{font:inherit}button{cursor:pointer;color:inherit;border:0}
     const errorText=await response.text();
     throw Error("HTTP "+response.status+": "+errorText.slice(0,500));
    }
+   node.textContent=activeModelName+" получил подключение · ждём первый фрагмент ответа…";
+   setStatus(activeModelName+" · ждём первый фрагмент ответа…");
    let answer="";
    if(true){
     setStatus((modelId==="qwen"?"Qwen":"TinyLlama")+" обрабатывает запрос…");
@@ -207,7 +213,9 @@ button,input,textarea{font:inherit}button{cursor:pointer;color:inherit;border:0}
       receivedText=true;
       node.textContent=answer;
       $("messages").scrollTop=$("messages").scrollHeight;
-      setStatus((modelId==="qwen"?"Qwen":"TinyLlama")+" печатает ответ…");
+      const elapsed=((Date.now()-startedAt)/1000).toFixed(1);
+      const approxTokens=Math.max(1,Math.round(answer.length/4));
+      setStatus(activeModelName+" печатает ответ · ~"+approxTokens+" токенов · "+elapsed+" сек");
      }
      return false;
     };
