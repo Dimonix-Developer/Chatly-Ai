@@ -87,7 +87,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
             results = []
             for item in data.get("query", {}).get("search", []):
                 snippet = re.sub(r"<[^>]+>", " ", item.get("snippet", ""))
-                snippet = re.sub(r"\\s+", " ", html.unescape(snippet)).strip()
+                snippet = re.sub(r"\s+", " ", html.unescape(snippet)).strip()
                 title = item.get("title", "")
                 page = "https://ru.wikipedia.org/wiki/" + urllib.parse.quote(title.replace(" ", "_"))
                 results.append({"title": title, "snippet": snippet, "url": page})
