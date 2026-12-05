@@ -54,7 +54,7 @@ button:disabled{opacity:.5;cursor:wait}
 <script>
 (() => {
   // localhost означает компьютер, на котором открыт браузер.
-  const API = "http://localhost:8080/v1";
+  const API = "http://192.168.0.136:8080/v1";
   const messagesEl = document.getElementById("messages");
   const promptInput = document.getElementById("prompt");
   const sendButton = document.getElementById("send");
@@ -89,7 +89,7 @@ button:disabled{opacity:.5;cursor:wait}
   async function checkConnection() {
     statusText.textContent = "Проверяем...";
     statusText.style.color = "#aab5cd";
-    connectionText.textContent = "Обращаемся к http://localhost:8080 ...";
+    connectionText.textContent = "Обращаемся к http://192.168.0.136:8080 ...";
     try {
       const response = await fetch(API + "/models");
       if (!response.ok) throw new Error("HTTP " + response.status);
