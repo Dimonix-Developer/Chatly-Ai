@@ -145,7 +145,7 @@ button,input,textarea{font:inherit}button{cursor:pointer;color:inherit;border:0}
   busy=true;
   $("sendBtn").classList.add("hidden");
   $("stopBtn").classList.remove("hidden");
-  const node=addMessage("assistant",(modelId==="qwen"?"Qwen обрабатывает запрос…":"TinyLlama отвечает…"));\n  if(modelId==="qwen")setStatus("Qwen обрабатывает запрос…");
+  const node=addMessage("assistant",(modelId==="qwen"?"Qwen":"TinyLlama")+" обрабатывает запрос…");\n  setStatus((modelId==="qwen"?"Qwen":"TinyLlama")+" обрабатывает запрос…");
   controller=new AbortController();
   let timedOut=false;
   const timeoutId=setTimeout(()=>{timedOut=true;controller?.abort();},300000);
@@ -167,7 +167,7 @@ button,input,textarea{font:inherit}button{cursor:pointer;color:inherit;border:0}
      ],
      temperature,
      max_tokens:modelId==="tinyllama"?Math.min(maxTokens,96):maxTokens,
-     stream:modelId==="qwen"
+     stream:true
     })
    });
    if(!response.ok){
@@ -175,8 +175,8 @@ button,input,textarea{font:inherit}button{cursor:pointer;color:inherit;border:0}
     throw Error("HTTP "+response.status+": "+errorText.slice(0,500));
    }
    let answer="";
-   if(modelId==="qwen"){
-    setStatus("Qwen обрабатывает запрос…");
+   if(true){
+    setStatus((modelId==="qwen"?"Qwen":"TinyLlama")+" обрабатывает запрос…");
     if(!response.body)throw Error("Браузер не поддерживает потоковый ответ.");
     const reader=response.body.getReader();
     const decoder=new TextDecoder();
@@ -195,7 +195,7 @@ button,input,textarea{font:inherit}button{cursor:pointer;color:inherit;border:0}
       answer+=String(part);
       node.textContent=answer;
       $("messages").scrollTop=$("messages").scrollHeight;
-      setStatus("Qwen печатает ответ…");
+      setStatus((modelId==="qwen"?"Qwen":"TinyLlama")+" печатает ответ…");
      }
      return false;
     };
