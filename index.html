@@ -29,7 +29,7 @@ button,input,textarea{font:inherit}button{cursor:pointer;color:inherit;border:0}
 .content{width:min(850px,100%);margin:0 auto;flex:1;min-height:0;display:flex;flex-direction:column;padding:0 24px}
 .welcome{margin:auto;text-align:center;max-width:570px;padding:28px 10px}.welcome-mark{font-size:42px;color:var(--accent)}.welcome h1{font-size:28px;margin:12px 0 8px;letter-spacing:-.7px}.welcome p{color:var(--muted);line-height:1.55;margin:0}
 .messages{flex:1;overflow:auto;padding:28px 0 20px;display:flex;flex-direction:column;gap:24px}
-.message{display:flex;gap:12px;align-items:flex-start;line-height:1.65;min-width:0}.avatar{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;flex-shrink:0;background:#292b36;color:var(--accent);font-weight:700;font-size:12px}.message.user .avatar{background:#343746;color:#fff}.message.manager .avatar{background:#4a3b20;color:#ffd36a}.message.manager .message-role{color:#ffd36a}.message-body{min-width:0;flex:1;overflow-wrap:anywhere}.message-role{font-size:12px;color:var(--muted);margin:2px 0 5px}.message-text{white-space:pre-wrap}.message-actions{display:flex;gap:5px;margin-top:8px}.message-actions button{background:transparent;color:var(--muted);font-size:12px;padding:5px 8px;border-radius:7px}.message-actions button:hover{background:var(--panel2);color:var(--text)}
+.message{display:flex;gap:12px;align-items:flex-start;line-height:1.65;min-width:0}.avatar{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;flex-shrink:0;background:#292b36;color:var(--accent);font-weight:700;font-size:12px}.message.user .avatar{background:#343746;color:#fff}.message.manager .avatar{background:#4a3b20;color:#ffd36a}.message.manager .message-role{color:#ffd36a}.message-body{min-width:0;flex:1;overflow-wrap:anywhere}.message-role{font-size:12px;color:var(--muted);margin:2px 0 5px}.message-text{white-space:pre-wrap}.message-text.streaming::after{content:"▋";display:inline-block;margin-left:2px;color:var(--accent);animation:stream-caret .85s steps(2,end) infinite}@keyframes stream-caret{0%,49%{opacity:1}50%,100%{opacity:0}}.message-actions{display:flex;gap:5px;margin-top:8px}.message-actions button{background:transparent;color:var(--muted);font-size:12px;padding:5px 8px;border-radius:7px}.message-actions button:hover{background:var(--panel2);color:var(--text)}
 .composer-wrap{padding:10px 0 18px}.composer{border:1px solid #41434e;background:#202229;border-radius:19px;padding:10px 12px 8px;box-shadow:0 8px 30px #0002}
 #prompt{display:block;width:100%;resize:none;max-height:180px;min-height:42px;background:transparent;color:var(--text);border:0;outline:0;padding:8px 5px;line-height:1.5}
 .composer-bottom{display:flex;align-items:center;justify-content:space-between;gap:8px}.composer-hint{font-size:11px;color:var(--muted);padding-left:5px}.composer-actions{display:flex;gap:7px;align-items:center}
@@ -192,6 +192,21 @@ button,input,textarea{font:inherit}button{cursor:pointer;color:inherit;border:0}
    node.textContent=activeModelName+" получил подключение · ждём первый фрагмент ответа…";
    setStatus(activeModelName+" · ждём первый фрагмент ответа…");
    let answer="";
+   let renderedAnswer="";
+   let animationFrame=0;
+   node.classList.add("streaming");
+   const animateStream=()=>{
+    animationFrame=0;
+    const remaining=answer.length-renderedAnswer.length;
+    if(remaining>0){
+     const step=Math.max(1,Math.min(18,Math.ceil(remaining*0.22)));
+     renderedAnswer+=answer.slice(renderedAnswer.length,renderedAnswer.length+step);
+     node.textContent=renderedAnswer;
+     $("messages").scrollTop=$("messages").scrollHeight;
+    }
+    if(renderedAnswer.length<answer.length)animationFrame=requestAnimationFrame(animateStream);
+   };
+   const queueStreamRender=()=>{if(!animationFrame)animationFrame=requestAnimationFrame(animateStream);};
    if(true){
     setStatus((modelId==="qwen"?"Qwen":"TinyLlama")+" обрабатывает запрос…");
     if(!response.body)throw Error("Браузер не поддерживает потоковый ответ.");
@@ -211,8 +226,7 @@ button,input,textarea{font:inherit}button{cursor:pointer;color:inherit;border:0}
      if(part){
       answer+=String(part);
       receivedText=true;
-      node.textContent=answer;
-      $("messages").scrollTop=$("messages").scrollHeight;
+      queueStreamRender();
       const elapsed=((Date.now()-startedAt)/1000).toFixed(1);
       const approxTokens=Math.max(1,Math.round(answer.length/4));
       setStatus(activeModelName+" печатает ответ · ~"+approxTokens+" токенов · "+elapsed+" сек");
@@ -241,6 +255,10 @@ button,input,textarea{font:inherit}button{cursor:pointer;color:inherit;border:0}
    }
    answer=answer.trim();
    if(!answer)throw Error("Сервер завершил генерацию, но не прислал текст ответа.");
+   if(animationFrame)cancelAnimationFrame(animationFrame);
+   node.textContent=answer;
+   node.classList.remove("streaming");
+   $("messages").scrollTop=$("messages").scrollHeight;
    c.messages.push({role:"assistant",content:answer});
    c.updated=Date.now();
    persist();
@@ -250,6 +268,8 @@ button,input,textarea{font:inherit}button{cursor:pointer;color:inherit;border:0}
    const isMixedContent=window.location.protocol==="https:"&&/^http:\/\//i.test(apiForModel(modelId));
    const message=timedOut?"Превышено время ожидания (5 минут). Проверь окно сервера выбранной модели и попробуй ещё раз.":e.name==="AbortError"?"Генерация остановлена.":(e instanceof TypeError&&/fetch/i.test(e.message))?(isMixedContent?"Браузер не смог выполнить запрос с HTTPS-страницы к HTTP-серверу локальной сети. Нужен HTTPS-туннель к компьютеру; простой перезапуск модели это не исправит. Адрес сервера сейчас: "+apiForModel(modelId):"Не удалось связаться с сервером. Проверь адрес API, доступность компьютера и настройки CORS. Адрес: "+apiForModel(modelId)):"Ошибка: "+(e.message||String(e));
    const managerMessage="ИИ не ответила. Попробуйте другую модель или проверьте подключение к интернету и доступность сервера.\n\nПодробности: "+message;
+   if(animationFrame)cancelAnimationFrame(animationFrame);
+   node.classList.remove("streaming");
    node.textContent="";
    const managerNode=addMessage("manager",managerMessage);
    c.messages.push({role:"manager",content:managerMessage});
