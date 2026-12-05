@@ -181,7 +181,7 @@ button,input,textarea{font:inherit}button{cursor:pointer;color:inherit;border:0}
     researchText.textContent="Chatly ищет информацию в интернете…";
     setStatus("Chatly · поиск информации…");
     try{
-     const searchUrl=selectedApi.replace(/\\/v1$/,"")+"/search?q="+encodeURIComponent(value);
+     const searchUrl=selectedApi.replace(/\/v1$/,"")+"/search?q="+encodeURIComponent(value);
      const searchResponse=await fetch(searchUrl,{headers:headersForModel(modelId),signal:controller.signal,cache:"no-store"});
      if(!searchResponse.ok)throw Error("Поиск недоступен: HTTP "+searchResponse.status);
      const searchData=await searchResponse.json();
