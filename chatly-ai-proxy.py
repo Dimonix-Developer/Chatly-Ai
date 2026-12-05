@@ -3,6 +3,9 @@ import json
 import secrets
 import urllib.error
 import urllib.request
+import urllib.parse
+import re
+import html
 from pathlib import Path
 from hmac import compare_digest
 
@@ -61,6 +64,44 @@ class Handler(http.server.BaseHTTPRequestHandler):
     def do_POST(self):
         self.forward()
 
+    def search_web(self, query):
+        if not query or len(query) > 400:
+            self.reply(400, json.dumps({"error": "Введите запрос длиной до 400 символов"}).encode("utf-8"), "application/json; charset=utf-8")
+            return
+        try:
+            params = urllib.parse.urlencode({
+                "action": "query",
+                "list": "search",
+                "srsearch": query,
+                "srlimit": "5",
+                "srprop": "snippet",
+                "format": "json",
+                "utf8": "1",
+            })
+            request = urllib.request.Request(
+                "https://ru.wikipedia.org/w/api.php?" + params,
+                headers={"User-Agent": "ChatlyAI/1.0 (web search assistant)"},
+            )
+            with urllib.request.urlopen(request, timeout=18) as response:
+                data = json.loads(response.read().decode("utf-8"))
+            results = []
+            for item in data.get("query", {}).get("search", []):
+                snippet = re.sub(r"<[^>]+>", " ", item.get("snippet", ""))
+                snippet = re.sub(r"\\s+", " ", html.unescape(snippet)).strip()
+                title = item.get("title", "")
+                page = "https://ru.wikipedia.org/wiki/" + urllib.parse.quote(title.replace(" ", "_"))
+                results.append({"title": title, "snippet": snippet, "url": page})
+            payload = json.dumps({
+                "query": query,
+                "provider": "Wikipedia",
+                "count": len(results),
+                "results": results,
+            }, ensure_ascii=False).encode("utf-8")
+            self.reply(200, payload, "application/json; charset=utf-8")
+        except Exception as error:
+            payload = json.dumps({"error": "Не удалось выполнить поиск", "detail": str(error)}, ensure_ascii=False).encode("utf-8")
+            self.reply(502, payload, "application/json; charset=utf-8")
+
     def forward(self):
         origin = self.headers.get("Origin", "")
         if origin and origin != ORIGIN:
@@ -78,7 +119,12 @@ class Handler(http.server.BaseHTTPRequestHandler):
             self.reply(404, b"Unknown route")
             return
 
-        suffix = self.path[len(route):] or "/"
+        parsed_path = urllib.parse.urlsplit(self.path)
+        suffix = parsed_path.path[len(route):] or "/"
+        if suffix == "/search" and self.command == "GET":
+            query = urllib.parse.parse_qs(parsed_path.query).get("q", [""])[0].strip()
+            self.search_web(query)
+            return
         if not suffix.startswith("/v1/") and suffix != "/v1":
             self.reply(404, b"Only /v1 API routes are allowed")
             return
