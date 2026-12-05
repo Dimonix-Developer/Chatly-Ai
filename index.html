@@ -73,7 +73,10 @@ button,input,textarea{font:inherit}button{cursor:pointer;color:inherit;border:0}
 <div class="overlay" id="settingsOverlay">
  <section class="modal" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
   <div class="modal-head"><h2 id="settingsTitle">Настройки Chatly AI</h2><button class="modal-x" id="settingsX" type="button" aria-label="Закрыть окно">×</button></div>
-  <label class="field"><span>Адрес TinyLlama (Qwen автоматически использует порт 8081)</span><input id="apiInput" type="url" placeholder="http://192.168.0.136:8080/v1"></label>
+  <label class="field"><span>Адрес TinyLlama API (заканчивается на /v1)</span><input id="apiTinyInput" type="url" placeholder="https://адрес-туннеля/v1"></label>
+  <label class="field"><span>Адрес Qwen API (заканчивается на /v1)</span><input id="apiQwenInput" type="url" placeholder="https://адрес-второго-туннеля/v1"></label>
+  <label class="field"><span>Ключ API TinyLlama (если включена защита)</span><input id="keyTinyInput" type="password" autocomplete="off"></label>
+  <label class="field"><span>Ключ API Qwen (если включена защита)</span><input id="keyQwenInput" type="password" autocomplete="off"></label>
   <label class="field"><span>Температура ответа (0–2)</span><input id="temperatureInput" type="number" min="0" max="2" step="0.1"></label>
   <label class="field"><span>Желаемая длина ответа (токены)</span><input id="tokensInput" type="number" min="32" step="32" placeholder="Например, 512"></label>
   <div class="modal-actions"><button id="settingsCancel">Закрыть</button><button class="primary" id="settingsSave">Сохранить</button></div>
@@ -83,8 +86,13 @@ button,input,textarea{font:inherit}button{cursor:pointer;color:inherit;border:0}
 (() => {
  const $=id=>document.getElementById(id);
  const DEFAULT_API="http://192.168.0.136:8080/v1";
- let api=localStorage.getItem("chatly_ai_api")||DEFAULT_API;
- const apiForModel=id=>id==="qwen"?api.replace(/:8080(?=\/v1$)/,":8081"):api;
+ const oldApi=localStorage.getItem("chatly_ai_api")||DEFAULT_API;
+ let apiTiny=localStorage.getItem("chatly_ai_api_tiny")||oldApi;
+ let apiQwen=localStorage.getItem("chatly_ai_api_qwen")||oldApi.replace(/:8080(?=\/v1$)/,":8081");
+ let keyTiny=localStorage.getItem("chatly_ai_key_tiny")||"";
+ let keyQwen=localStorage.getItem("chatly_ai_key_qwen")||"";
+ const apiForModel=id=>id==="qwen"?apiQwen:apiTiny;
+ const headersForModel=id=>{const key=id==="qwen"?keyQwen:keyTiny;return key?{"Content-Type":"application/json","Authorization":"Bearer "+key}:{"Content-Type":"application/json"};};
  const modelNames={qwen:"⚡ Qwen 2.5 0.5B",tinyllama:"🐢 TinyLlama 1.1B"};
  let serverStates={qwen:false,tinyllama:false};
  let temperature=Number(localStorage.getItem("chatly_ai_temperature")||"0.7");
@@ -105,7 +113,7 @@ button,input,textarea{font:inherit}button{cursor:pointer;color:inherit;border:0}
  async function check(){
   setStatus("Проверяем оба сервера…");
   const checks=await Promise.all(["qwen","tinyllama"].map(async id=>{
-   try{const r=await fetch(apiForModel(id)+"/models",{cache:"no-store"});if(!r.ok)throw Error("HTTP "+r.status);const d=await r.json();return [id,Array.isArray(d.data)&&d.data.length>0];}
+   try{const r=await fetch(apiForModel(id)+"/models",{cache:"no-store",headers:headersForModel(id)});if(!r.ok)throw Error("HTTP "+r.status);const d=await r.json();return [id,Array.isArray(d.data)&&d.data.length>0];}
    catch{return [id,false];}
   }));
   checks.forEach(([id,ok])=>serverStates[id]=ok);
@@ -146,7 +154,7 @@ button,input,textarea{font:inherit}button{cursor:pointer;color:inherit;border:0}
    const selectedApi=apiForModel(modelId);
    const response=await fetch(selectedApi+"/chat/completions",{
     method:"POST",
-    headers:{"Content-Type":"application/json"},
+    headers:headersForModel(modelId),
     signal:controller.signal,
     body:JSON.stringify({
      model:"local-model",
@@ -196,9 +204,9 @@ button,input,textarea{font:inherit}button{cursor:pointer;color:inherit;border:0}
  }
  $("chatlyLogin").onclick=()=>{const returnUrl=encodeURIComponent(window.location.href);window.location.href="https://dimonix-developer.github.io/chatly-id/?returnUrl="+returnUrl;};
  $("modelSelect").addEventListener("change",e=>{if(!e.target.value)return;modelId=e.target.value;localStorage.setItem("chatly_ai_model",modelId);setStatus((modelId==="qwen"?"Qwen":"TinyLlama")+" · порт "+(modelId==="qwen"?"8081":"8080")+(serverStates[modelId]?" готова":" · сервер не отвечает"),serverStates[modelId]?"ok":"bad");});$("newChat").onclick=newChat;$("sendBtn").onclick=send;$("stopBtn").onclick=()=>controller?.abort();$("searchChats").oninput=renderList;$("menuToggle").onclick=()=>$("sidebar").classList.toggle("open");$("connectionCheck").onclick=check;
- $("settingsOpen").onclick=()=>{$("apiInput").value=api;$("temperatureInput").value=temperature;$("tokensInput").value=maxTokens;$("settingsOverlay").classList.add("open");};
+ $("settingsOpen").onclick=()=>{$("apiTinyInput").value=apiTiny;$("apiQwenInput").value=apiQwen;$("keyTinyInput").value=keyTiny;$("keyQwenInput").value=keyQwen;$("temperatureInput").value=temperature;$("tokensInput").value=maxTokens;$("settingsOverlay").classList.add("open");};
  const closeSettings=()=>$("settingsOverlay").classList.remove("open");$("settingsCancel").onclick=closeSettings;$("settingsX").onclick=closeSettings;$("settingsOverlay").onclick=e=>{if(e.target===$("settingsOverlay"))closeSettings();};document.addEventListener("keydown",e=>{if(e.key==="Escape")closeSettings();});
- $("settingsSave").onclick=()=>{const v=$("apiInput").value.trim().replace(/\/+$/,"");const t=Number($("temperatureInput").value),n=Number($("tokensInput").value);if(!/^https?:\/\/.+\/v1$/.test(v)){alert("Укажи адрес сервера, заканчивающийся на /v1");return;}if(!Number.isFinite(t)||t<0||t>2||!Number.isSafeInteger(n)||n<32){alert("Температура должна быть от 0 до 2, а длина ответа — целым числом не меньше 32.");return;}api=v;temperature=t;maxTokens=n;localStorage.setItem("chatly_ai_api",api);localStorage.setItem("chatly_ai_temperature",String(t));localStorage.setItem("chatly_ai_tokens",String(n));$("settingsOverlay").classList.remove("open");check();};
+ $("settingsSave").onclick=()=>{const tiny=$("apiTinyInput").value.trim().replace(/\/+$/,"");const qwen=$("apiQwenInput").value.trim().replace(/\/+$/,"");const kt=$("keyTinyInput").value.trim();const kq=$("keyQwenInput").value.trim();const t=Number($("temperatureInput").value),n=Number($("tokensInput").value);if(!/^https?:\/\/.+\/v1$/.test(tiny)||!/^https?:\/\/.+\/v1$/.test(qwen)){alert("Оба адреса API должны заканчиваться на /v1.");return;}if(location.protocol==="https:"&&(!tiny.startsWith("https://")||!qwen.startsWith("https://"))){alert("На GitHub Pages оба адреса должны начинаться с https://.");return;}if(!Number.isFinite(t)||t<0||t>2||!Number.isSafeInteger(n)||n<32){alert("Проверь температуру и длину ответа.");return;}apiTiny=tiny;apiQwen=qwen;keyTiny=kt;keyQwen=kq;temperature=t;maxTokens=n;localStorage.setItem("chatly_ai_api_tiny",apiTiny);localStorage.setItem("chatly_ai_api_qwen",apiQwen);localStorage.setItem("chatly_ai_key_tiny",keyTiny);localStorage.setItem("chatly_ai_key_qwen",keyQwen);localStorage.setItem("chatly_ai_temperature",String(t));localStorage.setItem("chatly_ai_tokens",String(n));$("settingsOverlay").classList.remove("open");check();};
  $("prompt").addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();send();}});$("prompt").addEventListener("input",e=>{e.target.style.height="auto";e.target.style.height=Math.min(e.target.scrollHeight,180)+"px";});
  $("voiceBtn").onclick=()=>{const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR){alert("Голосовой ввод не поддерживается этим браузером.");return;}const rec=new SR();rec.lang="ru-RU";rec.onresult=e=>{$("prompt").value+=e.results[0][0].transcript;};rec.onerror=()=>alert("Не удалось распознать речь.");rec.start();};
  load();if(chats.length){activeId=chats[0].id;}else{const c={id:uid(),title:"Новый чат",messages:[],updated:Date.now()};chats.push(c);activeId=c.id;persist();}render();check();
