@@ -88,6 +88,8 @@ button,input,textarea{font:inherit}button{cursor:pointer;color:inherit;border:0}
  const modelNames={qwen:"⚡ Qwen 2.5 0.5B",tinyllama:"🐢 TinyLlama 1.1B"};
  let serverStates={qwen:false,tinyllama:false};
  let temperature=Number(localStorage.getItem("chatly_ai_temperature")||"0.7");
+ let systemPrompt="Ты Chatly AI — полезный, дружелюбный русскоязычный ИИ-помощник. Отвечай понятно, точно и по существу. Если не знаешь ответа, честно скажи об этом.";
+ const systemPromptReady=(async()=>{try{const r=await fetch(new URL("system-prompt.txt",location.href),{cache:"no-store"});if(!r.ok)throw Error("HTTP "+r.status);const text=await r.text();if(text.trim())systemPrompt=text.trim();}catch(e){console.warn("Не удалось загрузить system-prompt.txt, используется встроенная инструкция:",e);}})();
  let maxTokens=Number(localStorage.getItem("chatly_ai_tokens")||"512");
  let chats=[];let activeId=null;let modelId="local-model";let availableModels=[];let controller=null;let busy=false;
  const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
@@ -140,6 +142,7 @@ button,input,textarea{font:inherit}button{cursor:pointer;color:inherit;border:0}
   let timedOut=false;
   const timeoutId=setTimeout(()=>{timedOut=true;controller?.abort();},120000);
   try{
+   await systemPromptReady;
    const selectedApi=apiForModel(modelId);
    const response=await fetch(selectedApi+"/chat/completions",{
     method:"POST",
@@ -148,7 +151,7 @@ button,input,textarea{font:inherit}button{cursor:pointer;color:inherit;border:0}
     body:JSON.stringify({
      model:"local-model",
      messages:[
-      {role:"system",content:"Ты Chatly AI — полезный, дружелюбный русскоязычный ИИ-помощник. Отвечай понятно, точно и по существу. Если не знаешь ответа, честно скажи об этом."},
+      {role:"system",content:systemPrompt},
       ...c.messages.slice(-24)
      ],
      temperature,
