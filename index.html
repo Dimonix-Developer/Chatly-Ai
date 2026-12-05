@@ -145,7 +145,8 @@ button,input,textarea{font:inherit}button{cursor:pointer;color:inherit;border:0}
   busy=true;
   $("sendBtn").classList.add("hidden");
   $("stopBtn").classList.remove("hidden");
-  const node=addMessage("assistant",(modelId==="qwen"?"Qwen":"TinyLlama")+" обрабатывает запрос…");\n  setStatus((modelId==="qwen"?"Qwen":"TinyLlama")+" обрабатывает запрос…");
+  const node=addMessage("assistant",(modelId==="qwen"?"Qwen":"TinyLlama")+" обрабатывает запрос…");
+  setStatus((modelId==="qwen"?"Qwen":"TinyLlama")+" обрабатывает запрос…");
   controller=new AbortController();
   let timedOut=false;
   const timeoutId=setTimeout(()=>{timedOut=true;controller?.abort();},300000);
