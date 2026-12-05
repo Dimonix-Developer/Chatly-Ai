@@ -38,6 +38,17 @@ button,input,textarea{font:inherit}button{cursor:pointer;color:inherit;border:0}
 .disclaimer{text-align:center;color:#777b86;font-size:10px;padding:0 5px 7px}
 .overlay{position:fixed;inset:0;background:#0009;display:none;align-items:center;justify-content:center;padding:16px;z-index:5}.overlay.open{display:flex}
 .modal{width:min(440px,100%);background:#20222a;border:1px solid #41434e;border-radius:17px;padding:20px;box-shadow:0 20px 70px #0008}.modal-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px}.modal h2{font-size:18px;margin:0}.modal-x{width:34px;height:34px;flex-shrink:0;border-radius:9px;background:#30333d;color:#e8e8ed;font-size:25px;line-height:1}.modal-x:hover{background:#414550}.field{display:block;margin:13px 0}.field span{display:block;color:var(--muted);font-size:12px;margin-bottom:7px}.field input{width:100%;background:#14161c;border:1px solid var(--line);border-radius:9px;padding:11px;color:var(--text);outline:none}.modal-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:18px}.modal-actions button{padding:10px 14px;border-radius:9px;background:#363943}.modal-actions .primary{background:var(--accent);color:#171522;font-weight:700}
+
+.image-generator{width:min(760px,100%);margin:0 auto;flex:1;min-height:0;overflow:auto;padding:28px 0 24px}
+.image-card{background:linear-gradient(145deg,#222431,#1a1c24);border:1px solid #393b49;border-radius:20px;padding:20px}
+.image-title{font-size:25px;font-weight:750;margin:0 0 7px}.image-subtitle{color:var(--muted);font-size:13px;line-height:1.5;margin:0 0 20px}
+.image-prompt{width:100%;min-height:112px;resize:vertical;background:#14161c;border:1px solid #41434e;border-radius:12px;padding:13px;color:var(--text);outline:none}
+.image-options{display:flex;gap:10px;flex-wrap:wrap;margin:12px 0 16px}.image-options label{flex:1;min-width:145px;color:var(--muted);font-size:12px}.image-options select{display:block;width:100%;margin-top:6px;background:#14161c;border:1px solid var(--line);border-radius:9px;padding:10px;color:var(--text)}
+.image-generate{width:100%;padding:13px;border-radius:11px;background:var(--accent);color:#171522;font-weight:750}.image-generate:disabled{opacity:.55;cursor:wait}
+.image-progress{margin-top:14px;padding:11px 13px;border:1px solid #393746;border-radius:11px;background:#20212b;color:#c8c2ff;font-size:13px;line-height:1.5}
+.image-result{margin-top:18px;text-align:center}.image-result img{display:block;max-width:100%;max-height:65vh;margin:0 auto;border-radius:14px;border:1px solid #393b49}.image-result a{display:inline-block;margin-top:12px;color:#c8c2ff;font-size:13px}
+.image-back{background:#30333d;border-radius:9px;padding:9px 12px;margin-bottom:16px}
+
 .hidden{display:none!important}
 @media(max-width:700px){.sidebar{position:fixed;z-index:4;inset:0 auto 0 0;width:min(290px,86vw);transform:translateX(-105%);transition:transform .2s;box-shadow:15px 0 40px #0005}.sidebar.open{transform:translateX(0)}.topbar{height:56px;padding:0 12px}.content{padding:0 13px}.messages{padding-top:20px}.welcome h1{font-size:24px}.status{font-size:10px}.composer-wrap{padding-bottom:max(10px,env(safe-area-inset-bottom))}}
 </style>
@@ -51,7 +62,7 @@ button,input,textarea{font:inherit}button{cursor:pointer;color:inherit;border:0}
   <div class="section-label">Недавние</div>
   <div class="chat-list" id="chatList"></div>
   <div class="account-card hidden" id="accountCard"><div class="account-avatar" id="accountAvatar">C</div><div class="account-info"><div class="account-name" id="accountName">Chatly ID</div><div class="account-id" id="accountUsername">Аккаунт не подключён</div></div><button class="account-logout" id="accountLogout" type="button">Выйти</button></div>
-  <div class="side-bottom"><button class="side-action" id="chatlyLogin">🔐 Войти через Chatly ID</button><button class="side-action" id="settingsOpen">⚙ Настройки</button><button class="side-action" id="connectionCheck">◉ Проверить подключение</button></div>
+  <div class="side-bottom"><button class="side-action" id="chatlyLogin">🔐 Войти через Chatly ID</button><button class="side-action" id="settingsOpen">⚙ Настройки</button><button class="side-action" id="connectionCheck">◉ Проверить подключение</button><button class="side-action" id="imageGeneratorOpen">🎨 Генератор изображений</button></div>
 </aside>
 <main class="main">
   <header class="topbar">
@@ -61,7 +72,37 @@ button,input,textarea{font:inherit}button{cursor:pointer;color:inherit;border:0}
   <section class="content">
     <div class="welcome" id="welcome"><div class="welcome-mark">✦</div><h1>Чем займёмся сегодня?</h1><p>Задай вопрос, попроси объяснить тему или помоги себе разобраться в новой идее.</p></div>
     <div class="messages hidden" id="messages" aria-live="polite"></div>
-    <div class="composer-wrap">
+    <section class="image-generator hidden" id="imageGenerator">
+      <button class="image-back" id="imageBack" type="button">← Вернуться в чат</button>
+      <div class="image-card">
+        <h1 class="image-title">🎨 Chatly Image</h1>
+        <p class="image-subtitle">Создавай изображения прямо в Chatly AI. Генерация выполняется в облаке AI Horde — установка моделей не нужна.</p>
+        <textarea class="image-prompt" id="imagePrompt" maxlength="1200" placeholder="Например: уютный футуристический город на берегу моря на закате, цифровая иллюстрация…"></textarea>
+        <div class="image-options">
+          <label>Стиль
+            <select id="imageStyle">
+              <option value="">Автоматический</option>
+              <option value="photorealistic, detailed photography">Фотореализм</option>
+              <option value="anime illustration, vibrant colors">Аниме</option>
+              <option value="3D render, cinematic lighting">3D</option>
+              <option value="pixel art, retro game aesthetic">Пиксель-арт</option>
+              <option value="watercolor painting, artistic">Акварель</option>
+            </select>
+          </label>
+          <label>Формат
+            <select id="imageSize">
+              <option value="512">Квадрат 512 × 512</option>
+              <option value="768">Большой квадрат 768 × 768</option>
+            </select>
+          </label>
+        </div>
+        <button class="image-generate" id="imageGenerate" type="button">✨ Сгенерировать изображение</button>
+        <div class="image-progress hidden" id="imageProgress" role="status" aria-live="polite"></div>
+        <div class="image-result" id="imageResult"></div>
+      </div>
+      <p class="disclaimer">AI Horde использует добровольные серверы. Время ожидания зависит от очереди. Анонимные запросы имеют низкий приоритет; изображения могут передаваться для улучшения моделей.</p>
+    </section>
+    <div class="composer-wrap" id="composerWrap">
       <div class="composer">
         <textarea id="prompt" rows="1" placeholder="Напиши сообщение…" aria-label="Сообщение"></textarea>
         <div class="composer-bottom"><span class="composer-hint">Enter — отправить · Shift + Enter — новая строка</span><div class="composer-actions"><button class="round-btn" id="voiceBtn" title="Голосовой ввод" aria-label="Голосовой ввод">🎙</button><button class="round-btn send-btn" id="sendBtn" title="Отправить" aria-label="Отправить">↑</button><button class="round-btn stop-btn hidden" id="stopBtn" title="Остановить генерацию">■</button></div></div>
@@ -335,6 +376,70 @@ button,input,textarea{font:inherit}button{cursor:pointer;color:inherit;border:0}
    $("prompt").focus();
   }
  }
+
+ let imageAbort=false;
+ function showChatMode(){
+  $("imageGenerator").classList.add("hidden");
+  $("welcome").classList.toggle("hidden",!!(active()&&active().messages.length));
+  $("messages").classList.toggle("hidden",!(active()&&active().messages.length));
+  $("composerWrap")?.classList.remove("hidden");
+  $("prompt").focus();
+  document.querySelector(".model-name").textContent="Chatly AI";
+  $("modelSelect").hidden=false;
+ }
+ function showImageMode(){
+  $("welcome").classList.add("hidden");$("messages").classList.add("hidden");
+  $("composerWrap")?.classList.add("hidden");$("imageGenerator").classList.remove("hidden");
+  document.querySelector(".model-name").textContent="Chatly Image";$("modelSelect").hidden=true;
+  $("sidebar").classList.remove("open");
+ }
+ async function generateImage(){
+  const prompt=$("imagePrompt").value.trim();
+  if(!prompt){alert("Сначала напиши, какое изображение создать.");return;}
+  const button=$("imageGenerate"),progress=$("imageProgress"),result=$("imageResult");
+  button.disabled=true;imageAbort=false;result.replaceChildren();progress.classList.remove("hidden");
+  const started=Date.now();const setProgress=t=>{progress.textContent=t;};
+  const style=$("imageStyle").value;const fullPrompt=style?prompt+", "+style:prompt;
+  const clientHeaders={"Content-Type":"application/json","apikey":"0000000000","Client-Agent":"ChatlyAI:1.0:github.com/Dimonix-Developer/Chatly-Ai"};
+  try{
+   setProgress("Подключаемся к AI Horde и отправляем запрос…");
+   const submit=await fetch("https://aihorde.net/api/v2/generate/async",{method:"POST",headers:clientHeaders,body:JSON.stringify({prompt:fullPrompt,params:{width:Number($("imageSize").value),height:Number($("imageSize").value),steps:25,n:1},nsfw:false,censor_nsfw:true,shared:true,r2:true,slow_workers:true,extra_slow_workers:true})});
+   const submitData=await submit.json().catch(()=>({}));
+   if(!submit.ok)throw Error(submitData.message||submitData.errors?.[0]?.message||("AI Horde HTTP "+submit.status));
+   if(!submitData.id)throw Error("AI Horde не вернул ID задания.");
+   const requestId=submitData.id;
+   let done=false;let lastQueue=null;
+   while(!done){
+    if(imageAbort)throw Error("Генерация остановлена.");
+    await new Promise(resolve=>setTimeout(resolve,3500));
+    const check=await fetch("https://aihorde.net/api/v2/generate/check/"+encodeURIComponent(requestId),{headers:{"Client-Agent":clientHeaders["Client-Agent"]},cache:"no-store"});
+    const state=await check.json().catch(()=>({}));
+    if(!check.ok)throw Error(state.message||("Проверка задания: HTTP "+check.status));
+    done=!!state.done;
+    const elapsed=Math.round((Date.now()-started)/1000);
+    const queue=state.queue_position;
+    setProgress(done?"Изображение готово! Загружаем результат…":(queue!==undefined?"В очереди: позиция "+queue+" · прошло "+elapsed+" сек":"AI Horde создаёт изображение… · "+elapsed+" сек"));
+    if(state.faulted)throw Error(state.fault_reason||"AI Horde не смог выполнить запрос.");
+    if(elapsed>600)throw Error("Ожидание превысило 10 минут. Попробуй ещё раз позже.");
+   }
+   const finalResponse=await fetch("https://aihorde.net/api/v2/generate/status/"+encodeURIComponent(requestId),{headers:{"Client-Agent":clientHeaders["Client-Agent"]},cache:"no-store"});
+   const finalData=await finalResponse.json().catch(()=>({}));
+   if(!finalResponse.ok)throw Error(finalData.message||("Получение изображения: HTTP "+finalResponse.status));
+   const generation=finalData.generations?.[0];
+   if(!generation?.img)throw Error("Задание завершено, но изображение не вернулось.");
+   const img=document.createElement("img");img.alt="Изображение, созданное Chatly Image";img.loading="lazy";
+   img.src=generation.img.startsWith("data:")||/^https?:\/\//i.test(generation.img)?generation.img:"data:image/webp;base64,"+generation.img;
+   img.onerror=()=>setProgress("Изображение создано, но не удалось его отобразить. Попробуй ещё раз.");
+   const link=document.createElement("a");link.href=img.src;link.target="_blank";link.rel="noopener";link.textContent="Открыть изображение в полном размере";
+   result.append(img,link);
+   setProgress("Готово · "+Math.round((Date.now()-started)/1000)+" сек · AI Horde");
+  }catch(error){setProgress("Не удалось создать изображение: "+(error.message||String(error)));}
+  finally{button.disabled=false;}
+ }
+ $("imageGeneratorOpen").onclick=showImageMode;
+ $("imageBack").onclick=showChatMode;
+ $("imageGenerate").onclick=generateImage;
+
  $("chatlyLogin").onclick=()=>{const returnUrl=encodeURIComponent(window.location.href);window.location.href="https://dimonix-developer.github.io/chatly-id/?returnUrl="+returnUrl;};
  $("modelSelect").addEventListener("change",e=>{if(!e.target.value)return;modelId=e.target.value;localStorage.setItem("chatly_ai_model",modelId);setStatus((modelId==="qwen"?"Qwen":"TinyLlama")+" · порт "+(modelId==="qwen"?"8081":"8080")+(serverStates[modelId]?" готова":" · сервер не отвечает"),serverStates[modelId]?"ok":"bad");});$("newChat").onclick=newChat;$("sendBtn").onclick=send;$("stopBtn").onclick=()=>controller?.abort();$("searchChats").oninput=renderList;$("menuToggle").onclick=()=>$("sidebar").classList.toggle("open");$("connectionCheck").onclick=check;
  $("settingsOpen").onclick=()=>{$("apiTinyInput").value=apiTiny;$("apiQwenInput").value=apiQwen;$("keyTinyInput").value=keyTiny;$("keyQwenInput").value=keyQwen;$("temperatureInput").value=temperature;$("tokensInput").value=maxTokens;$("settingsOverlay").classList.add("open");};
