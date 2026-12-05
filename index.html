@@ -50,7 +50,49 @@ button,input,textarea{font:inherit}button{cursor:pointer;color:inherit;border:0}
 .image-back{background:#30333d;border-radius:9px;padding:9px 12px;margin-bottom:16px}
 
 .hidden{display:none!important}
-@media(max-width:700px){.sidebar{position:fixed;z-index:4;inset:0 auto 0 0;width:min(290px,86vw);transform:translateX(-105%);transition:transform .2s;box-shadow:15px 0 40px #0005}.sidebar.open{transform:translateX(0)}.topbar{height:56px;padding:0 12px}.content{padding:0 13px}.messages{padding-top:20px}.welcome h1{font-size:24px}.status{font-size:10px}.composer-wrap{padding-bottom:max(10px,env(safe-area-inset-bottom))}}
+@media(max-width:700px){
+ .sidebar{position:fixed;z-index:20;inset:0 auto 0 0;width:min(310px,88vw);height:100dvh;height:100svh;transform:translateX(-105%);transition:transform .22s ease;box-shadow:15px 0 40px #0008;padding: max(12px,env(safe-area-inset-top)) 12px max(12px,env(safe-area-inset-bottom));overflow-y:auto;overscroll-behavior:contain}
+ .sidebar.open{transform:translateX(0)}
+ .side-bottom{position:sticky;bottom:0;background:#17191f;padding-bottom:4px}
+ .topbar{height:58px;min-height:58px;padding:0 10px;gap:7px}
+ .top-left{gap:7px;flex:1}
+ .model-name{font-size:14px}
+ #modelSelect{max-width:min(48vw,190px);font-size:10px;padding:6px 5px}
+ .icon-btn{min-width:40px;min-height:40px;padding:8px}
+ #imageGeneratorTop{flex:0 0 40px}
+ .status{font-size:10px;max-width:92px;overflow:hidden;text-overflow:ellipsis}
+ .content{padding:0 12px;width:100%}
+ .messages{padding:18px 0 16px;gap:19px}
+ .message{gap:9px}
+ .message-body{font-size:14px}
+ .welcome{padding:22px 8px}
+ .welcome h1{font-size:23px}
+ .composer-wrap{padding:8px 0 max(10px,env(safe-area-inset-bottom))}
+ .composer{border-radius:16px;padding:8px 9px}
+ #prompt{font-size:16px;min-height:42px;max-height:120px}
+ .composer-hint{font-size:10px;max-width:55%;line-height:1.3}
+ .round-btn{width:40px;height:40px;flex:0 0 40px}
+ .composer-actions{gap:6px}
+ .image-generator{padding:14px 0 max(18px,env(safe-area-inset-bottom))}
+ .image-card{padding:14px;border-radius:16px}
+ .image-title{font-size:22px}
+ .image-prompt{font-size:16px;min-height:120px}
+ .image-options{display:grid;grid-template-columns:1fr;gap:10px}
+ .image-options label{min-width:0}
+ .image-options select,.image-generate{min-height:46px;font-size:15px}
+ .image-back{min-height:42px}
+ .overlay{padding:10px;align-items:flex-end}
+ .modal{max-height:88dvh;overflow:auto;padding:17px;border-radius:17px 17px 12px 12px}
+ .modal-actions button{min-height:42px}
+}
+@media(max-width:390px){
+ .status{display:none}
+ .topbar{padding:0 7px}
+ #modelSelect{max-width:45vw}
+ .composer-hint{display:none}
+}
+@media(hover:none){button:hover{filter:none}}
+
 </style>
 </head>
 <body>
@@ -436,14 +478,17 @@ button,input,textarea{font:inherit}button{cursor:pointer;color:inherit;border:0}
   }catch(error){setProgress("Не удалось создать изображение: "+(error.message||String(error)));}
   finally{button.disabled=false;}
  }
- $("imageGeneratorOpen").onclick=showImageMode;
+ $("imageGeneratorOpen").onclick=()=>{showImageMode();$("sidebar").classList.remove("open");};
  $("imageGeneratorTop").onclick=showImageMode;
  $("imageBack").onclick=showChatMode;
  $("imageGenerate").onclick=generateImage;
 
  $("chatlyLogin").onclick=()=>{const returnUrl=encodeURIComponent(window.location.href);window.location.href="https://dimonix-developer.github.io/chatly-id/?returnUrl="+returnUrl;};
- $("modelSelect").addEventListener("change",e=>{if(!e.target.value)return;modelId=e.target.value;localStorage.setItem("chatly_ai_model",modelId);setStatus((modelId==="qwen"?"Qwen":"TinyLlama")+" · порт "+(modelId==="qwen"?"8081":"8080")+(serverStates[modelId]?" готова":" · сервер не отвечает"),serverStates[modelId]?"ok":"bad");});$("newChat").onclick=newChat;$("sendBtn").onclick=send;$("stopBtn").onclick=()=>controller?.abort();$("searchChats").oninput=renderList;$("menuToggle").onclick=()=>$("sidebar").classList.toggle("open");$("connectionCheck").onclick=check;
- $("settingsOpen").onclick=()=>{$("apiTinyInput").value=apiTiny;$("apiQwenInput").value=apiQwen;$("keyTinyInput").value=keyTiny;$("keyQwenInput").value=keyQwen;$("temperatureInput").value=temperature;$("tokensInput").value=maxTokens;$("settingsOverlay").classList.add("open");};
+ $("modelSelect").addEventListener("change",e=>{if(!e.target.value)return;modelId=e.target.value;localStorage.setItem("chatly_ai_model",modelId);setStatus((modelId==="qwen"?"Qwen":"TinyLlama")+" · порт "+(modelId==="qwen"?"8081":"8080")+(serverStates[modelId]?" готова":" · сервер не отвечает"),serverStates[modelId]?"ok":"bad");});$("newChat").onclick=newChat;$("sendBtn").onclick=send;$("stopBtn").onclick=()=>controller?.abort();$("searchChats").oninput=renderList;$("menuToggle").onclick=()=>{const opened=$("sidebar").classList.toggle("open");$("menuToggle").setAttribute("aria-expanded",String(opened));};
+ document.addEventListener("pointerdown",e=>{if(window.matchMedia("(max-width:700px)").matches&&$("sidebar").classList.contains("open")&&!$("sidebar").contains(e.target)&&!$("menuToggle").contains(e.target)){$("sidebar").classList.remove("open");$("menuToggle").setAttribute("aria-expanded","false");}});
+ $("newChat").addEventListener("click",()=>$("sidebar").classList.remove("open"));
+ $("connectionCheck").onclick=()=>{ $("sidebar").classList.remove("open");check();};
+ $("settingsOpen").onclick=()=>{$("sidebar").classList.remove("open");$("apiTinyInput").value=apiTiny;$("apiQwenInput").value=apiQwen;$("keyTinyInput").value=keyTiny;$("keyQwenInput").value=keyQwen;$("temperatureInput").value=temperature;$("tokensInput").value=maxTokens;$("settingsOverlay").classList.add("open");};
  const closeSettings=()=>$("settingsOverlay").classList.remove("open");$("settingsCancel").onclick=closeSettings;$("settingsX").onclick=closeSettings;$("settingsOverlay").onclick=e=>{if(e.target===$("settingsOverlay"))closeSettings();};document.addEventListener("keydown",e=>{if(e.key==="Escape")closeSettings();});
  $("settingsSave").onclick=()=>{const tiny=$("apiTinyInput").value.trim().replace(/\/+$/,"");const qwen=$("apiQwenInput").value.trim().replace(/\/+$/,"");const kt=$("keyTinyInput").value.trim();const kq=$("keyQwenInput").value.trim();const t=Number($("temperatureInput").value),n=Number($("tokensInput").value);if(!/^https?:\/\/.+\/v1$/.test(tiny)||!/^https?:\/\/.+\/v1$/.test(qwen)){alert("Оба адреса API должны заканчиваться на /v1.");return;}if(!Number.isFinite(t)||t<0||t>2||!Number.isSafeInteger(n)||n<32){alert("Проверь температуру и длину ответа.");return;}apiTiny=tiny;apiQwen=qwen;keyTiny=kt;keyQwen=kq;temperature=t;maxTokens=n;localStorage.setItem("chatly_ai_api_tiny",apiTiny);localStorage.setItem("chatly_ai_api_qwen",apiQwen);localStorage.setItem("chatly_ai_key_tiny",keyTiny);localStorage.setItem("chatly_ai_key_qwen",keyQwen);localStorage.setItem("chatly_ai_temperature",String(t));localStorage.setItem("chatly_ai_tokens",String(n));$("settingsOverlay").classList.remove("open");check();};
  $("prompt").addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();send();}});$("prompt").addEventListener("input",e=>{e.target.style.height="auto";e.target.style.height=Math.min(e.target.scrollHeight,180)+"px";});
