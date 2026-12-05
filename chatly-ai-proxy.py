@@ -100,15 +100,32 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 headers=headers,
                 method=self.command,
             )
-            with urllib.request.urlopen(request, timeout=900) as response:
-                data = response.read()
-                self.reply(response.status, data, response.headers.get("Content-Type", "application/json"))
-        except urllib.error.HTTPError as error:
-            data = error.read()
-            self.reply(error.code, data, error.headers.get("Content-Type", "application/json"))
+            try:
+                response = urllib.request.urlopen(request, timeout=900)
+            except urllib.error.HTTPError as error:
+                response = error
+
+            with response:
+                self.send_response(response.status)
+                self.cors()
+                self.send_header("Content-Type", response.headers.get("Content-Type", "application/json"))
+                self.send_header("Cache-Control", "no-store")
+                self.send_header("Connection", "close")
+                self.end_headers()
+                self.close_connection = True
+
+                while True:
+                    chunk = response.read(8192)
+                    if not chunk:
+                        break
+                    self.wfile.write(chunk)
+                    self.wfile.flush()
         except Exception as error:
             message = json.dumps({"error": "Local model server unavailable", "detail": str(error)}).encode("utf-8")
-            self.reply(502, message, "application/json; charset=utf-8")
+            try:
+                self.reply(502, message, "application/json; charset=utf-8")
+            except (BrokenPipeError, ConnectionResetError):
+                pass
 
 print("\nChatly AI secure local proxy")
 print("Listening only on http://127.0.0.1:" + str(PORT))
