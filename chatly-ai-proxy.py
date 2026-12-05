@@ -115,7 +115,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 self.close_connection = True
 
                 while True:
-                    chunk = response.read(8192)
+                    chunk = response.read1(8192)
                     if not chunk:
                         break
                     self.wfile.write(chunk)
