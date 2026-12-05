@@ -89,7 +89,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 self.reply(413, b"Request too large")
                 return
             body = self.rfile.read(length) if length else None
-            headers = {"Authorization": expected}
+            headers = {}
             if self.headers.get("Content-Type"):
                 headers["Content-Type"] = self.headers["Content-Type"]
             if self.headers.get("Accept"):
