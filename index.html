@@ -145,8 +145,18 @@ button,input,textarea{font:inherit}button{cursor:pointer;color:inherit;border:0}
   busy=true;
   $("sendBtn").classList.add("hidden");
   $("stopBtn").classList.remove("hidden");
-  const node=addMessage("assistant",(modelId==="qwen"?"Qwen":"TinyLlama")+" обрабатывает запрос…");
-  setStatus((modelId==="qwen"?"Qwen":"TinyLlama")+" обрабатывает запрос…");
+  const activeModelName=modelId==="qwen"?"Qwen":"TinyLlama";
+  const node=addMessage("assistant",activeModelName+" обрабатывает запрос…");
+  const startedAt=Date.now();
+  let receivedText=false;
+  const progressTimer=setInterval(()=>{
+   if(receivedText)return;
+   const seconds=Math.floor((Date.now()-startedAt)/1000);
+   const progressText=activeModelName+" обрабатывает запрос… ("+seconds+" сек)";
+   node.textContent=progressText;
+   setStatus(progressText);
+  },500);
+  setStatus(activeModelName+" обрабатывает запрос… (0 сек)");
   controller=new AbortController();
   let timedOut=false;
   const timeoutId=setTimeout(()=>{timedOut=true;controller?.abort();},300000);
@@ -194,6 +204,7 @@ button,input,textarea{font:inherit}button{cursor:pointer;color:inherit;border:0}
      if(Array.isArray(part))part=part.map(x=>x.text||"").join("");
      if(part){
       answer+=String(part);
+      receivedText=true;
       node.textContent=answer;
       $("messages").scrollTop=$("messages").scrollHeight;
       setStatus((modelId==="qwen"?"Qwen":"TinyLlama")+" печатает ответ…");
@@ -239,6 +250,7 @@ button,input,textarea{font:inherit}button{cursor:pointer;color:inherit;border:0}
    setStatus("Не удалось получить ответ", "bad");
   }finally{
    clearTimeout(timeoutId);
+   clearInterval(progressTimer);
    busy=false;
    controller=null;
    $("sendBtn").classList.remove("hidden");
