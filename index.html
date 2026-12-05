@@ -140,7 +140,7 @@ button,input,textarea{font:inherit}button{cursor:pointer;color:inherit;border:0}
   const node=addMessage("assistant",(modelId==="qwen"?"Qwen":"TinyLlama")+" отвечает…");
   controller=new AbortController();
   let timedOut=false;
-  const timeoutId=setTimeout(()=>{timedOut=true;controller?.abort();},120000);
+  const timeoutId=setTimeout(()=>{timedOut=true;controller?.abort();},modelId==="tinyllama"?300000:120000);
   try{
    await systemPromptReady;
    const selectedApi=apiForModel(modelId);
@@ -150,12 +150,15 @@ button,input,textarea{font:inherit}button{cursor:pointer;color:inherit;border:0}
     signal:controller.signal,
     body:JSON.stringify({
      model:"local-model",
-     messages:[
+     messages:modelId==="tinyllama"?[
+      {role:"system",content:"Ты TinyLlama — краткий русскоязычный помощник. Отвечай просто и по делу. Не повторяй вопрос."},
+      {role:"user",content:value}
+     ]:[
       {role:"system",content:systemPrompt},
       ...c.messages.slice(-24)
      ],
      temperature,
-     max_tokens:maxTokens,
+     max_tokens:modelId==="tinyllama"?Math.min(maxTokens,96):maxTokens,
      stream:false
     })
    });
