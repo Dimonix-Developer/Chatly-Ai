@@ -303,10 +303,8 @@ button,input,textarea{font:inherit}button{cursor:pointer;color:inherit;border:0}
      });
      if(!queueResponse.ok)return;
      const queueState=await queueResponse.json();
-     const queueItems=Array.isArray(queueState.queue)?queueState.queue:[];
-     const queueList=queueItems.length?queueItems.map(item=>item.id+" (позиция "+item.position+")").join(", "):"пусто";
-     queueSummary="Очередь: активно "+queueState.active+"/"+queueState.active_limit+
-      " · ожидают "+queueState.waiting+"/"+queueState.waiting_limit+" · "+queueList;
+     const lanes=Array.isArray(queueState.lanes)?queueState.lanes:[];
+     queueSummary=lanes.map(lane=>lane.name+": "+(lane.active?"1 активный":"свободна")+", ожидание "+lane.waiting+"/"+(lane.capacity-1)).join(" · ");
      researchText.textContent=queueSummary;
     }catch(queueError){}
    },1500);
