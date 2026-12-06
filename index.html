@@ -350,7 +350,8 @@ button,input,textarea{font:inherit}button{cursor:pointer;color:inherit;border:0}
   const progressTimer=setInterval(()=>{
    if(!generationStartedAt||receivedText)return;
    if(queueSummary){researchText.textContent=queueSummary;}
-   else{researchText.textContent="Chatly генерирует ответ";}
+   else if(generationStartedAt){researchText.textContent="Chatly генерирует ответ · "+((Date.now()-generationStartedAt)/1000).toFixed(1)+" сек";}
+   else{researchText.textContent="Chatly готовит запрос…";}
    setStatus("Chatly");
   },500);
   setStatus("Chatly");
