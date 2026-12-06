@@ -12,7 +12,7 @@ try {
 
     Write-Host "Starting Chatly AI with Qwen..."
     Write-Host "API: $backend"
-    Write-Host "Parallel slots: 3"
+    Write-Host "Parallel slots: 2"
     Write-Host "Context: 4096 tokens total."
     Write-Host "Keep this window open while using Chatly AI."
 
@@ -21,8 +21,8 @@ try {
         "--host", "127.0.0.1",
         "--port", "8081",
         "-c", "4096",
-        "--threads", "3",
-        "--parallel", "3"
+        "--threads", "4",
+        "--parallel", "2"
     )
     $script:llamaProcess = Start-Process -FilePath $exe -ArgumentList $serverArgs -WorkingDirectory $llamaDir -WindowStyle Hidden -PassThru
 
@@ -41,8 +41,8 @@ try {
     if (!$ready) { throw "Qwen did not respond within 60 seconds. Check available memory." }
 
     Write-Host ""
-    Write-Host "READY: Qwen is running with up to 3 parallel generation slots."
-    Write-Host "Requests beyond the three busy slots will wait for an available slot."
+    Write-Host "READY: Qwen is running with up to 2 parallel generation slots."
+    Write-Host "Requests beyond the two busy slots will wait for an available slot."
     while (!$script:llamaProcess.HasExited) {
         Start-Sleep -Seconds 2
     }
