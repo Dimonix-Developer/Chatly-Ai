@@ -7,16 +7,16 @@ $backend = "http://127.0.0.1:8081"
 $script:llamaProcess = $null
 
 try {
-    if (!(Test-Path $exe)) { throw "Не найден llama-server.exe: $exe" }
-    if (!(Test-Path $modelPath)) { throw "Не найдена модель Qwen: $modelPath" }
+    if (!(Test-Path $exe)) { throw "llama-server.exe was not found: $exe" }
+    if (!(Test-Path $modelPath)) { throw "Qwen model was not found: $modelPath" }
 
-    Write-Host "Запуск Chatly AI на Qwen..."
-    Write-Host "Адрес API: $backend"
-    Write-Host "Параллельных слотов: 5"
-    Write-Host "Контекст общий: 4096 токенов (примерно 819 на слот)."
-    Write-Host "Не закрывай это окно, пока пользуешься Chatly AI."
+    Write-Host "Starting Chatly AI with Qwen..."
+    Write-Host "API: $backend"
+    Write-Host "Parallel slots: 5"
+    Write-Host "Context: 4096 tokens total."
+    Write-Host "Keep this window open while using Chatly AI."
 
-    $args = @(
+    $serverArgs = @(
         "-m", ('"' + $modelPath + '"'),
         "--host", "127.0.0.1",
         "--port", "8081",
@@ -24,13 +24,13 @@ try {
         "--threads", "2",
         "--parallel", "5"
     )
-    $script:llamaProcess = Start-Process -FilePath $exe -ArgumentList $args -WorkingDirectory $llamaDir -WindowStyle Hidden -PassThru
+    $script:llamaProcess = Start-Process -FilePath $exe -ArgumentList $serverArgs -WorkingDirectory $llamaDir -WindowStyle Hidden -PassThru
 
     $ready = $false
     for ($i = 0; $i -lt 120; $i++) {
         Start-Sleep -Milliseconds 500
         if ($script:llamaProcess.HasExited) {
-            throw "llama-server завершился при запуске. Проверь доступную память и окно запуска."
+            throw "llama-server exited during startup. Check available memory and server output."
         }
         try {
             $null = Invoke-RestMethod -Uri "$backend/v1/models" -Method Get -TimeoutSec 2
@@ -38,20 +38,20 @@ try {
             break
         } catch {}
     }
-    if (!$ready) { throw "Qwen не ответил за 60 секунд. Проверь память компьютера." }
+    if (!$ready) { throw "Qwen did not respond within 60 seconds. Check available memory." }
 
     Write-Host ""
-    Write-Host "ГОТОВО: Qwen запущен. Сервер принимает до 5 генераций одновременно."
-    Write-Host "Если все 5 слотов заняты, следующие запросы будут ждать свободный слот."
+    Write-Host "READY: Qwen is running with up to 5 parallel generation slots."
+    Write-Host "Requests beyond the five busy slots will wait for an available slot."
     while (!$script:llamaProcess.HasExited) {
         Start-Sleep -Seconds 2
     }
-    throw "Процесс Qwen остановился."
+    throw "Qwen process stopped."
 }
 catch {
     Write-Host ""
-    Write-Host ("Ошибка Chatly AI: " + $_.Exception.Message) -ForegroundColor Red
-    Read-Host "Нажми Enter для закрытия"
+    Write-Host ("Chatly AI error: " + $_.Exception.Message) -ForegroundColor Red
+    Read-Host "Press Enter to close"
 }
 finally {
     if ($null -ne $script:llamaProcess) {
