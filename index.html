@@ -266,6 +266,7 @@ button,input,textarea{font:inherit}button{cursor:pointer;color:inherit;border:0}
   },500);
   setStatus(activeModelName+" · подключение к серверу…");
   controller=new AbortController();
+  let animationFrame=0;
   try{
    await systemPromptReady;
    const selectedApi=apiForModel(modelId);
@@ -321,7 +322,6 @@ button,input,textarea{font:inherit}button{cursor:pointer;color:inherit;border:0}
    setStatus(activeModelName+" · ждём первый фрагмент ответа…");
    let answer="";
    let renderedAnswer="";
-   let animationFrame=0;
    node.classList.add("streaming");
    const animateStream=()=>{
     animationFrame=0;
