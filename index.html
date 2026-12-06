@@ -281,11 +281,12 @@ button,input,textarea{font:inherit}button{cursor:pointer;color:inherit;border:0}
   const startedAt=Date.now();
   let generationStartedAt=0;
   let receivedText=false;
+  let queueSummary="";
   const researchText={set textContent(value){if(node.statusNode)node.statusNode.textContent=value;else node.textContent=value;}};
   const progressTimer=setInterval(()=>{
    if(!generationStartedAt||receivedText)return;
    const seconds=((Date.now()-generationStartedAt)/1000).toFixed(1);
-   researchText.textContent=activeModelName+" генерирует ответ… "+seconds+" сек";
+   researchText.textContent=activeModelName+" генерирует ответ… "+seconds+" сек"+(queueSummary?" · "+queueSummary:"");
    setStatus(activeModelName+" генерирует ответ… "+seconds+" сек");
   },500);
   setStatus(activeModelName+" · подключение к серверу…");
@@ -297,15 +298,16 @@ button,input,textarea{font:inherit}button{cursor:pointer;color:inherit;border:0}
    const selectedApi=apiForModel(modelId);
    queueTimer=setInterval(async()=>{
     try{
-     const queueResponse=await fetch(selectedApi.slice(0,-3)"/queue",{
+     const queueResponse=await fetch(selectedApi.slice(0,-3)+"/queue",{
       headers:headersForModel(modelId),signal:controller.signal,cache:"no-store"
      });
      if(!queueResponse.ok)return;
      const queueState=await queueResponse.json();
      const queueItems=Array.isArray(queueState.queue)?queueState.queue:[];
      const queueList=queueItems.length?queueItems.map(item=>item.id+" (позиция "+item.position+")").join(", "):"пусто";
-     researchText.textContent="Очередь сервера · активно "+queueState.active+"/"+queueState.active_limit+
+     queueSummary="Очередь: активно "+queueState.active+"/"+queueState.active_limit+
       " · ожидают "+queueState.waiting+"/"+queueState.waiting_limit+" · "+queueList;
+     researchText.textContent=queueSummary;
     }catch(queueError){}
    },1500);
    let searchContext="";
