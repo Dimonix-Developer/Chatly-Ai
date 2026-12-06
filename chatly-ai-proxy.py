@@ -8,6 +8,7 @@ import re
 import html
 from html.parser import HTMLParser
 from pathlib import Path
+from concurrent.futures import ThreadPoolExecutor
 from hmac import compare_digest
 
 HOST = "127.0.0.1"
@@ -263,8 +264,12 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 print("[Chatly search] Bing fallback unavailable:", str(error))
 
         results = collected[:3]
-        for item in results:
-            item["content"] = fetch_page_text(item["url"])
+        # Read up to three result pages concurrently so one slow site does not
+        # make the whole search wait for three sequential network timeouts.
+        with ThreadPoolExecutor(max_workers=3) as pool:
+            page_texts = list(pool.map(lambda item: fetch_page_text(item["url"]), results))
+        for item, page_text in zip(results, page_texts):
+            item["content"] = page_text
 
         if results:
             payload = json.dumps({
