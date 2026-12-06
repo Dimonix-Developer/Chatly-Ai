@@ -21,7 +21,7 @@ try {
         "--host", "127.0.0.1",
         "--port", "8081",
         "-c", "4096",
-        "--threads", "2",
+        "--threads", "3",
         "--parallel", "5"
     )
     $script:llamaProcess = Start-Process -FilePath $exe -ArgumentList $serverArgs -WorkingDirectory $llamaDir -WindowStyle Hidden -PassThru
