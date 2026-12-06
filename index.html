@@ -231,9 +231,9 @@ button,input,textarea{font:inherit}button{cursor:pointer;color:inherit;border:0}
  function newChat(){const c={id:uid(),title:"Новый чат",messages:[],updated:Date.now()};chats.unshift(c);activeId=c.id;persist();render();$("prompt").focus();$("sidebar").classList.remove("open");}
  function titleFrom(s){return s.replace(/\s+/g," ").trim().slice(0,34)||"Новый чат";}
  function renderList(){const list=$("chatList");list.replaceChildren();const q=$("searchChats").value.trim().toLowerCase();chats.filter(c=>c.title.toLowerCase().includes(q)).forEach(c=>{const row=document.createElement("div");row.className="chat-item"+(c.id===activeId?" active":"");const name=document.createElement("span");name.className="chat-name";name.textContent=c.title;name.onclick=()=>{activeId=c.id;render();$("sidebar").classList.remove("open");};const rename=document.createElement("button");rename.className="chat-menu";rename.textContent="⋯";rename.title="Переименовать чат";rename.setAttribute("aria-label","Переименовать чат");rename.onclick=e=>{e.stopPropagation();const n=prompt("Название чата",c.title);if(n&&n.trim()){c.title=n.trim().slice(0,60);persist();renderList();}};const del=document.createElement("button");del.className="delete-chat";del.textContent="×";del.title="Удалить чат";del.setAttribute("aria-label","Удалить чат");del.onclick=e=>{e.stopPropagation();if(confirm("Удалить чат «"+c.title+"»? Это действие нельзя отменить.")){chats=chats.filter(x=>x.id!==c.id);if(activeId===c.id)activeId=chats[0]?.id||null;persist();render();}};row.append(name,rename,del);list.append(row);});}
- function render(){renderList();const c=active();$("messages").replaceChildren();$("welcome").classList.toggle("hidden",!!(c&&c.messages.length));$("messages").classList.toggle("hidden",!(c&&c.messages.length));if(c)c.messages.forEach((m,i)=>addMessage(m.role,m.content,i,false));}
+ function render(){renderList();const c=active();$("messages").replaceChildren();$("welcome").classList.toggle("hidden",!!(c&&c.messages.length));$("messages").classList.toggle("hidden",!(c&&c.messages.length));if(c)c.messages.forEach((m,i)=>addMessage(m.role,m.content,i,false,m.status,c.id));}
  function renderAnswerText(container,text){container.replaceChildren();const lines=String(text).split("\n");lines.forEach((line,i)=>{if(i)container.append(document.createTextNode("\n"));const marked=/^\s*(?:⚠️|\[сомнительно\])/i.test(line);if(marked){const span=document.createElement("span");span.className="ai-warning";span.title="Chatly пометила это утверждение как требующее проверки";span.textContent=line;container.append(span);}else container.append(document.createTextNode(line));});}
- function addMessage(role,text,index,scroll=true){const el=document.createElement("article");el.className="message "+role;const avatar=document.createElement("div");avatar.className="avatar";avatar.textContent=role==="user"?"Я":role==="manager"?"M":"✦";const body=document.createElement("div");body.className="message-body";const label=document.createElement("div");label.className="message-role";label.textContent=role==="user"?"Вы":role==="manager"?"Chatly Manager":"Chatly AI";const content=document.createElement("div");content.className="message-text";if(role==="assistant")renderAnswerText(content,text);else content.textContent=text;body.append(label,content);if(role==="assistant"){const meta=document.createElement("div");meta.className="message-meta";content.statusNode=meta;body.append(meta);const actions=document.createElement("div");actions.className="message-actions";const copy=document.createElement("button");copy.type="button";copy.textContent="Копировать";copy.setAttribute("aria-label","Скопировать полный ответ");copy.onclick=async()=>{const original=copy.textContent;const textToCopy=content.textContent;copy.disabled=true;try{if(navigator.clipboard&&window.isSecureContext){await navigator.clipboard.writeText(textToCopy);}else{throw new Error("Clipboard API unavailable");}copy.textContent="Скопировано ✓";}catch(error){try{const area=document.createElement("textarea");area.value=String(text);area.setAttribute("readonly","");area.style.position="fixed";area.style.opacity="0";area.style.left="-9999px";document.body.appendChild(area);area.focus();area.select();area.setSelectionRange(0,area.value.length);const copied=document.execCommand("copy");area.remove();if(!copied)throw new Error("Copy command failed");copy.textContent="Скопировано ✓";}catch(fallbackError){copy.textContent="Не удалось скопировать";console.error("Chatly copy failed:",fallbackError);}}finally{copy.disabled=false;setTimeout(()=>{if(copy.isConnected)copy.textContent=original;},2200);}};actions.append(copy);body.append(actions);}el.append(avatar,body);$("messages").append(el);if(scroll)$("messages").scrollTop=$("messages").scrollHeight;return content;}
+ function addMessage(role,text,index,scroll=true,statusText="",chatId=activeId){const el=document.createElement("article");el.className="message "+role;el.dataset.chatId=chatId||"";el.dataset.messageIndex=String(index??"");const avatar=document.createElement("div");avatar.className="avatar";avatar.textContent=role==="user"?"Я":role==="manager"?"M":"✦";const body=document.createElement("div");body.className="message-body";const label=document.createElement("div");label.className="message-role";label.textContent=role==="user"?"Вы":role==="manager"?"Chatly Manager":"Chatly AI";const content=document.createElement("div");content.className="message-text";if(role==="assistant")renderAnswerText(content,text);else content.textContent=text;if(role==="assistant"){const meta=document.createElement("div");meta.className="message-meta";meta.textContent=statusText||"";content.statusNode=meta;body.append(meta);}body.append(label,content);if(role==="assistant"){const meta=content.statusNode;const actions=document.createElement("div");actions.className="message-actions";const copy=document.createElement("button");copy.type="button";copy.textContent="Копировать";copy.setAttribute("aria-label","Скопировать полный ответ");copy.onclick=async()=>{const original=copy.textContent;const textToCopy=content.textContent;copy.disabled=true;try{if(navigator.clipboard&&window.isSecureContext){await navigator.clipboard.writeText(textToCopy);}else{throw new Error("Clipboard API unavailable");}copy.textContent="Скопировано ✓";}catch(error){try{const area=document.createElement("textarea");area.value=String(text);area.setAttribute("readonly","");area.style.position="fixed";area.style.opacity="0";area.style.left="-9999px";document.body.appendChild(area);area.focus();area.select();area.setSelectionRange(0,area.value.length);const copied=document.execCommand("copy");area.remove();if(!copied)throw new Error("Copy command failed");copy.textContent="Скопировано ✓";}catch(fallbackError){copy.textContent="Не удалось скопировать";console.error("Chatly copy failed:",fallbackError);}}finally{copy.disabled=false;setTimeout(()=>{if(copy.isConnected)copy.textContent=original;},2200);}};actions.append(copy);body.append(actions);}el.append(avatar,body);$("messages").append(el);if(scroll)$("messages").scrollTop=$("messages").scrollHeight;return content;}
  async function check(){
   setStatus("Проверяем оба сервера…");
   const checks=await Promise.all(["qwen","tinyllama"].map(async id=>{
@@ -302,13 +302,16 @@ button,input,textarea{font:inherit}button{cursor:pointer;color:inherit;border:0}
   $("stopBtn").classList.remove("hidden");
   const activeModelName=modelId==="qwen"?"Qwen":"TinyLlama";
   const wantsWebSearch=/(?:найди|поищи|поиск|в интернете|из интернета|источник|ссылк|последн|сегодня|сейчас|новост|актуальн|что нового|кто такой|кто такая|что такое|где находится|сколько стоит|цена|курс валют|погода|расписание|сравни|обзор|релиз|обновлен|вышел ли)/i.test(value);
-  const node=addMessage("assistant",activeModelName+" обрабатывает запрос…");
+  const assistantMessage={role:"assistant",content:"",status:activeModelName+" обрабатывает запрос…"};
+  c.messages.push(assistantMessage);c.updated=Date.now();persist();
+  const assistantIndex=c.messages.length-1;
+  const node=addMessage("assistant","",assistantIndex,true,assistantMessage.status,c.id);
   let webResults=[];
   const startedAt=Date.now();
   let generationStartedAt=0;
   let receivedText=false;
   let queueSummary="";
-  const researchText={set textContent(value){if(node.statusNode)node.statusNode.textContent=value;else node.textContent=value;}};
+  const researchText={set textContent(value){const next=String(value??"");assistantMessage.status=next;if(node.statusNode)node.statusNode.textContent=next;if(activeId===c.id){for(const visible of $("messages").querySelectorAll(".message")){if(visible.dataset.chatId===c.id&&visible.dataset.messageIndex===String(assistantIndex)){const status=visible.querySelector(".message-meta");if(status)status.textContent=next;break;}}}persist();}};
   const progressTimer=setInterval(()=>{
    if(!generationStartedAt||receivedText)return;
    const seconds=((Date.now()-generationStartedAt)/1000).toFixed(1);
@@ -373,7 +376,7 @@ button,input,textarea{font:inherit}button{cursor:pointer;color:inherit;border:0}
     {role:"system",content:systemPrompt},
     ...(searchContext?[{role:"system",content:searchContext}]:[]),
     ...c.messages
-      .filter(message=>message&&["user","assistant"].includes(message.role))
+      .filter(message=>message&&["user","assistant"].includes(message.role)&&String(message.content||"").trim())
       .slice(-4)
        .map(message=>({role:message.role,content:String(message.content||"").slice(-700)}))
    ];
@@ -443,8 +446,8 @@ button,input,textarea{font:inherit}button{cursor:pointer;color:inherit;border:0}
    if(animationFrame)cancelAnimationFrame(animationFrame);
    renderAnswerText(node,answer);
    node.classList.remove("streaming");
-   $("messages").scrollTop=$("messages").scrollHeight;
-   c.messages.push({role:"assistant",content:answer});
+   if(activeId===c.id){render();$("messages").scrollTop=$("messages").scrollHeight;}
+   assistantMessage.content=answer;
    c.updated=Date.now();
    persist();
    renderAnswerText(node,answer);
@@ -455,6 +458,7 @@ button,input,textarea{font:inherit}button{cursor:pointer;color:inherit;border:0}
    const managerMessage="ИИ не ответила. Попробуйте другую модель или проверьте подключение к интернету и доступность сервера.\n\nПодробности: "+message;
    if(animationFrame)cancelAnimationFrame(animationFrame);
    node.classList.remove("streaming");
+   c.messages.splice(assistantIndex,1);
    researchText.textContent="Обработка остановлена или завершилась с ошибкой";
    node.textContent="";
    const managerNode=addMessage("manager",managerMessage);
