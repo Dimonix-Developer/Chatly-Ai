@@ -208,11 +208,9 @@ button,input,textarea{font:inherit}button{cursor:pointer;color:inherit;border:0}
 <div class="overlay" id="settingsOverlay">
  <section class="modal" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
   <div class="modal-head"><h2 id="settingsTitle">Настройки Chatly AI</h2><button class="modal-x" id="settingsX" type="button" aria-label="Закрыть окно">×</button></div>
-  <label class="field"><span>Адрес прокси Chatly AI для TinyLlama</span><input id="apiTinyInput" type="url" placeholder="https://....loca.lt или полный адрес /tiny/v1"></label>
-  <label class="field"><span>Ключ прокси (один и тот же для обеих моделей)</span><input id="keyTinyInput" type="password" autocomplete="off"></label>
-  <label class="field"><span>Адрес прокси Chatly AI для Qwen</span><input id="apiQwenInput" type="url" placeholder="Тот же https://....loca.lt или полный адрес /qwen/v1"></label>
-  <label class="field"><span>Ключ прокси (повтори тот же ключ)</span><input id="keyQwenInput" type="password" autocomplete="off"></label>
-  <label class="field"><span>Температура ответа</span><input id="temperatureInput" type="number" min="0" max="4" step="0.1"></label>
+  <label class="field"><span>Прямой адрес TinyLlama API</span><input id="apiTinyInput" type="url" placeholder="http://192.168.0.136:8080/v1"></label>
+   <label class="field"><span>Прямой адрес Qwen API</span><input id="apiQwenInput" type="url" placeholder="http://192.168.0.136:8081/v1"></label>
+   <label class="field"><span>Температура ответа</span><input id="temperatureInput" type="number" min="0" max="4" step="0.1"></label>
   <label class="field"><span>Желаемая длина ответа (токены)</span><input id="tokensInput" type="number" min="1" step="1" inputmode="numeric" placeholder="Например, 512"></label>
   <div class="modal-actions"><button id="settingsCancel">Закрыть</button><button class="primary" id="settingsSave">Сохранить</button></div>
  </section>
@@ -233,29 +231,17 @@ button,input,textarea{font:inherit}button{cursor:pointer;color:inherit;border:0}
  const $=id=>document.getElementById(id);
  const DEFAULT_API="http://192.168.0.136:8080/v1";
  const oldApi=localStorage.getItem("chatly_ai_api")||DEFAULT_API;
- // LocalTunnel exposes the proxy, not llama-server directly. Route each model
- // through its own proxy endpoint so TinyLlama reaches port 8080 and Qwen 8081.
- const routeProxyApi=(id,value)=>{
-  const raw=String(value||"").trim().replace(/\/+$/,"");
-  if(!raw)return "";
-  try{
-   const url=new URL(raw);
-   if(/\.loca\.lt$/i.test(url.hostname)&&(url.pathname==="/"||url.pathname==="/v1")){
-    url.pathname=id==="qwen"?"/qwen/v1":"/tiny/v1";
-    url.search="";url.hash="";
-   }
-   return url.toString().replace(/\/$/,"");
-  }catch{return raw;}
+ const normalizeDirectApi=(value,port)=>{
+  const raw=String(value||"").trim();
+  try{const url=new URL(raw);if(/\.loca\.lt$/i.test(url.hostname)||["localhost","127.0.0.1"].includes(url.hostname))return "http://192.168.0.136:"+port+"/v1";if(url.pathname==="/tiny/v1"||url.pathname==="/qwen/v1")url.pathname="/v1";return url.toString().replace(/\/$/,"");}
+  catch{return "http://192.168.0.136:"+port+"/v1";}
  };
- let apiTiny=localStorage.getItem("chatly_ai_api_tiny")||oldApi;
- let keyTiny=localStorage.getItem("chatly_ai_key_tiny")||"";
- let apiQwen=localStorage.getItem("chatly_ai_api_qwen")||oldApi.replace(/:8080(?=\/v1$)/,":8081");
- let keyQwen=localStorage.getItem("chatly_ai_key_qwen")||"";
- const apiForModel=id=>routeProxyApi(id,id==="qwen"?apiQwen:apiTiny);
- const headersForModel=id=>{const key=id==="qwen"?keyQwen:keyTiny;return key?{"Content-Type":"application/json","Authorization":"Bearer "+key}:{"Content-Type":"application/json"};};
- const chatlyClientId=(()=>{try{let id=sessionStorage.getItem("chatly_ai_client_id");if(!id){id=crypto.randomUUID();sessionStorage.setItem("chatly_ai_client_id",id);}return id;}catch{return "client-"+Math.random().toString(36).slice(2)+Date.now();}})();
- const getChatlyUsername=()=>String(window.chatlyAiUsername||"Гость").replace(/^@/,"").trim()||"Гость";
- const queueHeadersForModel=id=>({...headersForModel(id),"X-Chatly-Username":getChatlyUsername().slice(0,40),"X-Chatly-Client":chatlyClientId});
+ let apiTiny=normalizeDirectApi(localStorage.getItem("chatly_ai_api_tiny")||oldApi,8080);
+ let apiQwen=normalizeDirectApi(localStorage.getItem("chatly_ai_api_qwen")||oldApi.replace(/:8080(?=\/v1$)/,":8081"),8081);
+ let keyTiny="",keyQwen="";
+ const apiForModel=id=>id==="qwen"?apiQwen:apiTiny;
+ const headersForModel=()=>({"Content-Type":"application/json"});
+ const queueHeadersForModel=id=>headersForModel(id);
  const modelNames={tiny:"🛟 TinyLlama 1.1B · временно",qwen:"⚡ Qwen 2.5 1.5B"};
  let serverStates={tiny:false,qwen:false};
  if(localStorage.getItem("chatly_ai_defaults_v3")!=="1"){localStorage.setItem("chatly_ai_temperature","0.7");localStorage.setItem("chatly_ai_tokens","300");localStorage.setItem("chatly_ai_defaults_v3","1");}
@@ -461,7 +447,7 @@ button,input,textarea{font:inherit}button{cursor:pointer;color:inherit;border:0}
    setStatus((modelNames[modelId]||"Модель")+" ответила","ok");
   }catch(e){
    const isMixedContent=window.location.protocol==="https:"&&/^http:\/\//i.test(apiForModel(modelId));
-   const message=e.name==="AbortError"?"Генерация остановлена.":(e instanceof TypeError&&/fetch/i.test(e.message))?(isMixedContent?"Браузер не смог выполнить запрос с HTTPS-страницы к HTTP-серверу локальной сети. Нужен HTTPS-туннель к компьютеру; простой перезапуск модели это не исправит. Адрес сервера сейчас: "+apiForModel(modelId):"Не удалось связаться с сервером. Проверь адрес API, доступность компьютера и настройки CORS. Адрес: "+apiForModel(modelId)):"Ошибка: "+(e.message||String(e));
+   const message=e.name==="AbortError"?"Генерация остановлена.":(e instanceof TypeError&&/fetch/i.test(e.message))?(isMixedContent?"Браузер ограничил прямой HTTP-запрос с HTTPS-страницы. Проверь разрешение доступа к локальной сети для Chatly AI в браузере. Адрес сервера: "+apiForModel(modelId):"Не удалось связаться с сервером. Проверь, что устройства в одной Wi-Fi-сети, сервер запущен и адрес API верный: "+apiForModel(modelId)):"Ошибка: "+(e.message||String(e));
    const managerMessage="ИИ не ответила. Попробуйте другую модель или проверьте подключение к интернету и доступность сервера.\n\nПодробности: "+message;
    if(animationFrame)cancelAnimationFrame(animationFrame);
    node.classList.remove("streaming");
@@ -554,10 +540,10 @@ button,input,textarea{font:inherit}button{cursor:pointer;color:inherit;border:0}
  $("newChat").addEventListener("click",()=>$("sidebar").classList.remove("open"));
 
  $("connectionCheck").onclick=()=>{ $("sidebar").classList.remove("open");check();};
- $("settingsOpen").onclick=()=>{$("sidebar").classList.remove("open");$("apiTinyInput").value=apiTiny;$("keyTinyInput").value=keyTiny;$("apiQwenInput").value=apiQwen;$("keyQwenInput").value=keyQwen;$("temperatureInput").value=temperature;$("tokensInput").value=maxTokens;$("settingsOverlay").classList.add("open");};
- const closeSettings=()=>$("settingsOverlay").classList.remove("open");$("settingsCancel").onclick=closeSettings;$("settingsX").onclick=closeSettings;$("settingsOverlay").onclick=e=>{if(e.target===$("settingsOverlay"))closeSettings();};document.addEventListener("keydown",e=>{if(e.key==="Escape")closeSettings();});
- $("settingsSave").onclick=()=>{const tiny=$("apiTinyInput").value.trim().replace(/\/+$/, "");const kt=$("keyTinyInput").value.trim();const qwen=$("apiQwenInput").value.trim().replace(/\/+$/,"");const kq=$("keyQwenInput").value.trim();const t=Number($("temperatureInput").value),n=Number($("tokensInput").value);if(!/^https?:\/\/.+/.test(tiny)||!/^https?:\/\/.+/.test(qwen)){alert("Укажи корректные HTTP(S) адреса API. Для LocalTunnel можно вставить один общий адрес вида https://....loca.lt — Chatly сама добавит маршрут TinyLlama или Qwen.");return;}if(!Number.isFinite(t)||t<0||t>4){alert("Температура должна быть от 0 до 4.");return;}if(!Number.isFinite(n)||!Number.isInteger(n)||n<1){alert("Укажи длину ответа целым числом от 1 и выше.");$("tokensInput").focus();return;}apiTiny=tiny;keyTiny=kt;apiQwen=qwen;keyQwen=kq;temperature=t;maxTokens=n;localStorage.setItem("chatly_ai_api_tiny",apiTiny);localStorage.setItem("chatly_ai_key_tiny",keyTiny);localStorage.setItem("chatly_ai_api_qwen",apiQwen);localStorage.setItem("chatly_ai_key_qwen",keyQwen);localStorage.setItem("chatly_ai_temperature",String(t));localStorage.setItem("chatly_ai_tokens",String(n));$("settingsOverlay").classList.remove("open");check();};
- $("prompt").addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();send();}});$("prompt").addEventListener("input",e=>{e.target.style.height="auto";e.target.style.height=Math.min(e.target.scrollHeight,180)+"px";});
+ $("settingsOpen").onclick=()=>{$("sidebar").classList.remove("open");$("apiTinyInput").value=apiTiny;$("apiQwenInput").value=apiQwen;$("temperatureInput").value=temperature;$("tokensInput").value=maxTokens;$("settingsOverlay").classList.add("open");};
+  const closeSettings=()=>$("settingsOverlay").classList.remove("open");$("settingsCancel").onclick=closeSettings;$("settingsX").onclick=closeSettings;$("settingsOverlay").onclick=e=>{if(e.target===$("settingsOverlay"))closeSettings();};document.addEventListener("keydown",e=>{if(e.key==="Escape")closeSettings();});
+ $("settingsSave").onclick=()=>{const tiny=$("apiTinyInput").value.trim().replace(/\/+$/, "");const qwen=$("apiQwenInput").value.trim().replace(/\/+$/,"");const t=Number($("temperatureInput").value),n=Number($("tokensInput").value);if(!/^https?:\/\/.+/.test(tiny)||!/^https?:\/\/.+/.test(qwen)){alert("Укажи прямые HTTP(S) адреса API обеих моделей.");return;}if(!Number.isFinite(t)||t<0||t>4){alert("Температура должна быть от 0 до 4.");return;}if(!Number.isFinite(n)||!Number.isInteger(n)||n<1){alert("Укажи длину ответа целым числом от 1 и выше.");$("tokensInput").focus();return;}apiTiny=normalizeDirectApi(tiny,8080);apiQwen=normalizeDirectApi(qwen,8081);keyTiny="";keyQwen="";temperature=t;maxTokens=n;localStorage.setItem("chatly_ai_api_tiny",apiTiny);localStorage.setItem("chatly_ai_api_qwen",apiQwen);localStorage.removeItem("chatly_ai_key_tiny");localStorage.removeItem("chatly_ai_key_qwen");localStorage.setItem("chatly_ai_temperature",String(t));localStorage.setItem("chatly_ai_tokens",String(n));$("settingsOverlay").classList.remove("open");check();};
+  $("prompt").addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();send();}});$("prompt").addEventListener("input",e=>{e.target.style.height="auto";e.target.style.height=Math.min(e.target.scrollHeight,180)+"px";});
  $("voiceBtn").onclick=()=>{const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR){alert("Голосовой ввод не поддерживается этим браузером.");return;}const rec=new SR();rec.lang="ru-RU";rec.onresult=e=>{$("prompt").value+=e.results[0][0].transcript;};rec.onerror=()=>alert("Не удалось распознать речь.");rec.start();};
  load();if(chats.length){activeId=chats[0].id;}else{const c={id:uid(),title:"Новый чат",messages:[],updated:Date.now()};chats.push(c);activeId=c.id;persist();}render();check();
 })();
