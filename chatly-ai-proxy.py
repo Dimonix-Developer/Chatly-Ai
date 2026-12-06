@@ -70,42 +70,45 @@ class Handler(http.server.BaseHTTPRequestHandler):
             self.reply(400, json.dumps({"error": "Введите запрос длиной до 400 символов"}).encode("utf-8"), "application/json; charset=utf-8")
             return
 
-        class GoogleParser(HTMLParser):
+        headers = {
+            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131 Safari/537.36",
+            "Accept": "text/html,application/xhtml+xml",
+            "Accept-Language": "ru-RU,ru;q=0.9,en;q=0.7",
+        }
+
+        class YandexParser(HTMLParser):
             def __init__(self):
                 super().__init__(convert_charrefs=True)
                 self.results = []
-                self.anchor = None
-                self.in_h3 = False
+                self.current = None
+                self.in_title = False
 
             def handle_starttag(self, tag, attrs):
                 attrs = dict(attrs)
-                if tag == "a":
-                    href = html.unescape(attrs.get("href", ""))
-                    if href.startswith("/url?"):
-                        params = urllib.parse.parse_qs(urllib.parse.urlsplit(href).query)
-                        href = params.get("q", params.get("url", [""]))[0]
-                    if href.startswith(("http://", "https://")) and "google." not in urllib.parse.urlsplit(href).netloc:
-                        self.anchor = {"title": "", "snippet": "", "url": href}
-                elif tag == "h3" and self.anchor:
-                    self.in_h3 = True
+                classes = attrs.get("class", "").split()
+                href = html.unescape(attrs.get("href", ""))
+                if tag == "a" and href.startswith(("http://", "https://")):
+                    host = urllib.parse.urlsplit(href).netloc.lower()
+                    if "yandex." not in host and "ya.ru" not in host:
+                        if any("organic" in c.lower() and "title" in c.lower() for c in classes) or "OrganicTitle-Link" in classes:
+                            self.current = {"title": "", "snippet": "", "url": href}
+                            self.in_title = True
+                elif self.current and tag in ("div", "span") and any("organictext" in c.lower() or "text-container" in c.lower() for c in classes):
+                    self.in_title = False
 
             def handle_endtag(self, tag):
-                if tag == "h3" and self.in_h3:
-                    self.in_h3 = False
-                    if self.anchor and self.anchor["title"].strip():
-                        self.results.append(self.anchor)
-                        self.anchor = None
-                elif tag == "a":
-                    self.in_h3 = False
-                    self.anchor = None
+                if tag == "a" and self.current and self.in_title:
+                    self.in_title = False
+                    if self.current["title"].strip():
+                        self.results.append(self.current)
+                        self.current = None
 
             def handle_data(self, data):
-                if self.in_h3 and self.anchor:
-                    self.anchor["title"] += data
+                if self.current and self.in_title:
+                    self.current["title"] += data
 
             def finish(self):
-                unique = []
-                seen = set()
+                unique, seen = [], set()
                 for item in self.results:
                     url = item["url"].split("#", 1)[0]
                     if url not in seen:
@@ -147,35 +150,29 @@ class Handler(http.server.BaseHTTPRequestHandler):
                     self.results.append(self.current)
                 return self.results
 
-        headers = {
-            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131 Safari/537.36",
-            "Accept": "text/html,application/xhtml+xml",
-            "Accept-Language": "ru-RU,ru;q=0.9,en;q=0.7",
-        }
-
-        # Google first: Russian interface, Russia region and Russian-language pages.
+        # Primary source: Yandex Search (Russian interface).
+        yandex_error_text = ""
         try:
-            params = urllib.parse.urlencode({
-                "q": query, "hl": "ru", "gl": "ru", "lr": "lang_ru", "num": "8",
-            })
-            request = urllib.request.Request("https://www.google.com/search?" + params, headers=headers)
+            params = urllib.parse.urlencode({"text": query, "lr": "213"})
+            request = urllib.request.Request("https://yandex.ru/search/?" + params, headers=headers)
             with urllib.request.urlopen(request, timeout=20) as response:
                 page = response.read().decode("utf-8", errors="replace")
-            parser = GoogleParser()
+            parser = YandexParser()
             parser.feed(page)
             results = parser.finish()[:8]
             if not results:
-                raise RuntimeError("Google не вернул читаемые результаты")
+                raise RuntimeError("Яндекс не вернул результаты в распознаваемом формате")
             payload = json.dumps({
-                "query": query, "provider": "Google Поиск (Россия, русский язык)",
+                "query": query, "provider": "Яндекс Поиск",
                 "count": len(results), "results": results,
             }, ensure_ascii=False).encode("utf-8")
             self.reply(200, payload, "application/json; charset=utf-8")
             return
-        except Exception as google_error:
-            print("[Chatly search] Google unavailable:", google_error)
+        except Exception as yandex_error:
+            yandex_error_text = str(yandex_error)
+            print("[Chatly search] Yandex unavailable:", yandex_error_text)
 
-        # DuckDuckGo fallback.
+        # Fallback 1: DuckDuckGo.
         try:
             params = urllib.parse.urlencode({"q": query, "kl": "ru-ru"})
             request = urllib.request.Request("https://html.duckduckgo.com/html/?" + params, headers=headers)
@@ -212,7 +209,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
             ddg_error_text = str(ddg_error)
             print("[Chatly search] DuckDuckGo unavailable:", ddg_error_text)
 
-        # Wikipedia final fallback.
+        # Fallback 2: Russian Wikipedia.
         try:
             params = urllib.parse.urlencode({
                 "action": "query", "list": "search", "srsearch": query,
@@ -240,7 +237,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
             payload = json.dumps({
                 "error": "Не удалось выполнить поиск в интернете",
                 "detail": str(fallback_error),
-                "fallback_detail": ddg_error_text,
+                "yandex_detail": yandex_error_text,
+                "duckduckgo_detail": ddg_error_text,
             }, ensure_ascii=False).encode("utf-8")
             self.reply(502, payload, "application/json; charset=utf-8")
 
@@ -319,6 +317,7 @@ print("\nChatly AI secure local proxy")
 print("Listening only on http://127.0.0.1:" + str(PORT))
 print("TinyLlama: http://127.0.0.1:" + str(PORT) + "/tiny/v1")
 print("Qwen:      http://127.0.0.1:" + str(PORT) + "/qwen/v1")
+print("Search:    Yandex -> DuckDuckGo -> Russian Wikipedia")
 print("\nAPI key (paste into BOTH Chatly AI key fields):")
 print(API_KEY)
 print("\nKeep this window open. Do not share the key or this window's contents.\n")
