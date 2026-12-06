@@ -340,21 +340,20 @@ button,input,textarea{font:inherit}button{cursor:pointer;color:inherit;border:0}
   let generationStartedAt=0;
   let receivedText=false;
   let queueSummary="";
-  const generationLabel="Chatly • Генерирует для "+getChatlyUsername();
   const researchText={set textContent(value){const next=String(value??"");assistantMessage.status=next;if(node.statusNode)node.statusNode.textContent=next;if(activeId===c.id){for(const visible of $("messages").querySelectorAll(".message")){if(visible.dataset.chatId===c.id&&visible.dataset.messageIndex===String(assistantIndex)){const status=visible.querySelector(".message-meta");if(status)status.textContent=next;break;}}}persist();}};
   const progressTimer=setInterval(()=>{
    if(!generationStartedAt||receivedText)return;
    if(queueSummary){researchText.textContent=queueSummary;}
    else{researchText.textContent="Chatly генерирует ответ";}
-   setStatus(generationLabel);
+   setStatus("Chatly");
   },500);
-  setStatus(generationLabel);
+  setStatus("Chatly");
   controller=new AbortController();
   let animationFrame=0;
    let searchContext="";
    if(wantsWebSearch){
     researchText.textContent="Chatly ищет в интернете";
-    setStatus(generationLabel);
+    setStatus("Chatly");
     try{
      const searchData=await searchWeb(value,controller.signal);
      webResults=Array.isArray(searchData.results)?searchData.results:[];
@@ -387,7 +386,7 @@ button,input,textarea{font:inherit}button{cursor:pointer;color:inherit;border:0}
    ];
    generationStartedAt=Date.now();
    researchText.textContent="Chatly генерирует ответ";
-   setStatus(generationLabel);
+   setStatus("Chatly");
    const response=await fetch(selectedApi+"/chat/completions",{
     method:"POST",
     headers:queueHeadersForModel(modelId),
@@ -416,7 +415,7 @@ button,input,textarea{font:inherit}button{cursor:pointer;color:inherit;border:0}
    clearInterval(progressTimer);
    const generationSeconds=((Date.now()-generationStartedAt)/1000).toFixed(1);
    researchText.textContent="Chatly печатает ответ";
-   setStatus(generationLabel);
+   setStatus("Chatly");
    let renderedAnswer="";
    node.classList.add("streaming");
    const animateStream=()=>{
