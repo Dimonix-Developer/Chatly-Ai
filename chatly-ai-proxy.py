@@ -70,6 +70,50 @@ class Handler(http.server.BaseHTTPRequestHandler):
             self.reply(400, json.dumps({"error": "Введите запрос длиной до 400 символов"}).encode("utf-8"), "application/json; charset=utf-8")
             return
 
+        class GoogleParser(HTMLParser):
+            def __init__(self):
+                super().__init__(convert_charrefs=True)
+                self.results = []
+                self.anchor = None
+                self.in_h3 = False
+
+            def handle_starttag(self, tag, attrs):
+                attrs = dict(attrs)
+                if tag == "a":
+                    href = html.unescape(attrs.get("href", ""))
+                    if href.startswith("/url?"):
+                        params = urllib.parse.parse_qs(urllib.parse.urlsplit(href).query)
+                        href = params.get("q", params.get("url", [""]))[0]
+                    if href.startswith(("http://", "https://")) and "google." not in urllib.parse.urlsplit(href).netloc:
+                        self.anchor = {"title": "", "snippet": "", "url": href}
+                elif tag == "h3" and self.anchor:
+                    self.in_h3 = True
+
+            def handle_endtag(self, tag):
+                if tag == "h3" and self.in_h3:
+                    self.in_h3 = False
+                    if self.anchor and self.anchor["title"].strip():
+                        self.results.append(self.anchor)
+                        self.anchor = None
+                elif tag == "a":
+                    self.in_h3 = False
+                    self.anchor = None
+
+            def handle_data(self, data):
+                if self.in_h3 and self.anchor:
+                    self.anchor["title"] += data
+
+            def finish(self):
+                unique = []
+                seen = set()
+                for item in self.results:
+                    url = item["url"].split("#", 1)[0]
+                    if url not in seen:
+                        seen.add(url)
+                        item["url"] = url
+                        unique.append(item)
+                return unique
+
         class DDGParser(HTMLParser):
             def __init__(self):
                 super().__init__(convert_charrefs=True)
@@ -103,15 +147,38 @@ class Handler(http.server.BaseHTTPRequestHandler):
                     self.results.append(self.current)
                 return self.results
 
+        headers = {
+            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131 Safari/537.36",
+            "Accept": "text/html,application/xhtml+xml",
+            "Accept-Language": "ru-RU,ru;q=0.9,en;q=0.7",
+        }
+
+        # Google first: Russian interface, Russia region and Russian-language pages.
         try:
-            params = urllib.parse.urlencode({"q": query, "kl": "wt-wt"})
-            request = urllib.request.Request(
-                "https://html.duckduckgo.com/html/?" + params,
-                headers={
-                    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120 Safari/537.36",
-                    "Accept": "text/html,application/xhtml+xml",
-                },
-            )
+            params = urllib.parse.urlencode({
+                "q": query, "hl": "ru", "gl": "ru", "lr": "lang_ru", "num": "8",
+            })
+            request = urllib.request.Request("https://www.google.com/search?" + params, headers=headers)
+            with urllib.request.urlopen(request, timeout=20) as response:
+                page = response.read().decode("utf-8", errors="replace")
+            parser = GoogleParser()
+            parser.feed(page)
+            results = parser.finish()[:8]
+            if not results:
+                raise RuntimeError("Google не вернул читаемые результаты")
+            payload = json.dumps({
+                "query": query, "provider": "Google Поиск (Россия, русский язык)",
+                "count": len(results), "results": results,
+            }, ensure_ascii=False).encode("utf-8")
+            self.reply(200, payload, "application/json; charset=utf-8")
+            return
+        except Exception as google_error:
+            print("[Chatly search] Google unavailable:", google_error)
+
+        # DuckDuckGo fallback.
+        try:
+            params = urllib.parse.urlencode({"q": query, "kl": "ru-ru"})
+            request = urllib.request.Request("https://html.duckduckgo.com/html/?" + params, headers=headers)
             with urllib.request.urlopen(request, timeout=20) as response:
                 page = response.read().decode("utf-8", errors="replace")
             parser = DDGParser()
@@ -125,58 +192,56 @@ class Handler(http.server.BaseHTTPRequestHandler):
                     target = urllib.parse.parse_qs(urllib.parse.urlsplit(raw_url).query).get("uddg", [""])[0]
                     if target:
                         raw_url = target
-                if not raw_url.startswith(("http://", "https://")):
-                    continue
-                results.append({
-                    "title": re.sub(r"\s+", " ", item["title"]).strip(),
-                    "snippet": re.sub(r"\s+", " ", item["snippet"]).strip(),
-                    "url": raw_url,
-                })
+                if raw_url.startswith(("http://", "https://")):
+                    results.append({
+                        "title": re.sub(r"\\s+", " ", item["title"]).strip(),
+                        "snippet": re.sub(r"\\s+", " ", item["snippet"]).strip(),
+                        "url": raw_url,
+                    })
                 if len(results) >= 6:
                     break
-
-            provider = "DuckDuckGo"
             if not results:
-                raise RuntimeError("Поисковик не вернул результаты")
-
+                raise RuntimeError("DuckDuckGo не вернул результаты")
             payload = json.dumps({
-                "query": query,
-                "provider": provider,
-                "count": len(results),
-                "results": results,
+                "query": query, "provider": "DuckDuckGo (резервный поиск)",
+                "count": len(results), "results": results,
             }, ensure_ascii=False).encode("utf-8")
             self.reply(200, payload, "application/json; charset=utf-8")
-        except Exception as web_error:
-            try:
-                params = urllib.parse.urlencode({
-                    "action": "query", "list": "search", "srsearch": query,
-                    "srlimit": "5", "srprop": "snippet", "format": "json", "utf8": "1",
-                })
-                request = urllib.request.Request(
-                    "https://ru.wikipedia.org/w/api.php?" + params,
-                    headers={"User-Agent": "ChatlyAI/1.0 (web search assistant)"},
-                )
-                with urllib.request.urlopen(request, timeout=18) as response:
-                    data = json.loads(response.read().decode("utf-8"))
-                results = []
-                for item in data.get("query", {}).get("search", []):
-                    snippet = re.sub(r"<[^>]+>", " ", item.get("snippet", ""))
-                    snippet = re.sub(r"\s+", " ", html.unescape(snippet)).strip()
-                    title = item.get("title", "")
-                    page_url = "https://ru.wikipedia.org/wiki/" + urllib.parse.quote(title.replace(" ", "_"))
-                    results.append({"title": title, "snippet": snippet, "url": page_url})
-                payload = json.dumps({
-                    "query": query, "provider": "Wikipedia (резервный поиск)",
-                    "count": len(results), "results": results,
-                }, ensure_ascii=False).encode("utf-8")
-                self.reply(200, payload, "application/json; charset=utf-8")
-            except Exception as fallback_error:
-                payload = json.dumps({
-                    "error": "Не удалось выполнить поиск в интернете",
-                    "detail": str(fallback_error),
-                    "primary_detail": str(web_error),
-                }, ensure_ascii=False).encode("utf-8")
-                self.reply(502, payload, "application/json; charset=utf-8")
+            return
+        except Exception as ddg_error:
+            print("[Chatly search] DuckDuckGo unavailable:", ddg_error)
+
+        # Wikipedia final fallback.
+        try:
+            params = urllib.parse.urlencode({
+                "action": "query", "list": "search", "srsearch": query,
+                "srlimit": "5", "srprop": "snippet", "format": "json", "utf8": "1",
+            })
+            request = urllib.request.Request(
+                "https://ru.wikipedia.org/w/api.php?" + params,
+                headers={"User-Agent": "ChatlyAI/1.0 (web search assistant)"},
+            )
+            with urllib.request.urlopen(request, timeout=18) as response:
+                data = json.loads(response.read().decode("utf-8"))
+            results = []
+            for item in data.get("query", {}).get("search", []):
+                snippet = re.sub(r"<[^>]+>", " ", item.get("snippet", ""))
+                snippet = re.sub(r"\\s+", " ", html.unescape(snippet)).strip()
+                title = item.get("title", "")
+                page_url = "https://ru.wikipedia.org/wiki/" + urllib.parse.quote(title.replace(" ", "_"))
+                results.append({"title": title, "snippet": snippet, "url": page_url})
+            payload = json.dumps({
+                "query": query, "provider": "Wikipedia (резервный поиск)",
+                "count": len(results), "results": results,
+            }, ensure_ascii=False).encode("utf-8")
+            self.reply(200, payload, "application/json; charset=utf-8")
+        except Exception as fallback_error:
+            payload = json.dumps({
+                "error": "Не удалось выполнить поиск в интернете",
+                "detail": str(fallback_error),
+                "fallback_detail": str(ddg_error),
+            }, ensure_ascii=False).encode("utf-8")
+            self.reply(502, payload, "application/json; charset=utf-8")
 
     def forward(self):
         origin = self.headers.get("Origin", "")
