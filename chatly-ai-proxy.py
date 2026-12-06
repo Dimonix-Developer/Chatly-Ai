@@ -32,75 +32,6 @@ ROUTES = {
 }
 
 
-class GenerationQueue:
-    """Two parallel model lanes with an unlimited FIFO waiting queue."""
-    def __init__(self, lane_count=2):
-        import threading
-        self.condition = threading.Condition()
-        self.lanes = [{"active": None, "waiting": []} for _ in range(lane_count)]
-        self.next_id = 1
-        self.next_lane = 0
-
-    def acquire(self, username, client_id):
-        with self.condition:
-            ticket = "Q-" + str(self.next_id).zfill(6)
-            self.next_id += 1
-            loads = [int(lane["active"] is not None) + len(lane["waiting"]) for lane in self.lanes]
-            min_load = min(loads)
-            candidates = [i for i, load in enumerate(loads) if load == min_load]
-            lane_index = next((i for i in candidates if i >= self.next_lane), candidates[0])
-            self.next_lane = (lane_index + 1) % len(self.lanes)
-            lane = self.lanes[lane_index]
-            position = int(lane["active"] is not None) + len(lane["waiting"]) + 1
-            lane["waiting"].append({"id": ticket, "username": username, "client_id": client_id})
-            while lane["active"] is not None or lane["waiting"][0]["id"] != ticket:
-                self.condition.wait()
-            lane["waiting"].pop(0)
-            lane["active"] = {"id": ticket, "username": username, "client_id": client_id}
-            return ticket, lane_index, position
-
-    def release(self, lane_index):
-        with self.condition:
-            if lane_index is not None and 0 <= lane_index < len(self.lanes):
-                self.lanes[lane_index]["active"] = None
-            self.condition.notify_all()
-
-    def snapshot(self, client_id):
-        with self.condition:
-            lanes = []
-            mine = None
-            for index, lane in enumerate(self.lanes):
-                active = lane["active"]
-                waiting = lane["waiting"]
-                if active and active["client_id"] == client_id:
-                    mine = {"state": "processing", "lane": index + 1, "username": active["username"]}
-                for i, item in enumerate(waiting):
-                    if item["client_id"] == client_id:
-                        ahead = active["username"] if active else (waiting[i - 1]["username"] if i else "")
-                        mine = {"state": "waiting", "lane": index + 1, "position": int(active is not None) + i + 1,
-                                "username": item["username"], "ahead_username": ahead}
-                lanes.append({
-                    "id": index + 1,
-                    "name": "Очередь " + str(index + 1),
-                    "active": int(active is not None),
-                    "active_username": active["username"] if active else "",
-                    "active_is_me": bool(active and active["client_id"] == client_id),
-                    "waiting": len(waiting),
-                    "capacity": None,
-                    "queue": [{"position": int(active is not None) + i + 1, "username": item["username"],
-                               "is_me": item["client_id"] == client_id}
-                              for i, item in enumerate(waiting)],
-                })
-            return {
-                "active": sum(lane["active"] for lane in lanes),
-                "active_limit": len(self.lanes),
-                "waiting": sum(lane["waiting"] for lane in lanes),
-                "waiting_limit": None,
-                "lanes": lanes,
-                "mine": mine,
-            }
-
-GENERATION_QUEUE = GenerationQueue(lane_count=2)
 
 class Handler(http.server.BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
@@ -399,11 +330,6 @@ class Handler(http.server.BaseHTTPRequestHandler):
             return
 
         parsed_path = urllib.parse.urlsplit(self.path)
-        if (parsed_path.path == "/queue" or parsed_path.path in ("/qwen/queue", "/tiny/queue")) and self.command == "GET":
-            client_id = self.headers.get("X-Chatly-Client", "")[:100]
-            payload = json.dumps(GENERATION_QUEUE.snapshot(client_id), ensure_ascii=False).encode("utf-8")
-            self.reply(200, payload, "application/json; charset=utf-8")
-            return
         route = next((name for name in ROUTES if parsed_path.path == name or parsed_path.path.startswith(name + "/")), None)
 
         # Backward-compatible default route: plain /v1 and /search use Qwen.
@@ -429,17 +355,6 @@ class Handler(http.server.BaseHTTPRequestHandler):
         if not suffix.startswith("/v1/") and suffix != "/v1":
             self.reply(404, b"Only /v1 API routes are allowed")
             return
-
-        queued_generation = self.command == "POST" and suffix.rstrip("/") == "/v1/chat/completions"
-        queue_lane = None
-        if queued_generation:
-            username = self.headers.get("X-Chatly-Username", "Гость").strip()[:40] or "Гость"
-            client_id = self.headers.get("X-Chatly-Client", "").strip()[:100]
-            if not client_id:
-                client_id = secrets.token_urlsafe(18)
-            ticket, lane_index, position = GENERATION_QUEUE.acquire(username, client_id)
-            queue_lane = lane_index
-            print("[Chatly queue]", ticket, "assigned to queue", lane_index + 1, "at position", position)
 
         try:
             length = int(self.headers.get("Content-Length", "0"))
@@ -484,10 +399,6 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 self.reply(502, message, "application/json; charset=utf-8")
             except (BrokenPipeError, ConnectionResetError):
                 pass
-        finally:
-            if queued_generation:
-                GENERATION_QUEUE.release(queue_lane)
-                print("[Chatly queue] queue", (queue_lane + 1) if queue_lane is not None else "?", "released")
 
 print("\nChatly AI secure local proxy")
 print("Listening only on http://127.0.0.1:" + str(PORT))
