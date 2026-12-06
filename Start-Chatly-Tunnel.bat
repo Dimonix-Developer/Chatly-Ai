@@ -50,7 +50,7 @@ echo Wait for a URL ending in trycloudflare.com.
 echo Keep all Chatly AI windows open while using the service.
 echo Press Ctrl+C in this window to stop the tunnel.
 echo.
-"%~dp0cloudflared.exe" tunnel --url http://127.0.0.1:8090
+"%~dp0cloudflared.exe" tunnel --protocol http2 --url http://127.0.0.1:8090
 
 echo.
 echo Cloudflare Tunnel stopped.
