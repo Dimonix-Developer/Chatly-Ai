@@ -76,47 +76,6 @@ class Handler(http.server.BaseHTTPRequestHandler):
             "Accept-Language": "ru-RU,ru;q=0.9,en;q=0.7",
         }
 
-        class YandexParser(HTMLParser):
-            def __init__(self):
-                super().__init__(convert_charrefs=True)
-                self.results = []
-                self.current = None
-                self.in_title = False
-
-            def handle_starttag(self, tag, attrs):
-                attrs = dict(attrs)
-                classes = attrs.get("class", "").split()
-                href = html.unescape(attrs.get("href", ""))
-                if tag == "a" and href.startswith(("http://", "https://")):
-                    host = urllib.parse.urlsplit(href).netloc.lower()
-                    if "yandex." not in host and "ya.ru" not in host:
-                        if any("organic" in c.lower() and "title" in c.lower() for c in classes) or "OrganicTitle-Link" in classes:
-                            self.current = {"title": "", "snippet": "", "url": href}
-                            self.in_title = True
-                elif self.current and tag in ("div", "span") and any("organictext" in c.lower() or "text-container" in c.lower() for c in classes):
-                    self.in_title = False
-
-            def handle_endtag(self, tag):
-                if tag == "a" and self.current and self.in_title:
-                    self.in_title = False
-                    if self.current["title"].strip():
-                        self.results.append(self.current)
-                        self.current = None
-
-            def handle_data(self, data):
-                if self.current and self.in_title:
-                    self.current["title"] += data
-
-            def finish(self):
-                unique, seen = [], set()
-                for item in self.results:
-                    url = item["url"].split("#", 1)[0]
-                    if url not in seen:
-                        seen.add(url)
-                        item["url"] = url
-                        unique.append(item)
-                return unique
-
         class DDGParser(HTMLParser):
             def __init__(self):
                 super().__init__(convert_charrefs=True)
@@ -150,29 +109,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
                     self.results.append(self.current)
                 return self.results
 
-        # Primary source: Yandex Search (Russian interface).
-        yandex_error_text = ""
-        try:
-            params = urllib.parse.urlencode({"text": query, "lr": "213"})
-            request = urllib.request.Request("https://yandex.ru/search/?" + params, headers=headers)
-            with urllib.request.urlopen(request, timeout=20) as response:
-                page = response.read().decode("utf-8", errors="replace")
-            parser = YandexParser()
-            parser.feed(page)
-            results = parser.finish()[:8]
-            if not results:
-                raise RuntimeError("Яндекс не вернул результаты в распознаваемом формате")
-            payload = json.dumps({
-                "query": query, "provider": "Яндекс Поиск",
-                "count": len(results), "results": results,
-            }, ensure_ascii=False).encode("utf-8")
-            self.reply(200, payload, "application/json; charset=utf-8")
-            return
-        except Exception as yandex_error:
-            yandex_error_text = str(yandex_error)
-            print("[Chatly search] Yandex unavailable:", yandex_error_text)
-
-        # Fallback 1: DuckDuckGo.
+        # Primary source: DuckDuckGo (Russian region).
+        ddg_error_text = ""
         try:
             params = urllib.parse.urlencode({"q": query, "kl": "ru-ru"})
             request = urllib.request.Request("https://html.duckduckgo.com/html/?" + params, headers=headers)
@@ -200,7 +138,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
             if not results:
                 raise RuntimeError("DuckDuckGo не вернул результаты")
             payload = json.dumps({
-                "query": query, "provider": "DuckDuckGo (резервный поиск)",
+                "query": query, "provider": "DuckDuckGo",
                 "count": len(results), "results": results,
             }, ensure_ascii=False).encode("utf-8")
             self.reply(200, payload, "application/json; charset=utf-8")
@@ -317,7 +255,7 @@ print("\nChatly AI secure local proxy")
 print("Listening only on http://127.0.0.1:" + str(PORT))
 print("TinyLlama: http://127.0.0.1:" + str(PORT) + "/tiny/v1")
 print("Qwen:      http://127.0.0.1:" + str(PORT) + "/qwen/v1")
-print("Search:    Yandex -> DuckDuckGo -> Russian Wikipedia")
+print("Search:    DuckDuckGo -> Russian Wikipedia")
 print("\nAPI key (paste into BOTH Chatly AI key fields):")
 print(API_KEY)
 print("\nKeep this window open. Do not share the key or this window's contents.\n")
