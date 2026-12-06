@@ -150,14 +150,14 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 if host in ("localhost", "127.0.0.1", "::1") or host.endswith(".local"):
                     return ""
                 request = urllib.request.Request(url, headers=headers)
-                with urllib.request.urlopen(request, timeout=9) as response:
+                with urllib.request.urlopen(request, timeout=4) as response:
                     content_type = response.headers.get("Content-Type", "").lower()
                     if "text/html" not in content_type and "application/xhtml" not in content_type:
                         return ""
-                    raw = response.read(700000)
+                    raw = response.read(350000)
                 parser = PageTextParser()
                 parser.feed(raw.decode("utf-8", errors="replace"))
-                return parser.text()[:1600]
+                return parser.text()[:900]
             except Exception as error:
                 print("[Chatly search] Page read failed:", url, str(error))
                 return ""
@@ -165,11 +165,11 @@ class Handler(http.server.BaseHTTPRequestHandler):
         # Search DuckDuckGo in Russian and international regions; merge and deduplicate.
         ddg_errors = []
         collected = []
-        for region in ("ru-ru", "us-en"):
+        for region in ("ru-ru",):
             try:
                 params = urllib.parse.urlencode({"q": query, "kl": region})
                 request = urllib.request.Request("https://html.duckduckgo.com/html/?" + params, headers=headers)
-                with urllib.request.urlopen(request, timeout=18) as response:
+                with urllib.request.urlopen(request, timeout=8) as response:
                     page = response.read().decode("utf-8", errors="replace")
                 parser = DDGParser()
                 parser.feed(page)
@@ -194,7 +194,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 ddg_errors.append(region + ": " + str(error))
                 print("[Chatly search] DuckDuckGo " + region + " unavailable:", str(error))
 
-        results = collected[:4]
+        results = collected[:3]
         for item in results:
             item["content"] = fetch_page_text(item["url"])
 
@@ -317,7 +317,7 @@ print("\nChatly AI secure local proxy")
 print("Listening only on http://127.0.0.1:" + str(PORT))
 print("TinyLlama: http://127.0.0.1:" + str(PORT) + "/tiny/v1")
 print("Qwen:      http://127.0.0.1:" + str(PORT) + "/qwen/v1")
-print("Search:    DuckDuckGo -> Russian Wikipedia")
+print("Search:    DuckDuckGo RU -> Russian Wikipedia")
 print("\nAPI key (paste into BOTH Chatly AI key fields):")
 print(API_KEY)
 print("\nKeep this window open. Do not share the key or this window's contents.\n")
