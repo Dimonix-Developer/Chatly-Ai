@@ -119,7 +119,7 @@ button,input,textarea{font:inherit}button{cursor:pointer;color:inherit;border:0}
       <div class="image-card">
         <h1 class="image-title">🎨 Chatly Image</h1>
         <p class="image-subtitle">Создавай изображения прямо в Chatly AI. Генерация выполняется в облаке AI Horde — установка моделей не нужна.</p>
-        <textarea class="image-prompt" id="imagePrompt" maxlength="1200" placeholder="Например: уютный футуристический город на берегу моря на закате, цифровая иллюстрация…"></textarea>
+        <textarea class="image-prompt" id="imagePrompt" placeholder="Например: уютный футуристический город на берегу моря на закате, цифровая иллюстрация…"></textarea>
         <div class="image-options">
           <label>Стиль
             <select id="imageStyle">
@@ -254,8 +254,6 @@ button,input,textarea{font:inherit}button{cursor:pointer;color:inherit;border:0}
   },500);
   setStatus(activeModelName+" · подключение к серверу…");
   controller=new AbortController();
-  let timedOut=false;
-  const timeoutId=setTimeout(()=>{timedOut=true;controller?.abort();},300000);
   try{
    await systemPromptReady;
    const selectedApi=apiForModel(modelId);
@@ -396,7 +394,7 @@ button,input,textarea{font:inherit}button{cursor:pointer;color:inherit;border:0}
    setStatus((modelId==="qwen"?"Qwen":"TinyLlama")+" ответила","ok");
   }catch(e){
    const isMixedContent=window.location.protocol==="https:"&&/^http:\/\//i.test(apiForModel(modelId));
-   const message=timedOut?"Превышено время ожидания (5 минут). Проверь окно сервера выбранной модели и попробуй ещё раз.":e.name==="AbortError"?"Генерация остановлена.":(e instanceof TypeError&&/fetch/i.test(e.message))?(isMixedContent?"Браузер не смог выполнить запрос с HTTPS-страницы к HTTP-серверу локальной сети. Нужен HTTPS-туннель к компьютеру; простой перезапуск модели это не исправит. Адрес сервера сейчас: "+apiForModel(modelId):"Не удалось связаться с сервером. Проверь адрес API, доступность компьютера и настройки CORS. Адрес: "+apiForModel(modelId)):"Ошибка: "+(e.message||String(e));
+   const message=e.name==="AbortError"?"Генерация остановлена.":(e instanceof TypeError&&/fetch/i.test(e.message))?(isMixedContent?"Браузер не смог выполнить запрос с HTTPS-страницы к HTTP-серверу локальной сети. Нужен HTTPS-туннель к компьютеру; простой перезапуск модели это не исправит. Адрес сервера сейчас: "+apiForModel(modelId):"Не удалось связаться с сервером. Проверь адрес API, доступность компьютера и настройки CORS. Адрес: "+apiForModel(modelId)):"Ошибка: "+(e.message||String(e));
    const managerMessage="ИИ не ответила. Попробуйте другую модель или проверьте подключение к интернету и доступность сервера.\n\nПодробности: "+message;
    if(animationFrame)cancelAnimationFrame(animationFrame);
    node.classList.remove("streaming");
@@ -409,7 +407,7 @@ button,input,textarea{font:inherit}button{cursor:pointer;color:inherit;border:0}
    persist();
    setStatus("Не удалось получить ответ", "bad");
   }finally{
-   clearTimeout(timeoutId);
+   
    clearInterval(progressTimer);
    busy=false;
    controller=null;
@@ -462,7 +460,7 @@ button,input,textarea{font:inherit}button{cursor:pointer;color:inherit;border:0}
     const queue=state.queue_position;
     setProgress(done?"Изображение готово! Загружаем результат…":(queue!==undefined?"В очереди: позиция "+queue+" · прошло "+elapsed+" сек":"AI Horde создаёт изображение… · "+elapsed+" сек"));
     if(state.faulted)throw Error(state.fault_reason||"AI Horde не смог выполнить запрос.");
-    if(elapsed>600)throw Error("Ожидание превысило 10 минут. Попробуй ещё раз позже.");
+    
    }
    const finalResponse=await fetch("https://aihorde.net/api/v2/generate/status/"+encodeURIComponent(requestId),{headers:{"Client-Agent":clientHeaders["Client-Agent"]},cache:"no-store"});
    const finalData=await finalResponse.json().catch(()=>({}));
