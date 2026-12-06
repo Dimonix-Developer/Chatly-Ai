@@ -88,9 +88,11 @@ class GenerationQueue:
                     "name": "Очередь " + str(index + 1),
                     "active": int(active is not None),
                     "active_username": active["username"] if active else "",
+                    "active_is_me": bool(active and active["client_id"] == client_id),
                     "waiting": len(waiting),
                     "capacity": self.lane_capacity,
-                    "queue": [{"position": int(active is not None) + i + 1, "username": item["username"]}
+                    "queue": [{"position": int(active is not None) + i + 1, "username": item["username"],
+                               "is_me": item["client_id"] == client_id}
                               for i, item in enumerate(waiting)],
                 })
             return {
