@@ -298,7 +298,7 @@ button,input,textarea{font:inherit}button{cursor:pointer;color:inherit;border:0}
    const selectedApi=apiForModel(modelId);
    queueTimer=setInterval(async()=>{
     try{
-     const queueResponse=await fetch(selectedApi.slice(0,-3)+"/queue",{
+     const queueResponse=await fetch(selectedApi.slice(0,-3)+"queue",{
       headers:headersForModel(modelId),signal:controller.signal,cache:"no-store"
      });
      if(!queueResponse.ok)return;
