@@ -161,7 +161,7 @@ button,input,textarea{font:inherit}button{cursor:pointer;color:inherit;border:0}
   <label class="field"><span>Адрес Qwen API (заканчивается на /v1)</span><input id="apiQwenInput" type="url" placeholder="https://адрес-второго-туннеля/v1"></label>
   <label class="field"><span>Ключ API TinyLlama (если включена защита)</span><input id="keyTinyInput" type="password" autocomplete="off"></label>
   <label class="field"><span>Ключ API Qwen (если включена защита)</span><input id="keyQwenInput" type="password" autocomplete="off"></label>
-  <label class="field"><span>Температура ответа</span><input id="temperatureInput" type="number" min="0" step="0.1"></label>
+  <label class="field"><span>Температура ответа</span><input id="temperatureInput" type="number" min="0" max="5" step="0.1"></label>
   <label class="field"><span>Желаемая длина ответа (токены)</span><input id="tokensInput" type="number" min="1" step="1" inputmode="numeric" placeholder="Например, 512"></label>
   <div class="modal-actions"><button id="settingsCancel">Закрыть</button><button class="primary" id="settingsSave">Сохранить</button></div>
  </section>
@@ -191,7 +191,8 @@ button,input,textarea{font:inherit}button{cursor:pointer;color:inherit;border:0}
  const modelNames={qwen:"⚡ Qwen 2.5 0.5B",tinyllama:"🐢 TinyLlama 1.1B"};
  let serverStates={qwen:false,tinyllama:false};
  if(localStorage.getItem("chatly_ai_defaults_v3")!=="1"){localStorage.setItem("chatly_ai_temperature","0.7");localStorage.setItem("chatly_ai_tokens","300");localStorage.setItem("chatly_ai_defaults_v3","1");}
- let temperature=Number(localStorage.getItem("chatly_ai_temperature")||"0.7");
+ if(localStorage.getItem("chatly_ai_defaults_v4")!=="1"){localStorage.setItem("chatly_ai_temperature","5");localStorage.setItem("chatly_ai_defaults_v4","1");}
+ let temperature=Number(localStorage.getItem("chatly_ai_temperature")||"5");
  let systemPrompt="Ты — Chatly AI. Отвечай по-русски и по существу. Отвечай только на вопрос, не меняй тему. Учитывай контекст, но не переноси старую тему в новый запрос. Не выдумывай факты, даты, версии, ссылки и результаты поиска. Если не уверен — скажи об этом. Если вопрос непонятен — задай один короткий вопрос. Не повторяйся. Для простого вопроса отвечай кратко, для сложного — подробно. В технических задачах сохраняй существующие функции. Не утверждай, что выполнил то, чего не делал.";
  const systemPromptReady=(async()=>{try{const r=await fetch(new URL("system-prompt.txt",location.href),{cache:"no-store"});if(!r.ok)throw Error("HTTP "+r.status);const text=await r.text();if(text.trim())systemPrompt=text.trim();}catch(e){console.warn("Не удалось загрузить system-prompt.txt, используется встроенная инструкция:",e);}})();
  let maxTokens=Number(localStorage.getItem("chatly_ai_tokens")||"300");
