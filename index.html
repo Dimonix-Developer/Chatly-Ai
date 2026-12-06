@@ -93,6 +93,22 @@ button,input,textarea{font:inherit}button{cursor:pointer;color:inherit;border:0}
 }
 @media(hover:none){button:hover{filter:none}}
 
+
+.queue-open-btn{border:1px solid var(--line);background:#292c36;color:var(--text);border-radius:10px;padding:8px 11px;font-size:12px;white-space:nowrap;cursor:pointer}
+.queue-open-btn:hover{background:#363a47}
+.queue-modal{max-height:min(78vh,650px);display:flex;flex-direction:column;overflow:hidden}
+.queue-caption{font-size:12px;color:var(--muted);margin:-5px 0 12px}
+.queue-people{overflow:auto;min-height:80px}
+.queue-lane{border:1px solid var(--line);border-radius:12px;padding:11px;margin:9px 0;background:#191b22}
+.queue-lane-title{font-size:13px;font-weight:700;margin-bottom:9px}
+.queue-person{display:flex;align-items:center;gap:9px;padding:8px 7px;border-radius:8px;background:#282b35;margin-top:6px;font-size:13px}
+.queue-person.me{outline:1px solid var(--accent);background:#343044}
+.queue-number{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;background:#3a3e4b;color:#ddd;font-size:11px;flex-shrink:0}
+.queue-person-name{flex:1;overflow-wrap:anywhere}
+.queue-you{font-size:10px;color:var(--accent);font-weight:700}
+.queue-empty{font-size:12px;color:var(--muted);padding:10px 4px}
+.queue-foot{font-size:11px;color:var(--muted);padding-top:10px}
+@media(max-width:700px){.queue-open-btn{padding:7px 8px;font-size:11px}.queue-modal{padding:16px}}
 </style>
 </head>
 <body>
@@ -109,7 +125,7 @@ button,input,textarea{font:inherit}button{cursor:pointer;color:inherit;border:0}
 <main class="main">
   <header class="topbar">
     <div class="top-left"><button class="icon-btn" id="menuToggle" aria-label="Открыть меню">☰</button><div><div class="model-name">Chatly AI</div><select id="modelSelect" aria-label="Выбрать модель" title="Выбрать доступную модель"><option value="qwen">⚡ Qwen 2.5 0.5B · проверка…</option><option value="tinyllama">🐢 TinyLlama 1.1B · проверка…</option></select></div></div>
-    <button class="icon-btn" id="imageGeneratorTop" type="button" title="Открыть генератор изображений" aria-label="Открыть генератор изображений">🎨</button><div class="status" id="status">● Проверяем сервер…</div>
+    <button class="queue-open-btn" id="queueOpen" type="button">👥 Очередь</button><button class="icon-btn" id="imageGeneratorTop" type="button" title="Открыть генератор изображений" aria-label="Открыть генератор изображений">🎨</button><div class="status" id="status">● Проверяем сервер…</div>
   </header>
   <section class="content">
     <div class="welcome" id="welcome"><div class="welcome-mark">✦</div><h1>Чем займёмся сегодня?</h1><p>Задай вопрос, попроси объяснить тему или помоги себе разобраться в новой идее.</p></div>
@@ -153,6 +169,14 @@ button,input,textarea{font:inherit}button{cursor:pointer;color:inherit;border:0}
     </div>
   </section>
 </main>
+</div>
+<div class="overlay" id="queueOverlay">
+ <section class="modal queue-modal" role="dialog" aria-modal="true" aria-labelledby="queueTitle">
+  <div class="modal-head"><h2 id="queueTitle">👥 Очередь Chatly AI</h2><button class="modal-x" id="queueX" type="button" aria-label="Закрыть окно">×</button></div>
+  <p class="queue-caption" id="queueCaption">Загружаем список пользователей…</p>
+  <div id="queuePeople" class="queue-people" aria-live="polite"></div>
+  <div class="queue-foot">Список обновляется автоматически</div>
+ </section>
 </div>
 <div class="overlay" id="settingsOverlay">
  <section class="modal" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
@@ -518,6 +542,48 @@ button,input,textarea{font:inherit}button{cursor:pointer;color:inherit;border:0}
  $("modelSelect").addEventListener("change",e=>{if(!e.target.value)return;modelId=e.target.value;localStorage.setItem("chatly_ai_model",modelId);setStatus((modelId==="qwen"?"Qwen":"TinyLlama")+" · порт "+(modelId==="qwen"?"8081":"8080")+(serverStates[modelId]?" готова":" · сервер не отвечает"),serverStates[modelId]?"ok":"bad");});$("newChat").onclick=newChat;$("sendBtn").onclick=send;$("stopBtn").onclick=()=>controller?.abort();$("searchChats").oninput=renderList;$("menuToggle").onclick=()=>{const opened=$("sidebar").classList.toggle("open");$("menuToggle").setAttribute("aria-expanded",String(opened));};
  document.addEventListener("pointerdown",e=>{if(window.matchMedia("(max-width:700px)").matches&&$("sidebar").classList.contains("open")&&!$("sidebar").contains(e.target)&&!$("menuToggle").contains(e.target)){$("sidebar").classList.remove("open");$("menuToggle").setAttribute("aria-expanded","false");}});
  $("newChat").addEventListener("click",()=>$("sidebar").classList.remove("open"));
+
+ let queueViewTimer=null;
+ const queueOverlay=$("queueOverlay");
+ const closeQueueView=()=>{queueOverlay.classList.remove("open");if(queueViewTimer){clearInterval(queueViewTimer);queueViewTimer=null;}};
+ const renderQueuePerson=(container,person,number,active=false)=>{
+  const row=document.createElement("div");row.className="queue-person"+(person.is_me?" me":"");
+  const num=document.createElement("span");num.className="queue-number";num.textContent=active?"●":String(number);
+  const name=document.createElement("span");name.className="queue-person-name";name.textContent="@"+String(person.username||"Гость").replace(/^@/,"");
+  row.append(num,name);
+  if(person.is_me){const you=document.createElement("span");you.className="queue-you";you.textContent="ЭТО ВЫ";row.append(you);}
+  container.append(row);
+ };
+ const refreshQueueView=async()=>{
+  const list=$("queuePeople"),caption=$("queueCaption");
+  try{
+   const api=apiForModel(modelSelect.value);
+   const response=await fetch(api.slice(0,-3)+"queue",{headers:queueHeadersForModel(modelSelect.value),cache:"no-store"});
+   if(!response.ok)throw Error("HTTP "+response.status);
+   const data=await response.json();list.replaceChildren();
+   const lanes=Array.isArray(data.lanes)?data.lanes:[];
+   const mine=data.mine;
+   caption.textContent=mine?.state==="processing"?"Ваш запрос сейчас обрабатывается":mine?.state==="waiting"?"Вы ожидаете в очереди №"+mine.lane:"Вы сейчас не ожидаете ответа";
+   lanes.forEach(lane=>{
+    const section=document.createElement("section");section.className="queue-lane";
+    const title=document.createElement("div");title.className="queue-lane-title";title.textContent=lane.name||("Очередь "+lane.id);section.append(title);
+    let count=0;
+    if(lane.active){
+     renderQueuePerson(section,{username:lane.active_username,is_me:lane.active_is_me},1,true);count++;
+    }
+    (Array.isArray(lane.queue)?lane.queue:[]).forEach(person=>{
+     renderQueuePerson(section,person,person.position||count+1,false);count++;
+    });
+    if(!count){const empty=document.createElement("div");empty.className="queue-empty";empty.textContent="Пока никого нет";section.append(empty);}
+    list.append(section);
+   });
+   if(!lanes.length){list.textContent="Информация об очередях пока недоступна.";}
+  }catch(error){caption.textContent="Не удалось загрузить очередь";list.textContent="Проверь подключение к серверу Chatly AI.";}
+ };
+ $("queueOpen").onclick=()=>{queueOverlay.classList.add("open");refreshQueueView();if(queueViewTimer)clearInterval(queueViewTimer);queueViewTimer=setInterval(refreshQueueView,2000);};
+ $("queueX").onclick=closeQueueView;
+ queueOverlay.onclick=e=>{if(e.target===queueOverlay)closeQueueView();};
+
  $("connectionCheck").onclick=()=>{ $("sidebar").classList.remove("open");check();};
  $("settingsOpen").onclick=()=>{$("sidebar").classList.remove("open");$("apiTinyInput").value=apiTiny;$("apiQwenInput").value=apiQwen;$("keyTinyInput").value=keyTiny;$("keyQwenInput").value=keyQwen;$("temperatureInput").value=temperature;$("tokensInput").value=maxTokens;$("settingsOverlay").classList.add("open");};
  const closeSettings=()=>$("settingsOverlay").classList.remove("open");$("settingsCancel").onclick=closeSettings;$("settingsX").onclick=closeSettings;$("settingsOverlay").onclick=e=>{if(e.target===$("settingsOverlay"))closeSettings();};document.addEventListener("keydown",e=>{if(e.key==="Escape")closeSettings();});
