@@ -161,7 +161,7 @@ button,input,textarea{font:inherit}button{cursor:pointer;color:inherit;border:0}
   <label class="field"><span>Адрес Qwen API (заканчивается на /v1)</span><input id="apiQwenInput" type="url" placeholder="https://адрес-второго-туннеля/v1"></label>
   <label class="field"><span>Ключ API TinyLlama (если включена защита)</span><input id="keyTinyInput" type="password" autocomplete="off"></label>
   <label class="field"><span>Ключ API Qwen (если включена защита)</span><input id="keyQwenInput" type="password" autocomplete="off"></label>
-  <label class="field"><span>Температура ответа</span><input id="temperatureInput" type="number" min="0" max="2" step="0.1"></label>
+  <label class="field"><span>Температура ответа</span><input id="temperatureInput" type="number" min="0" step="0.1"></label>
   <label class="field"><span>Желаемая длина ответа (токены)</span><input id="tokensInput" type="number" min="1" step="1" inputmode="numeric" placeholder="Например, 512"></label>
   <div class="modal-actions"><button id="settingsCancel">Закрыть</button><button class="primary" id="settingsSave">Сохранить</button></div>
  </section>
@@ -190,6 +190,7 @@ button,input,textarea{font:inherit}button{cursor:pointer;color:inherit;border:0}
  const headersForModel=id=>{const key=id==="qwen"?keyQwen:keyTiny;return key?{"Content-Type":"application/json","Authorization":"Bearer "+key}:{"Content-Type":"application/json"};};
  const modelNames={qwen:"⚡ Qwen 2.5 0.5B",tinyllama:"🐢 TinyLlama 1.1B"};
  let serverStates={qwen:false,tinyllama:false};
+ if(localStorage.getItem("chatly_ai_defaults_v2")!=="1"){localStorage.setItem("chatly_ai_temperature","4");localStorage.setItem("chatly_ai_tokens","300");localStorage.setItem("chatly_ai_defaults_v2","1");}
  let temperature=Number(localStorage.getItem("chatly_ai_temperature")||"4");
  let systemPrompt="Ты Chatly AI — полезный, дружелюбный русскоязычный ИИ-помощник. Отвечай понятно, точно и по существу. Если не знаешь ответа, честно скажи об этом. Перед ответом проверь факты и логику. Если конкретное утверждение может быть неточным или ты не уверен, начни эту строку с ⚠️ и укажи, что именно требует проверки. Не помечай очевидные и проверенные сведения.";
  const systemPromptReady=(async()=>{try{const r=await fetch(new URL("system-prompt.txt",location.href),{cache:"no-store"});if(!r.ok)throw Error("HTTP "+r.status);const text=await r.text();if(text.trim())systemPrompt=text.trim();}catch(e){console.warn("Не удалось загрузить system-prompt.txt, используется встроенная инструкция:",e);}})();
