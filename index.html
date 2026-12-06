@@ -18,7 +18,7 @@ button,input,textarea{font:inherit}button{cursor:pointer;color:inherit;border:0}
 .chat-list{overflow:auto;display:flex;flex-direction:column;gap:4px;flex:1}
 .chat-item{display:flex;align-items:center;gap:7px;border-radius:9px;padding:9px 8px;color:#ddd;cursor:pointer;min-width:0}
 .chat-item.active{background:#2b2d38}.chat-name{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1;font-size:13px}.chat-menu,.delete-chat{background:transparent;color:var(--muted);padding:4px 6px;border-radius:6px}.chat-menu:hover{background:#383b46}.delete-chat{color:#ff9299}.delete-chat:hover{background:#4a292f;color:#ffb5ba}
-.side-bottom{border-top:1px solid var(--line);padding-top:10px}.side-action{width:100%;text-align:left;background:transparent;padding:10px;border-radius:9px;color:#d9dae0}
+.side-bottom{border-top:1px solid var(--line);padding-top:10px}.side-action{width:100%;text-align:left;background:transparent;padding:10px;border-radius:9px;color:#d9dae0}.status-link{display:block;text-decoration:none}.status-link:hover{background:#292c36}
 .account-card{display:flex;align-items:center;gap:10px;padding:10px;margin-bottom:10px;border:1px solid var(--line);border-radius:13px;background:#20222a;min-width:0}.account-avatar{width:42px;height:42px;flex:0 0 42px;border-radius:50%;display:grid;place-items:center;overflow:hidden;background:#343746;color:#d0bcff;font-weight:800;font-size:17px}.account-avatar img{width:100%;height:100%;object-fit:cover}.account-info{min-width:0;flex:1}.account-name{font-weight:700;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.account-id{font-size:11px;color:var(--muted);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .account-logout{background:transparent;color:#ff9da4;border-radius:8px;padding:7px 8px;font-size:12px;flex-shrink:0}.account-logout:hover{background:#4a292f}
 .main{min-width:0;flex:1;display:flex;flex-direction:column;height:100dvh}
@@ -120,7 +120,7 @@ button,input,textarea{font:inherit}button{cursor:pointer;color:inherit;border:0}
   <div class="section-label">Недавние</div>
   <div class="chat-list" id="chatList"></div>
   <div class="account-card hidden" id="accountCard"><div class="account-avatar" id="accountAvatar">C</div><div class="account-info"><div class="account-name" id="accountName">Chatly ID</div><div class="account-id" id="accountUsername">Аккаунт не подключён</div></div><button class="account-logout" id="accountLogout" type="button">Выйти</button></div>
-  <div class="side-bottom"><button class="side-action" id="chatlyLogin">🔐 Войти через Chatly ID</button><button class="side-action" id="settingsOpen">⚙ Настройки</button><button class="side-action" id="connectionCheck">◉ Проверить подключение</button><button class="admin-button" id="adminOpen" type="button">🛠 Администратор</button><button class="side-action" id="imageGeneratorOpen">🎨 Генератор изображений</button></div>
+  <div class="side-bottom"><button class="side-action" id="chatlyLogin">🔐 Войти через Chatly ID</button><button class="side-action" id="settingsOpen">⚙ Настройки</button><button class="side-action" id="connectionCheck">◉ Проверить подключение</button><a class="side-action status-link" href="status.html" target="_blank" rel="noopener">📡 Статус серверов Chatly AI</a><button class="admin-button" id="adminOpen" type="button">🛠 Администратор</button><button class="side-action" id="imageGeneratorOpen">🎨 Генератор изображений</button></div>
 </aside>
 <main class="main">
   <header class="topbar">
@@ -185,6 +185,7 @@ button,input,textarea{font:inherit}button{cursor:pointer;color:inherit;border:0}
   <div class="admin-status" id="adminCurrentStatus"><strong>Загрузка статуса…</strong>Подключаемся к хранилищу состояния.</div>
   <label class="field"><span>Сообщение для пользователей</span><input id="adminMessage" maxlength="240" value="Chatly AI временно недоступен. Идут технические работы."></label>
   <label class="field"><span>Подробности / причина</span><input id="adminDetails" maxlength="500" placeholder="Например: обновление серверной части"></label>
+  <label class="field"><span>Расписание работы / время следующего запуска</span><input id="adminScheduleInput" maxlength="200" value="Ежедневно 07:00–21:00 (UTC+03:00)" placeholder="Например: Запуск 7 декабря в 09:00 (UTC+03:00)"></label>
   <div class="admin-actions">
    <button class="danger" id="adminMaintenance">🔧 Начать техработы</button>
    <button class="warning" id="adminCloseServers">⛔ Закрыть серверы</button>
@@ -639,7 +640,7 @@ const CHATLY_ADMIN_UID = "71glZGFXSrYum2HdrgG7wOENrC72";
 const serverStatusRef = doc(db, "system", "serverStatus");
 let currentUser = null;
 let serverStatusUnsubscribe = null;
-let latestServerStatus = { closed:false, mode:"online", message:"", details:"", schedule:"07:00–21:00", timezone:"UTC+03:00" };
+let latestServerStatus = { closed:false, mode:"online", message:"", details:"", schedule:"Ежедневно 07:00–21:00 (UTC+03:00)", timezone:"UTC+03:00" };
 
 function renderServerStatus(data = {}) {
   latestServerStatus = { ...latestServerStatus, ...data };
@@ -668,6 +669,7 @@ function renderServerStatus(data = {}) {
   }
   if (byId("adminMessage") && latestServerStatus.message) byId("adminMessage").value = latestServerStatus.message;
   if (byId("adminDetails") && latestServerStatus.details) byId("adminDetails").value = latestServerStatus.details;
+  if (byId("adminScheduleInput") && latestServerStatus.schedule) byId("adminScheduleInput").value = latestServerStatus.schedule;
 }
 async function publishServerStatus(mode, closed, message, details, schedule = latestServerStatus.schedule) {
   if (!currentUser || currentUser.uid !== CHATLY_ADMIN_UID) throw new Error("Нет прав администратора.");
@@ -697,8 +699,12 @@ byId("adminOpenServers").addEventListener("click", async () => {
   catch(e) { console.error(e); alert("Не удалось изменить статус. Проверьте правила Firestore."); }
 });
 byId("adminSchedule").addEventListener("click", async () => {
-  try { await publishServerStatus(latestServerStatus.mode, latestServerStatus.closed, byId("adminMessage").value.trim() || latestServerStatus.message, byId("adminDetails").value.trim(), "07:00–21:00"); alert("Расписание 07:00–21:00 (UTC+03:00) опубликовано."); }
-  catch(e) { console.error(e); alert("Не удалось сохранить расписание. Проверьте правила Firestore."); }
+  try {
+    const schedule = byId("adminScheduleInput").value.trim();
+    if (!schedule) { alert("Укажи расписание или время следующего запуска."); byId("adminScheduleInput").focus(); return; }
+    await publishServerStatus(latestServerStatus.mode, latestServerStatus.closed, byId("adminMessage").value.trim() || latestServerStatus.message, byId("adminDetails").value.trim(), schedule);
+    alert("Расписание опубликовано. Страница статуса обновится автоматически.");
+  } catch(e) { console.error(e); alert("Не удалось сохранить расписание. Проверьте правила Firestore."); }
 });
 
 
