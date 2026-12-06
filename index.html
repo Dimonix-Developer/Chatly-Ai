@@ -257,7 +257,7 @@ button,input,textarea{font:inherit}button{cursor:pointer;color:inherit;border:0}
    content:String(item.content||"").slice(0,1600),
    url:String(item.url||""),
    published:String(item.published_date||"")
-  })).filter(item=>item.title&&/^https?:\\/\\//i.test(item.url)):[];
+  })).filter(item=>item.title&&(item.url.startsWith("https://")||item.url.startsWith("http://"))):[];
   if(!results.length)throw Error("Поиск не вернул подходящих результатов");
   return {provider:isNews?"Tavily News":"Tavily Web Search",results};
  }
