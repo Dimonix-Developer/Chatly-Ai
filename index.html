@@ -92,10 +92,6 @@ button,input,textarea{font:inherit}button{cursor:pointer;color:inherit;border:0}
  .composer-hint{display:none}
 }
 @media(hover:none){button:hover{filter:none}}
-
-
-.queue-open-btn{border:1px solid var(--line);background:#292c36;color:var(--text);border-radius:10px;padding:8px 11px;font-size:12px;white-space:nowrap;cursor:pointer}
-.queue-open-btn:hover{background:#363a47}
 .queue-modal{max-height:min(78vh,650px);display:flex;flex-direction:column;overflow:hidden}
 .queue-caption{font-size:12px;color:var(--muted);margin:-5px 0 12px}
 .queue-people{overflow:auto;min-height:80px}
@@ -108,7 +104,7 @@ button,input,textarea{font:inherit}button{cursor:pointer;color:inherit;border:0}
 .queue-you{font-size:10px;color:var(--accent);font-weight:700}
 .queue-empty{font-size:12px;color:var(--muted);padding:10px 4px}
 .queue-foot{font-size:11px;color:var(--muted);padding-top:10px}
-@media(max-width:700px){.queue-open-btn{padding:7px 8px;font-size:11px}.queue-modal{padding:16px}}
+@media(max-width:700px){.queue-modal{padding:16px}}
 </style>
 </head>
 <body>
@@ -125,7 +121,7 @@ button,input,textarea{font:inherit}button{cursor:pointer;color:inherit;border:0}
 <main class="main">
   <header class="topbar">
     <div class="top-left"><button class="icon-btn" id="menuToggle" aria-label="Открыть меню">☰</button><div><div class="model-name">Chatly AI</div><select id="modelSelect" aria-label="Выбрать модель" title="Выбрать доступную модель"><option value="qwen">⚡ Qwen 2.5 0.5B · проверка…</option><option value="tinyllama">🐢 TinyLlama 1.1B · проверка…</option></select></div></div>
-    <button class="queue-open-btn" id="queueOpen" type="button">👥 Очередь</button><button class="icon-btn" id="imageGeneratorTop" type="button" title="Открыть генератор изображений" aria-label="Открыть генератор изображений">🎨</button><div class="status" id="status">● Проверяем сервер…</div>
+<button class="icon-btn" id="imageGeneratorTop" type="button" title="Открыть генератор изображений" aria-label="Открыть генератор изображений">🎨</button><div class="status" id="status">● Проверяем сервер…</div>
   </header>
   <section class="content">
     <div class="welcome" id="welcome"><div class="welcome-mark">✦</div><h1>Чем займёмся сегодня?</h1><p>Задай вопрос, попроси объяснить тему или помоги себе разобраться в новой идее.</p></div>
@@ -232,9 +228,10 @@ button,input,textarea{font:inherit}button{cursor:pointer;color:inherit;border:0}
  function newChat(){const c={id:uid(),title:"Новый чат",messages:[],updated:Date.now()};chats.unshift(c);activeId=c.id;persist();render();$("prompt").focus();$("sidebar").classList.remove("open");}
  function titleFrom(s){return s.replace(/\s+/g," ").trim().slice(0,34)||"Новый чат";}
  function renderList(){const list=$("chatList");list.replaceChildren();const q=$("searchChats").value.trim().toLowerCase();chats.filter(c=>c.title.toLowerCase().includes(q)).forEach(c=>{const row=document.createElement("div");row.className="chat-item"+(c.id===activeId?" active":"");const name=document.createElement("span");name.className="chat-name";name.textContent=c.title;name.onclick=()=>{activeId=c.id;render();$("sidebar").classList.remove("open");};const rename=document.createElement("button");rename.className="chat-menu";rename.textContent="⋯";rename.title="Переименовать чат";rename.setAttribute("aria-label","Переименовать чат");rename.onclick=e=>{e.stopPropagation();const n=prompt("Название чата",c.title);if(n&&n.trim()){c.title=n.trim().slice(0,60);persist();renderList();}};const del=document.createElement("button");del.className="delete-chat";del.textContent="×";del.title="Удалить чат";del.setAttribute("aria-label","Удалить чат");del.onclick=e=>{e.stopPropagation();if(confirm("Удалить чат «"+c.title+"»? Это действие нельзя отменить.")){chats=chats.filter(x=>x.id!==c.id);if(activeId===c.id)activeId=chats[0]?.id||null;persist();render();}};row.append(name,rename,del);list.append(row);});}
- function render(){renderList();const c=active();$("messages").replaceChildren();$("welcome").classList.toggle("hidden",!!(c&&c.messages.length));$("messages").classList.toggle("hidden",!(c&&c.messages.length));if(c)c.messages.forEach((m,i)=>addMessage(m.role,m.content,i,false,m.status,c.id));}
+ function render(){renderList();const c=active();$("messages").replaceChildren();$("welcome").classList.toggle("hidden",!!(c&&c.messages.length));$("messages").classList.toggle("hidden",!(c&&c.messages.length));if(c)c.messages.forEach((m,i)=>addMessage(m.role,m.content,i,false,m.status,c.id,!!m.showQueueButton));}
  function renderAnswerText(container,text){container.replaceChildren();const lines=String(text).split("\n");lines.forEach((line,i)=>{if(i)container.append(document.createTextNode("\n"));const marked=/^\s*(?:⚠️|\[сомнительно\])/i.test(line);if(marked){const span=document.createElement("span");span.className="ai-warning";span.title="Chatly пометила это утверждение как требующее проверки";span.textContent=line;container.append(span);}else container.append(document.createTextNode(line));});}
- function addMessage(role,text,index,scroll=true,statusText="",chatId=activeId){const el=document.createElement("article");el.className="message "+role;el.dataset.chatId=chatId||"";el.dataset.messageIndex=String(index??"");const avatar=document.createElement("div");avatar.className="avatar";avatar.textContent=role==="user"?"Я":role==="manager"?"M":"✦";const body=document.createElement("div");body.className="message-body";const label=document.createElement("div");label.className="message-role";label.textContent=role==="user"?"Вы":role==="manager"?"Chatly Manager":"Chatly AI";const content=document.createElement("div");content.className="message-text";if(role==="assistant")renderAnswerText(content,text);else content.textContent=text;if(role==="assistant"){const meta=document.createElement("div");meta.className="message-meta";meta.textContent=statusText||"";content.statusNode=meta;body.append(meta);}body.append(label,content);if(role==="assistant"){const meta=content.statusNode;const actions=document.createElement("div");actions.className="message-actions";const copy=document.createElement("button");copy.type="button";copy.textContent="Копировать";copy.setAttribute("aria-label","Скопировать полный ответ");copy.onclick=async()=>{const original=copy.textContent;const textToCopy=content.textContent;copy.disabled=true;try{if(navigator.clipboard&&window.isSecureContext){await navigator.clipboard.writeText(textToCopy);}else{throw new Error("Clipboard API unavailable");}copy.textContent="Скопировано ✓";}catch(error){try{const area=document.createElement("textarea");area.value=String(text);area.setAttribute("readonly","");area.style.position="fixed";area.style.opacity="0";area.style.left="-9999px";document.body.appendChild(area);area.focus();area.select();area.setSelectionRange(0,area.value.length);const copied=document.execCommand("copy");area.remove();if(!copied)throw new Error("Copy command failed");copy.textContent="Скопировано ✓";}catch(fallbackError){copy.textContent="Не удалось скопировать";console.error("Chatly copy failed:",fallbackError);}}finally{copy.disabled=false;setTimeout(()=>{if(copy.isConnected)copy.textContent=original;},2200);}};actions.append(copy);body.append(actions);}el.append(avatar,body);$("messages").append(el);if(scroll)$("messages").scrollTop=$("messages").scrollHeight;return content;}
+ function addQueueButton(content){const actions=content.parentElement.querySelector(".message-actions");if(!actions||actions.querySelector(".view-queue"))return;const button=document.createElement("button");button.type="button";button.className="view-queue";button.textContent="👥 Посмотреть очередь";button.onclick=()=>openQueueView();actions.append(button);}
+ function addMessage(role,text,index,scroll=true,statusText="",chatId=activeId,showQueueButton=false){const el=document.createElement("article");el.className="message "+role;el.dataset.chatId=chatId||"";el.dataset.messageIndex=String(index??"");const avatar=document.createElement("div");avatar.className="avatar";avatar.textContent=role==="user"?"Я":role==="manager"?"M":"✦";const body=document.createElement("div");body.className="message-body";const label=document.createElement("div");label.className="message-role";label.textContent=role==="user"?"Вы":role==="manager"?"Chatly Manager":"Chatly AI";const content=document.createElement("div");content.className="message-text";if(role==="assistant")renderAnswerText(content,text);else content.textContent=text;if(role==="assistant"){const meta=document.createElement("div");meta.className="message-meta";meta.textContent=statusText||"";content.statusNode=meta;body.append(meta);}body.append(label,content);if(role==="assistant"){const meta=content.statusNode;const actions=document.createElement("div");actions.className="message-actions";const copy=document.createElement("button");copy.type="button";copy.textContent="Копировать";copy.setAttribute("aria-label","Скопировать полный ответ");copy.onclick=async()=>{const original=copy.textContent;const textToCopy=content.textContent;copy.disabled=true;try{if(navigator.clipboard&&window.isSecureContext){await navigator.clipboard.writeText(textToCopy);}else{throw new Error("Clipboard API unavailable");}copy.textContent="Скопировано ✓";}catch(error){try{const area=document.createElement("textarea");area.value=String(text);area.setAttribute("readonly","");area.style.position="fixed";area.style.opacity="0";area.style.left="-9999px";document.body.appendChild(area);area.focus();area.select();area.setSelectionRange(0,area.value.length);const copied=document.execCommand("copy");area.remove();if(!copied)throw new Error("Copy command failed");copy.textContent="Скопировано ✓";}catch(fallbackError){copy.textContent="Не удалось скопировать";console.error("Chatly copy failed:",fallbackError);}}finally{copy.disabled=false;setTimeout(()=>{if(copy.isConnected)copy.textContent=original;},2200);}};actions.append(copy);if(showQueueButton)addQueueButton(content);body.append(actions);}el.append(avatar,body);$("messages").append(el);if(scroll)$("messages").scrollTop=$("messages").scrollHeight;return content;}
  async function check(){
   setStatus("Проверяем оба сервера…");
   const checks=await Promise.all(["qwen","tinyllama"].map(async id=>{
@@ -336,7 +333,8 @@ button,input,textarea{font:inherit}button{cursor:pointer;color:inherit;border:0}
      const queueState=await queueResponse.json();
      const mine=queueState.mine;
      if(mine?.state==="waiting"){
-      queueSummary="В очереди №"+mine.lane+" · перед вами "+(mine.ahead_username?"@"+mine.ahead_username:"следующий запрос");
+      queueSummary="Привет! В данный момент ИИ занят. Можно посмотреть очередь.";
+      assistantMessage.showQueueButton=true;addQueueButton(node);
      }else if(mine?.state==="processing"){
       queueSummary="Обрабатывает ответ для @"+mine.username;
      }else{
@@ -584,7 +582,8 @@ button,input,textarea{font:inherit}button{cursor:pointer;color:inherit;border:0}
    if(!lanes.length){list.textContent="Информация об очередях пока недоступна.";}
   }catch(error){caption.textContent="Не удалось загрузить очередь";list.textContent="Проверь подключение к серверу Chatly AI.";}
  };
- $("queueOpen").onclick=()=>{queueOverlay.classList.add("open");refreshQueueView();if(queueViewTimer)clearInterval(queueViewTimer);queueViewTimer=setInterval(refreshQueueView,2000);};
+ function openQueueView(){queueOverlay.classList.add("open");refreshQueueView();if(queueViewTimer)clearInterval(queueViewTimer);queueViewTimer=setInterval(refreshQueueView,2000);}
+
  $("queueX").onclick=closeQueueView;
  queueOverlay.onclick=e=>{if(e.target===queueOverlay)closeQueueView();};
 
