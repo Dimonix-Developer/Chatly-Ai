@@ -12,18 +12,18 @@ try {
 
     Write-Host "Starting Chatly AI with Qwen..."
     Write-Host "API: $backend"
-    Write-Host "Active generation slots: 2"
-    Write-Host "Two generation slots + unlimited waiting queue for all users"
-    Write-Host "Context: 4096 tokens total."
+    Write-Host "Active generation slots: 20"
+    Write-Host "Up to 20 requests can be processed concurrently."
+    Write-Host "Context: 81920 tokens total (approximately 4096 per slot)."
     Write-Host "Keep this window open while using Chatly AI."
 
     $serverArgs = @(
         "-m", ('"' + $modelPath + '"'),
         "--host", "127.0.0.1",
         "--port", "8081",
-        "-c", "4096",
+        "-c", "81920",
         "--threads", "4",
-        "--parallel", "2"
+        "--parallel", "20"
     )
     $script:llamaProcess = Start-Process -FilePath $exe -ArgumentList $serverArgs -WorkingDirectory $llamaDir -WindowStyle Hidden -PassThru
 
@@ -42,8 +42,8 @@ try {
     if (!$ready) { throw "Qwen did not respond within 60 seconds. Check available memory." }
 
     Write-Host ""
-    Write-Host "READY: Qwen is running with up to 2 parallel generation slots."
-    Write-Host "Queue layout: two users generate at once; everyone else waits their turn."
+    Write-Host "READY: Qwen is running with up to 20 parallel generation slots."
+    Write-Host "Up to 20 requests can generate at the same time; additional requests wait in the model server."
     Write-Host "No fixed user limit in the proxy queue. Requests are processed in FIFO order."
     while (!$script:llamaProcess.HasExited) {
         Start-Sleep -Seconds 2
