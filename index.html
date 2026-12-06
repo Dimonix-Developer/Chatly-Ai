@@ -238,6 +238,8 @@ button,input,textarea{font:inherit}button{cursor:pointer;color:inherit;border:0}
  let keyTiny=localStorage.getItem("chatly_ai_key_tiny")||"";
  let keyQwen=localStorage.getItem("chatly_ai_key_qwen")||"";
  const apiForModel=id=>id==="qwen"?apiQwen:apiTiny;
+ // Compatibility alias for older request code and cached builds.
+ let selectedApi=apiForModel(modelId);
  const headersForModel=id=>{const key=id==="qwen"?keyQwen:keyTiny;return key?{"Content-Type":"application/json","Authorization":"Bearer "+key}:{"Content-Type":"application/json"};};
  const chatlyClientId=(()=>{try{let id=sessionStorage.getItem("chatly_ai_client_id");if(!id){id=crypto.randomUUID();sessionStorage.setItem("chatly_ai_client_id",id);}return id;}catch{return "client-"+Math.random().toString(36).slice(2)+Date.now();}})();
  const getChatlyUsername=()=>String(window.chatlyAiUsername||"Гость").replace(/^@/,"").trim()||"Гость";
@@ -329,6 +331,7 @@ button,input,textarea{font:inherit}button{cursor:pointer;color:inherit;border:0}
   busy=true;
   $("sendBtn").classList.add("hidden");
   $("stopBtn").classList.remove("hidden");
+  selectedApi=apiForModel(modelId);
   const activeModelName=modelId==="qwen"?"Qwen":"TinyLlama";
   const wantsWebSearch=/(?:найди|поищи|поиск|в интернете|из интернета|источник|ссылк|последн|сегодня|сейчас|новост|актуальн|что нового|кто такой|кто такая|что такое|где находится|сколько стоит|цена|курс валют|погода|расписание|сравни|обзор|релиз|обновлен|вышел ли)/i.test(value);
   const assistantMessage={role:"assistant",content:"",status:activeModelName+" обрабатывает запрос…"};
