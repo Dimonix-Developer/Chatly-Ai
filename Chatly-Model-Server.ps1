@@ -13,7 +13,7 @@ try {
     Write-Host "Starting Chatly AI with Qwen..."
     Write-Host "API: $backend"
     Write-Host "Active generation slots: 2"
-    Write-Host "Additional waiting queue: 2 requests (FIFO)"
+    Write-Host "Two independent FIFO queues: up to 2 users in each"
     Write-Host "Context: 4096 tokens total."
     Write-Host "Keep this window open while using Chatly AI."
 
@@ -43,7 +43,8 @@ try {
 
     Write-Host ""
     Write-Host "READY: Qwen is running with up to 2 parallel generation slots."
-    Write-Host "Queue capacity: 2 active + 2 waiting requests. A fifth simultaneous request is rejected until space is free."
+    Write-Host "Queue layout: Queue 1 = 1 active + 1 waiting; Queue 2 = 1 active + 1 waiting."
+    Write-Host "Both queues run in parallel. A fifth simultaneous request is rejected until space is free."
     while (!$script:llamaProcess.HasExited) {
         Start-Sleep -Seconds 2
     }
