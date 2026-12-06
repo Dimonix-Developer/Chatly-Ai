@@ -25,7 +25,7 @@ try {
         "-c", "2048",
         "--threads", "4",
         "--parallel", "1",
-        "--cors-allow-origin", "*"
+        "--cors-allow-origin", "https://dimonix-developer.github.io"
     )
     $script:llamaProcess = Start-Process -FilePath $exe -ArgumentList $serverArgs -WorkingDirectory $llamaDir -WindowStyle Hidden -PassThru
 
