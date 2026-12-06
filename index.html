@@ -209,9 +209,9 @@ button,input,textarea{font:inherit}button{cursor:pointer;color:inherit;border:0}
  <section class="modal" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
   <div class="modal-head"><h2 id="settingsTitle">Настройки Chatly AI</h2><button class="modal-x" id="settingsX" type="button" aria-label="Закрыть окно">×</button></div>
   <label class="field"><span>Адрес прокси Chatly AI для TinyLlama</span><input id="apiTinyInput" type="url" placeholder="https://....loca.lt или полный адрес /tiny/v1"></label>
-  <label class="field"><span>Ключ TinyLlama API</span><input id="keyTinyInput" type="password" autocomplete="off"></label>
+  <label class="field"><span>Ключ прокси (один и тот же для обеих моделей)</span><input id="keyTinyInput" type="password" autocomplete="off"></label>
   <label class="field"><span>Адрес прокси Chatly AI для Qwen</span><input id="apiQwenInput" type="url" placeholder="Тот же https://....loca.lt или полный адрес /qwen/v1"></label>
-  <label class="field"><span>Ключ API Qwen (если включена защита)</span><input id="keyQwenInput" type="password" autocomplete="off"></label>
+  <label class="field"><span>Ключ прокси (повтори тот же ключ)</span><input id="keyQwenInput" type="password" autocomplete="off"></label>
   <label class="field"><span>Температура ответа</span><input id="temperatureInput" type="number" min="0" max="4" step="0.1"></label>
   <label class="field"><span>Желаемая длина ответа (токены)</span><input id="tokensInput" type="number" min="1" step="1" inputmode="numeric" placeholder="Например, 512"></label>
   <div class="modal-actions"><button id="settingsCancel">Закрыть</button><button class="primary" id="settingsSave">Сохранить</button></div>
@@ -280,7 +280,7 @@ button,input,textarea{font:inherit}button{cursor:pointer;color:inherit;border:0}
  async function check(){
   setStatus("Проверяем временную TinyLlama и новую Qwen…");
   const probe=async(id,url)=>{try{const r=await fetch(url+"/models",{cache:"no-store",headers:headersForModel(id)});if(!r.ok)throw Error("HTTP "+r.status);const d=await r.json();return Array.isArray(d.data)&&d.data.length>0;}catch{return false;}};
-  const states=await Promise.all([probe("tiny",apiTiny),probe("qwen",apiQwen)]);
+  const states=await Promise.all([probe("tiny",apiForModel("tiny")),probe("qwen",apiForModel("qwen"))]);
   serverStates.tiny=states[0];serverStates.qwen=states[1];
   if(!serverStates[modelId])modelId=serverStates.tiny?"tiny":serverStates.qwen?"qwen":modelId;
   const select=$("modelSelect");select.replaceChildren();
