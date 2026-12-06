@@ -188,6 +188,8 @@ button,input,textarea{font:inherit}button{cursor:pointer;color:inherit;border:0}
  let keyQwen=localStorage.getItem("chatly_ai_key_qwen")||"";
  const apiForModel=id=>id==="qwen"?apiQwen:apiTiny;
  const headersForModel=id=>{const key=id==="qwen"?keyQwen:keyTiny;return key?{"Content-Type":"application/json","Authorization":"Bearer "+key}:{"Content-Type":"application/json"};};
+ const chatlyClientId=(()=>{try{let id=sessionStorage.getItem("chatly_ai_client_id");if(!id){id=crypto.randomUUID();sessionStorage.setItem("chatly_ai_client_id",id);}return id;}catch{return "client-"+Math.random().toString(36).slice(2)+Date.now();}})();
+ const queueHeadersForModel=id=>({...headersForModel(id),"X-Chatly-Username":String(window.chatlyAiUsername||"Гость").replace(/^@/,"").slice(0,40),"X-Chatly-Client":chatlyClientId});
  const modelNames={qwen:"⚡ Qwen 2.5 0.5B",tinyllama:"🐢 TinyLlama 1.1B"};
  let serverStates={qwen:false,tinyllama:false};
  if(localStorage.getItem("chatly_ai_defaults_v3")!=="1"){localStorage.setItem("chatly_ai_temperature","0.7");localStorage.setItem("chatly_ai_tokens","300");localStorage.setItem("chatly_ai_defaults_v3","1");}
@@ -286,8 +288,8 @@ button,input,textarea{font:inherit}button{cursor:pointer;color:inherit;border:0}
   const progressTimer=setInterval(()=>{
    if(!generationStartedAt||receivedText)return;
    const seconds=((Date.now()-generationStartedAt)/1000).toFixed(1);
-   researchText.textContent=activeModelName+" генерирует ответ… "+seconds+" сек"+(queueSummary?" · "+queueSummary:"");
-   setStatus(activeModelName+" генерирует ответ… "+seconds+" сек");
+   researchText.textContent="Chatly AI · "+(queueSummary||"генерирует ответ")+" · "+seconds+" сек";
+   setStatus("Chatly AI · "+(queueSummary||"генерирует ответ")+" · "+seconds+" сек");
   },500);
   setStatus(activeModelName+" · подключение к серверу…");
   controller=new AbortController();
@@ -299,13 +301,22 @@ button,input,textarea{font:inherit}button{cursor:pointer;color:inherit;border:0}
    queueTimer=setInterval(async()=>{
     try{
      const queueResponse=await fetch(selectedApi.slice(0,-3)+"queue",{
-      headers:headersForModel(modelId),signal:controller.signal,cache:"no-store"
+      headers:queueHeadersForModel(modelId),signal:controller.signal,cache:"no-store"
      });
      if(!queueResponse.ok)return;
      const queueState=await queueResponse.json();
-     const lanes=Array.isArray(queueState.lanes)?queueState.lanes:[];
-     queueSummary=lanes.map(lane=>lane.name+": "+(lane.active?"1 активный":"свободна")+", ожидание "+lane.waiting+"/"+(lane.capacity-1)).join(" · ");
-     researchText.textContent=queueSummary;
+     const mine=queueState.mine;
+     if(mine?.state==="waiting"){
+      queueSummary="В очереди №"+mine.lane+" · перед вами "+(mine.ahead_username?"@"+mine.ahead_username:"следующий запрос");
+     }else if(mine?.state==="processing"){
+      queueSummary="Обрабатывает ответ для @"+mine.username;
+     }else{
+      queueSummary="";
+     }
+     if(queueSummary){
+      researchText.textContent="Chatly AI · "+queueSummary;
+      setStatus("Chatly AI · "+queueSummary);
+     }
     }catch(queueError){}
    },1500);
    let searchContext="";
@@ -343,11 +354,11 @@ button,input,textarea{font:inherit}button{cursor:pointer;color:inherit;border:0}
        .map(message=>({role:message.role,content:String(message.content||"").slice(-700)}))
    ];
    generationStartedAt=Date.now();
-   node.textContent=activeModelName+" обрабатывает запрос…";
-   setStatus(activeModelName+" обрабатывает запрос…");
+   node.textContent="Chatly AI · обрабатывает ответ для @"+String(window.chatlyAiUsername||"Гость").replace(/^@/,"");
+   setStatus("Chatly AI · обрабатывает ответ для @"+String(window.chatlyAiUsername||"Гость").replace(/^@/,""));
    const response=await fetch(selectedApi+"/chat/completions",{
     method:"POST",
-    headers:headersForModel(modelId),
+    headers:queueHeadersForModel(modelId),
     signal:controller.signal,
     body:JSON.stringify({
      model:"local-model",
@@ -537,6 +548,7 @@ const db = getFirestore(app);
 const byId = id => document.getElementById(id);
 
 function showSignedOut() {
+  window.chatlyAiUsername = "Гость";
   byId("accountCard").classList.add("hidden");
   byId("chatlyLogin").textContent = "🔐 Войти через Chatly ID";
 }
@@ -544,6 +556,7 @@ function showSignedOut() {
 function showAccount(user, profile = {}) {
   const card = byId("accountCard");
   const username = profile.username || user.displayName || (user.email ? user.email.split("@")[0] : "Пользователь");
+  window.chatlyAiUsername = username;
   const photo = profile.photoURL || user.photoURL || "";
   const avatar = byId("accountAvatar");
   avatar.replaceChildren();
