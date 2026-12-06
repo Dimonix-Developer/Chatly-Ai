@@ -33,25 +33,21 @@ ROUTES = {
 
 
 class GenerationQueue:
-    """Two independent FIFO lanes; each lane serves up to two users."""
-    def __init__(self, lane_count=2, lane_capacity=2):
+    """Two parallel model lanes with an unlimited FIFO waiting queue."""
+    def __init__(self, lane_count=2):
         import threading
         self.condition = threading.Condition()
-        self.lane_capacity = lane_capacity
         self.lanes = [{"active": None, "waiting": []} for _ in range(lane_count)]
         self.next_id = 1
         self.next_lane = 0
 
     def acquire(self, username, client_id):
         with self.condition:
-            ticket = "Q-" + str(self.next_id).zfill(4)
+            ticket = "Q-" + str(self.next_id).zfill(6)
             self.next_id += 1
             loads = [int(lane["active"] is not None) + len(lane["waiting"]) for lane in self.lanes]
-            available = [i for i, load in enumerate(loads) if load < self.lane_capacity]
-            if not available:
-                return None, None, 0
-            min_load = min(loads[i] for i in available)
-            candidates = [i for i in available if loads[i] == min_load]
+            min_load = min(loads)
+            candidates = [i for i, load in enumerate(loads) if load == min_load]
             lane_index = next((i for i in candidates if i >= self.next_lane), candidates[0])
             self.next_lane = (lane_index + 1) % len(self.lanes)
             lane = self.lanes[lane_index]
@@ -90,7 +86,7 @@ class GenerationQueue:
                     "active_username": active["username"] if active else "",
                     "active_is_me": bool(active and active["client_id"] == client_id),
                     "waiting": len(waiting),
-                    "capacity": self.lane_capacity,
+                    "capacity": None,
                     "queue": [{"position": int(active is not None) + i + 1, "username": item["username"],
                                "is_me": item["client_id"] == client_id}
                               for i, item in enumerate(waiting)],
@@ -99,11 +95,12 @@ class GenerationQueue:
                 "active": sum(lane["active"] for lane in lanes),
                 "active_limit": len(self.lanes),
                 "waiting": sum(lane["waiting"] for lane in lanes),
-                "waiting_limit": len(self.lanes) * (self.lane_capacity - 1),
+                "waiting_limit": None,
                 "lanes": lanes,
                 "mine": mine,
             }
-GENERATION_QUEUE = GenerationQueue(lane_count=2, lane_capacity=2)
+
+GENERATION_QUEUE = GenerationQueue(lane_count=2)
 
 class Handler(http.server.BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
@@ -441,11 +438,6 @@ class Handler(http.server.BaseHTTPRequestHandler):
             if not client_id:
                 client_id = secrets.token_urlsafe(18)
             ticket, lane_index, position = GENERATION_QUEUE.acquire(username, client_id)
-            if ticket is None:
-                payload = json.dumps({"error": "Обе очереди Chatly AI заполнены", "active": 2, "waiting": 2,
-                                      "message": "В каждой из двух очередей уже находятся по два пользователя. Попробуйте позже."}, ensure_ascii=False).encode("utf-8")
-                self.reply(429, payload, "application/json; charset=utf-8")
-                return
             queue_lane = lane_index
             print("[Chatly queue]", ticket, "assigned to queue", lane_index + 1, "at position", position)
 
@@ -507,6 +499,7 @@ print(API_KEY)
 print("\nKeep this window open. Do not share the key or this window's contents.\n")
 
 server = http.server.ThreadingHTTPServer((HOST, PORT), Handler)
+server.request_queue_size = 128
 try:
     server.serve_forever()
 except KeyboardInterrupt:
