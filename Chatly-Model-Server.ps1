@@ -22,7 +22,7 @@ try {
         "--port", "8081",
         "-c", "4096",
         "--threads", "3",
-        "--parallel", "5"
+        "--parallel", "3"
     )
     $script:llamaProcess = Start-Process -FilePath $exe -ArgumentList $serverArgs -WorkingDirectory $llamaDir -WindowStyle Hidden -PassThru
 
