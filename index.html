@@ -190,8 +190,8 @@ button,input,textarea{font:inherit}button{cursor:pointer;color:inherit;border:0}
  const headersForModel=id=>{const key=id==="qwen"?keyQwen:keyTiny;return key?{"Content-Type":"application/json","Authorization":"Bearer "+key}:{"Content-Type":"application/json"};};
  const modelNames={qwen:"⚡ Qwen 2.5 0.5B",tinyllama:"🐢 TinyLlama 1.1B"};
  let serverStates={qwen:false,tinyllama:false};
- if(localStorage.getItem("chatly_ai_defaults_v2")!=="1"){localStorage.setItem("chatly_ai_temperature","4");localStorage.setItem("chatly_ai_tokens","300");localStorage.setItem("chatly_ai_defaults_v2","1");}
- let temperature=Number(localStorage.getItem("chatly_ai_temperature")||"4");
+ if(localStorage.getItem("chatly_ai_defaults_v3")!=="1"){localStorage.setItem("chatly_ai_temperature","0.7");localStorage.setItem("chatly_ai_tokens","300");localStorage.setItem("chatly_ai_defaults_v3","1");}
+ let temperature=Number(localStorage.getItem("chatly_ai_temperature")||"0.7");
  let systemPrompt="Ты Chatly AI — полезный, дружелюбный русскоязычный ИИ-помощник. Отвечай понятно, точно и по существу. Если не знаешь ответа, честно скажи об этом. Перед ответом проверь факты и логику. Если конкретное утверждение может быть неточным или ты не уверен, начни эту строку с ⚠️ и укажи, что именно требует проверки. Не помечай очевидные и проверенные сведения.";
  const systemPromptReady=(async()=>{try{const r=await fetch(new URL("system-prompt.txt",location.href),{cache:"no-store"});if(!r.ok)throw Error("HTTP "+r.status);const text=await r.text();if(text.trim())systemPrompt=text.trim();}catch(e){console.warn("Не удалось загрузить system-prompt.txt, используется встроенная инструкция:",e);}})();
  let maxTokens=Number(localStorage.getItem("chatly_ai_tokens")||"300");
