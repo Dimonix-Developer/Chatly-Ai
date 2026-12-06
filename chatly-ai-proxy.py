@@ -253,8 +253,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
                     if any(existing["url"] == url for existing in collected):
                         continue
                     collected.append({
-                        "title": re.sub(r"\\s+", " ", item.get("title", "")).strip(),
-                        "snippet": re.sub(r"\\s+", " ", item.get("snippet", "")).strip(),
+                        "title": re.sub(r"\s+", " ", item.get("title", "")).strip(),
+                        "snippet": re.sub(r"\s+", " ", item.get("snippet", "")).strip(),
                         "url": url,
                     })
                 if collected:
