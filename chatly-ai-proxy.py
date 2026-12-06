@@ -362,6 +362,12 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 self.reply(413, b"Request too large")
                 return
             body = self.rfile.read(length) if length else None
+            started_at = time.monotonic()
+            username = (self.headers.get("X-Chatly-Username", "Гость") or "Гость")[:40]
+            client_id = (self.headers.get("X-Chatly-Client", "") or "")
+            client_label = client_id[-8:] if client_id else "не указан"
+            model_label = "Qwen 2.5 1.5B" if route == "/qwen" else "TinyLlama"
+            print(f"[Chatly proxy] Получен запрос: модель={model_label}; пользователь=@{username}; клиент=…{client_label}; путь={suffix}", flush=True)
             headers = {}
             if self.headers.get("Content-Type"):
                 headers["Content-Type"] = self.headers["Content-Type"]
@@ -379,6 +385,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 response = error
 
             with response:
+                elapsed = time.monotonic() - started_at
+                print(f"[Chatly proxy] Модель ответила: HTTP {response.status}; время до ответа={elapsed:.1f} сек; модель={model_label}; пользователь=@{username}", flush=True)
                 self.send_response(response.status)
                 self.cors()
                 self.send_header("Content-Type", response.headers.get("Content-Type", "application/json"))
