@@ -186,6 +186,16 @@ button,input,textarea{font:inherit}button{cursor:pointer;color:inherit;border:0}
   <label class="field"><span>Сообщение для пользователей</span><input id="adminMessage" maxlength="240" value="Chatly AI временно недоступен. Идут технические работы."></label>
   <label class="field"><span>Подробности / причина</span><input id="adminDetails" maxlength="500" placeholder="Например: обновление серверной части"></label>
   <label class="field"><span>Расписание работы / время следующего запуска</span><input id="adminScheduleInput" maxlength="200" value="Ежедневно 07:00–21:00 (UTC+03:00)" placeholder="Например: Запуск 7 декабря в 09:00 (UTC+03:00)"></label>
+  <div class="admin-section-title">📣 Баннер объявления на странице статуса</div>
+  <label class="field"><span>Заголовок баннера</span><input id="statusAnnouncementTitle" maxlength="100" placeholder="Например: Вышло обновление Chatly AI"></label>
+  <label class="field"><span>Текст объявления</span><input id="statusAnnouncementText" maxlength="500" placeholder="Кратко расскажи об обновлении или событии"></label>
+  <label class="field"><span>Тип объявления</span><select id="statusAnnouncementType"><option value="update">✨ Обновление</option><option value="info">📢 Объявление</option><option value="maintenance">🔧 Технические работы</option></select></label>
+  <div class="admin-actions"><button id="publishStatusAnnouncement" type="button">📣 Опубликовать баннер</button><button id="clearStatusAnnouncement" type="button">Убрать баннер</button></div>
+  <div class="admin-section-title">🗂 История технических работ</div>
+  <label class="field"><span>Название события</span><input id="historyTitle" maxlength="120" placeholder="Например: Обновление серверной части"></label>
+  <label class="field"><span>Описание</span><input id="historyDescription" maxlength="500" placeholder="Что было сделано или исправлено"></label>
+  <label class="field"><span>Результат</span><select id="historyStatus"><option value="completed">Завершено</option><option value="in_progress">В процессе</option><option value="planned">Запланировано</option></select></label>
+  <div class="admin-actions"><button id="addMaintenanceHistory" type="button">＋ Добавить в историю</button></div>
   <div class="admin-actions">
    <button class="danger" id="adminMaintenance">🔧 Начать техработы</button>
    <button class="warning" id="adminCloseServers">⛔ Закрыть серверы</button>
@@ -620,7 +630,7 @@ button,input,textarea{font:inherit}button{cursor:pointer;color:inherit;border:0}
 <script type="module">
 import { initializeApp, getApps, getApp } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js";
 import { getAuth, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js";
-import { getFirestore, doc, getDoc, setDoc, onSnapshot, serverTimestamp } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js";
+import { getFirestore, doc, getDoc, setDoc, onSnapshot, serverTimestamp, collection, addDoc } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js";
 
 const firebaseConfig = {
   apiKey: "AIzaSyD3Er2iVYH6G5vj3YdF6Cj34EJXIXyEiiU",
@@ -697,6 +707,30 @@ byId("adminCloseServers").addEventListener("click", async () => {
 byId("adminOpenServers").addEventListener("click", async () => {
   try { await publishServerStatus("online", false, "Серверы Chatly AI снова работают.", ""); alert("Работа Chatly AI возобновлена."); }
   catch(e) { console.error(e); alert("Не удалось изменить статус. Проверьте правила Firestore."); }
+});
+
+byId("publishStatusAnnouncement").addEventListener("click", async () => {
+  try {
+    const title=byId("statusAnnouncementTitle").value.trim();
+    const text=byId("statusAnnouncementText").value.trim();
+    if(!title||!text){alert("Заполни заголовок и текст объявления.");return;}
+    await setDoc(doc(db,"system","statusAnnouncement"),{title,text,type:byId("statusAnnouncementType").value,active:true,updatedAt:serverTimestamp(),updatedBy:currentUser.uid});
+    alert("Баннер опубликован на странице статуса.");
+  } catch(e){console.error(e);alert("Не удалось опубликовать баннер. Проверь правила Firestore.");}
+});
+byId("clearStatusAnnouncement").addEventListener("click", async () => {
+  try { await setDoc(doc(db,"system","statusAnnouncement"),{active:false,updatedAt:serverTimestamp(),updatedBy:currentUser.uid},{merge:true}); alert("Баннер скрыт."); }
+  catch(e){console.error(e);alert("Не удалось скрыть баннер.");}
+});
+byId("addMaintenanceHistory").addEventListener("click", async () => {
+  try {
+    const title=byId("historyTitle").value.trim();
+    const description=byId("historyDescription").value.trim();
+    if(!title||!description){alert("Заполни название и описание события.");return;}
+    await addDoc(collection(db,"maintenanceHistory"),{title,description,status:byId("historyStatus").value,createdAt:serverTimestamp(),createdBy:currentUser.uid});
+    byId("historyTitle").value="";byId("historyDescription").value="";
+    alert("Событие добавлено в историю технических работ.");
+  } catch(e){console.error(e);alert("Не удалось добавить запись. Проверь правила Firestore.");}
 });
 byId("adminSchedule").addEventListener("click", async () => {
   try {
