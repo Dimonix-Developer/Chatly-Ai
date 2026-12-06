@@ -167,6 +167,17 @@ button,input,textarea{font:inherit}button{cursor:pointer;color:inherit;border:0}
  </section>
 </div>
 <script>
+(function(){
+ function showRuntimeError(message){
+  let panel=document.getElementById("chatlyRuntimeError");
+  if(!panel){panel=document.createElement("div");panel.id="chatlyRuntimeError";panel.style.cssText="position:fixed;z-index:99999;left:12px;right:12px;bottom:12px;max-height:40vh;overflow:auto;background:#451f27;color:#fff;border:1px solid #ff7b88;border-radius:12px;padding:14px;font:13px/1.5 monospace;white-space:pre-wrap;box-shadow:0 10px 40px #0008";document.body.appendChild(panel);}
+  panel.textContent="Chatly AI — ошибка JavaScript:\n"+String(message)+"\nСкопируй этот текст или пришли скриншот.";
+ }
+ window.addEventListener("error",function(e){showRuntimeError((e.message||"Script error")+"\n"+(e.filename||"")+"\nстрока: "+(e.lineno||"?"));});
+ window.addEventListener("unhandledrejection",function(e){showRuntimeError(e.reason&&e.reason.message?e.reason.message:e.reason);});
+})();
+</script>
+<script>
 (() => {
  const $=id=>document.getElementById(id);
  const DEFAULT_API="http://192.168.0.136:8080/v1";
@@ -183,9 +194,9 @@ button,input,textarea{font:inherit}button{cursor:pointer;color:inherit;border:0}
  let systemPrompt="Ты Chatly AI — полезный, дружелюбный русскоязычный ИИ-помощник. Отвечай понятно, точно и по существу. Если не знаешь ответа, честно скажи об этом. Перед ответом проверь факты и логику. Если конкретное утверждение может быть неточным или ты не уверен, начни эту строку с ⚠️ и укажи, что именно требует проверки. Не помечай очевидные и проверенные сведения.";
  const systemPromptReady=(async()=>{try{const r=await fetch(new URL("system-prompt.txt",location.href),{cache:"no-store"});if(!r.ok)throw Error("HTTP "+r.status);const text=await r.text();if(text.trim())systemPrompt=text.trim();}catch(e){console.warn("Не удалось загрузить system-prompt.txt, используется встроенная инструкция:",e);}})();
  let maxTokens=Number(localStorage.getItem("chatly_ai_tokens")||"512");
- let chats=[];let activeId=null;let modelId="local-model";let availableModels=[];let controller=null;let busy=false;
+ let chats=[];let activeId=null;let modelId="qwen";let availableModels=[];let controller=null;let busy=false;
  const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
- function load(){try{const x=JSON.parse(localStorage.getItem("chatly_ai_chats")||"[]");if(Array.isArray(x))chats=x.filter(c=>c&&typeof c.id==="string"&&Array.isArray(c.messages));}catch{}}
+ function load(){try{const x=JSON.parse(localStorage.getItem("chatly_ai_chats")||"[]");if(Array.isArray(x))chats=x.filter(c=>c&&typeof c.id==="string"&&Array.isArray(c.messages)).map(c=>({...c,title:typeof c.title==="string"&&c.title.trim()?c.title:"Новый чат",messages:c.messages.filter(m=>m&&typeof m==="object"&&typeof m.content==="string"&&["user","assistant","manager"].includes(m.role))}));}catch{chats=[];}}
  function persist(){try{localStorage.setItem("chatly_ai_chats",JSON.stringify(chats));}catch{setStatus("Недостаточно места для сохранения","bad");}}
  function active(){return chats.find(c=>c.id===activeId)}
  function setStatus(s,type=""){const el=$("status");el.textContent=(type==="ok"?"● ":type==="bad"?"● ":type==="warn"?"⚠ ":"")+s;el.style.color=type==="ok"?"#65d6a0":type==="bad"?"#ff8b93":type==="warn"?"#ffd36a":"#a3a6b0";}
@@ -390,7 +401,7 @@ button,input,textarea{font:inherit}button{cursor:pointer;color:inherit;border:0}
    c.messages.push({role:"assistant",content:answer});
    c.updated=Date.now();
    persist();
-   node.textContent=answer;
+   renderAnswerText(node,answer);
    setStatus((modelId==="qwen"?"Qwen":"TinyLlama")+" ответила","ok");
   }catch(e){
    const isMixedContent=window.location.protocol==="https:"&&/^http:\/\//i.test(apiForModel(modelId));
