@@ -194,6 +194,74 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 ddg_errors.append(region + ": " + str(error))
                 print("[Chatly search] DuckDuckGo " + region + " unavailable:", str(error))
 
+        # Fallback search engine if DuckDuckGo blocks the request or returns no parsable results.
+        if not collected:
+            class BingParser(HTMLParser):
+                def __init__(self):
+                    super().__init__(convert_charrefs=True)
+                    self.items = []
+                    self.in_result = False
+                    self.capture = None
+                    self.current = None
+                    self.snippet_depth = 0
+
+                def handle_starttag(self, tag, attrs):
+                    attrs = dict(attrs)
+                    classes = attrs.get("class", "").split()
+                    if tag == "li" and "b_algo" in classes:
+                        self.in_result = True
+                        self.current = {"title": "", "snippet": "", "url": ""}
+                    elif self.in_result and tag == "a" and not self.current.get("url") and attrs.get("href", "").startswith("http"):
+                        self.current["url"] = attrs.get("href", "")
+                        self.capture = "title"
+                    elif self.in_result and tag == "p":
+                        self.capture = "snippet"
+                        self.snippet_depth = 1
+                    elif self.capture == "snippet" and tag == "p":
+                        self.snippet_depth += 1
+
+                def handle_endtag(self, tag):
+                    if tag == "a" and self.capture == "title":
+                        self.capture = None
+                    elif tag == "p" and self.capture == "snippet":
+                        self.snippet_depth -= 1
+                        if self.snippet_depth <= 0:
+                            self.capture = None
+                    elif tag == "li" and self.in_result:
+                        if self.current and self.current.get("url") and self.current.get("title"):
+                            self.items.append(self.current)
+                        self.current = None
+                        self.in_result = False
+                        self.capture = None
+
+                def handle_data(self, data):
+                    if self.in_result and self.current and self.capture:
+                        self.current[self.capture] += data
+
+            try:
+                params = urllib.parse.urlencode({"q": query, "setlang": "ru", "cc": "ru"})
+                request = urllib.request.Request("https://www.bing.com/search?" + params, headers=headers)
+                with urllib.request.urlopen(request, timeout=8) as response:
+                    page = response.read().decode("utf-8", errors="replace")
+                parser = BingParser()
+                parser.feed(page)
+                for item in parser.items:
+                    url = item.get("url", "").split("#", 1)[0]
+                    if not url.startswith(("http://", "https://")):
+                        continue
+                    if any(existing["url"] == url for existing in collected):
+                        continue
+                    collected.append({
+                        "title": re.sub(r"\\s+", " ", item.get("title", "")).strip(),
+                        "snippet": re.sub(r"\\s+", " ", item.get("snippet", "")).strip(),
+                        "url": url,
+                    })
+                if collected:
+                    print("[Chatly search] Bing fallback returned", len(collected), "results")
+            except Exception as error:
+                ddg_errors.append("Bing: " + str(error))
+                print("[Chatly search] Bing fallback unavailable:", str(error))
+
         results = collected[:3]
         for item in results:
             item["content"] = fetch_page_text(item["url"])
@@ -201,7 +269,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
         if results:
             payload = json.dumps({
                 "query": query,
-                "provider": "DuckDuckGo (русский и международный поиск)",
+                "provider": "DuckDuckGo / Bing (поиск в интернете)",
                 "count": len(results),
                 "results": results,
                 "read_pages": sum(1 for item in results if item.get("content")),
@@ -317,7 +385,7 @@ print("\nChatly AI secure local proxy")
 print("Listening only on http://127.0.0.1:" + str(PORT))
 print("TinyLlama: http://127.0.0.1:" + str(PORT) + "/tiny/v1")
 print("Qwen:      http://127.0.0.1:" + str(PORT) + "/qwen/v1")
-print("Search:    DuckDuckGo RU -> Russian Wikipedia")
+print("Search:    DuckDuckGo RU -> Bing RU -> Russian Wikipedia")
 print("\nAPI key (paste into BOTH Chatly AI key fields):")
 print(API_KEY)
 print("\nKeep this window open. Do not share the key or this window's contents.\n")
