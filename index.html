@@ -230,30 +230,36 @@ button,input,textarea{font:inherit}button{cursor:pointer;color:inherit;border:0}
   else setStatus("Оба сервера недоступны","bad");
   return online>0;
  }
- async function searchBingWeb(query,signal){
+ async function searchWeb(query,signal){
   const isNews=/(?:новост|событи|сегодня|последн|сейчас|свеж|что нового)/i.test(query);
-  const endpoint=isNews?"https://www.bing.com/news/search":"https://www.bing.com/search";
-  const params=new URLSearchParams({q:query,format:"rss",setlang:"ru",cc:"RU"});
-  const feedUrl=endpoint+"?"+params.toString();
-  const response=await fetch("https://proxy.cors.dev/"+feedUrl,{signal,cache:"no-store",headers:{"Accept":"application/rss+xml, application/xml, text/xml"}});
-  if(!response.ok)throw Error("Bing Search: HTTP "+response.status);
-  const xml=new DOMParser().parseFromString(await response.text(),"application/xml");
-  if(xml.querySelector("parsererror"))throw Error("Bing вернул некорректную RSS-ленту");
-  const clean=value=>{
-   const doc=new DOMParser().parseFromString(String(value||""),"text/html");
-   return (doc.body.textContent||"").replaceAll("\n"," ").replaceAll("\r"," ").replaceAll("\t"," ").trim().replace(/ +/g," ");
-  };
-  const isHttp=url=>url.startsWith("https://")||url.startsWith("http://");
-  const results=Array.from(xml.querySelectorAll("item")).slice(0,5).map(item=>{
-   const title=clean(item.querySelector("title")?.textContent);
-   const description=clean(item.querySelector("description")?.textContent);
-   let url=(item.querySelector("link")?.textContent||"").trim();
-   try{const parsed=new URL(url);const realUrl=parsed.searchParams.get("url");if(realUrl&&isHttp(realUrl))url=realUrl;}catch{}
-   const published=clean(item.querySelector("pubDate")?.textContent);
-   return {title,snippet:description.slice(0,500),url,published,content:""};
-  }).filter(item=>item.title&&isHttp(item.url));
-  if(!results.length)throw Error("Bing не вернул результатов по этому запросу");
-  return {provider:isNews?"Bing Новости":"Bing Search",results};
+  const response=await fetch("https://api.tavily.com/search",{
+   method:"POST",
+   headers:{"Content-Type":"application/json","X-Tavily-Access-Mode":"keyless"},
+   signal,
+   body:JSON.stringify({
+    query,
+    topic:isNews?"news":"general",
+    search_depth:"basic",
+    max_results:5,
+    include_answer:false,
+    include_raw_content:false
+   })
+  });
+  if(!response.ok){
+   let detail="";
+   try{detail=(await response.text()).slice(0,240);}catch{}
+   throw Error("Tavily Search HTTP "+response.status+(detail?": "+detail:""));
+  }
+  const data=await response.json();
+  const results=Array.isArray(data.results)?data.results.map(item=>({
+   title:String(item.title||""),
+   snippet:String(item.content||"").slice(0,1200),
+   content:String(item.content||"").slice(0,1600),
+   url:String(item.url||""),
+   published:String(item.published_date||"")
+  })).filter(item=>item.title&&/^https?:\\/\\//i.test(item.url)):[];
+  if(!results.length)throw Error("Поиск не вернул подходящих результатов");
+  return {provider:isNews?"Tavily News":"Tavily Web Search",results};
  }
  async function send(){
   const value=$("prompt").value.trim();
@@ -293,7 +299,7 @@ button,input,textarea{font:inherit}button{cursor:pointer;color:inherit;border:0}
     researchText.textContent=activeModelName+" ищет информацию в интернете…";
     setStatus(activeModelName+" · поиск информации…");
     try{
-     const searchData=await searchBingWeb(value,controller.signal);
+     const searchData=await searchWeb(value,controller.signal);
      webResults=Array.isArray(searchData.results)?searchData.results:[];
      if(webResults.length){
       const compactResults=webResults.slice(0,3);
