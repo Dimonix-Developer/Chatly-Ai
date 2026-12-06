@@ -157,7 +157,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
                     raw = response.read(700000)
                 parser = PageTextParser()
                 parser.feed(raw.decode("utf-8", errors="replace"))
-                return parser.text()[:3200]
+                return parser.text()[:1600]
             except Exception as error:
                 print("[Chatly search] Page read failed:", url, str(error))
                 return ""
@@ -194,7 +194,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 ddg_errors.append(region + ": " + str(error))
                 print("[Chatly search] DuckDuckGo " + region + " unavailable:", str(error))
 
-        results = collected[:5]
+        results = collected[:4]
         for item in results:
             item["content"] = fetch_page_text(item["url"])
 
