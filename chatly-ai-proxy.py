@@ -109,45 +109,107 @@ class Handler(http.server.BaseHTTPRequestHandler):
                     self.results.append(self.current)
                 return self.results
 
-        # Primary source: DuckDuckGo (Russian region).
-        ddg_error_text = ""
-        try:
-            params = urllib.parse.urlencode({"q": query, "kl": "ru-ru"})
-            request = urllib.request.Request("https://html.duckduckgo.com/html/?" + params, headers=headers)
-            with urllib.request.urlopen(request, timeout=20) as response:
-                page = response.read().decode("utf-8", errors="replace")
-            parser = DDGParser()
-            parser.feed(page)
-            results = []
-            for item in parser.finish():
-                raw_url = html.unescape(item.get("url", "")).strip()
-                if raw_url.startswith("//"):
-                    raw_url = "https:" + raw_url
-                if "duckduckgo.com/l/?" in raw_url:
-                    target = urllib.parse.parse_qs(urllib.parse.urlsplit(raw_url).query).get("uddg", [""])[0]
-                    if target:
-                        raw_url = target
-                if raw_url.startswith(("http://", "https://")):
-                    results.append({
-                        "title": re.sub(r"\\s+", " ", item["title"]).strip(),
-                        "snippet": re.sub(r"\\s+", " ", item["snippet"]).strip(),
-                        "url": raw_url,
+        class PageTextParser(HTMLParser):
+            def __init__(self):
+                super().__init__(convert_charrefs=True)
+                self.parts = []
+                self.skip_depth = 0
+                self.in_title = False
+
+            def handle_starttag(self, tag, attrs):
+                if tag in ("script", "style", "noscript", "svg", "nav", "footer", "header", "form"):
+                    self.skip_depth += 1
+                elif tag == "title":
+                    self.in_title = True
+                elif tag in ("p", "h1", "h2", "h3", "li"):
+                    self.parts.append("\\n")
+
+            def handle_endtag(self, tag):
+                if tag in ("script", "style", "noscript", "svg", "nav", "footer", "header", "form") and self.skip_depth:
+                    self.skip_depth -= 1
+                if tag == "title":
+                    self.in_title = False
+                if tag in ("p", "h1", "h2", "h3", "li"):
+                    self.parts.append("\\n")
+
+            def handle_data(self, data):
+                if not self.skip_depth:
+                    value = re.sub(r"\\s+", " ", data).strip()
+                    if value:
+                        self.parts.append(value)
+
+            def text(self):
+                return re.sub(r"\\s+", " ", " ".join(self.parts)).strip()
+
+        def fetch_page_text(url):
+            try:
+                parsed = urllib.parse.urlsplit(url)
+                if parsed.scheme not in ("http", "https") or not parsed.hostname:
+                    return ""
+                host = parsed.hostname.lower()
+                if host in ("localhost", "127.0.0.1", "::1") or host.endswith(".local"):
+                    return ""
+                request = urllib.request.Request(url, headers=headers)
+                with urllib.request.urlopen(request, timeout=9) as response:
+                    content_type = response.headers.get("Content-Type", "").lower()
+                    if "text/html" not in content_type and "application/xhtml" not in content_type:
+                        return ""
+                    raw = response.read(700000)
+                parser = PageTextParser()
+                parser.feed(raw.decode("utf-8", errors="replace"))
+                return parser.text()[:3200]
+            except Exception as error:
+                print("[Chatly search] Page read failed:", url, str(error))
+                return ""
+
+        # Search DuckDuckGo in Russian and international regions; merge and deduplicate.
+        ddg_errors = []
+        collected = []
+        for region in ("ru-ru", "us-en"):
+            try:
+                params = urllib.parse.urlencode({"q": query, "kl": region})
+                request = urllib.request.Request("https://html.duckduckgo.com/html/?" + params, headers=headers)
+                with urllib.request.urlopen(request, timeout=18) as response:
+                    page = response.read().decode("utf-8", errors="replace")
+                parser = DDGParser()
+                parser.feed(page)
+                for item in parser.finish():
+                    raw_url = html.unescape(item.get("url", "")).strip()
+                    if raw_url.startswith("//"):
+                        raw_url = "https:" + raw_url
+                    if "duckduckgo.com/l/?" in raw_url:
+                        target = urllib.parse.parse_qs(urllib.parse.urlsplit(raw_url).query).get("uddg", [""])[0]
+                        if target:
+                            raw_url = target
+                    if not raw_url.startswith(("http://", "https://")):
+                        continue
+                    if any(existing["url"].split("#", 1)[0] == raw_url.split("#", 1)[0] for existing in collected):
+                        continue
+                    collected.append({
+                        "title": re.sub(r"\\s+", " ", item.get("title", "")).strip(),
+                        "snippet": re.sub(r"\\s+", " ", item.get("snippet", "")).strip(),
+                        "url": raw_url.split("#", 1)[0],
                     })
-                if len(results) >= 6:
-                    break
-            if not results:
-                raise RuntimeError("DuckDuckGo не вернул результаты")
+            except Exception as error:
+                ddg_errors.append(region + ": " + str(error))
+                print("[Chatly search] DuckDuckGo " + region + " unavailable:", str(error))
+
+        results = collected[:5]
+        for item in results:
+            item["content"] = fetch_page_text(item["url"])
+
+        if results:
             payload = json.dumps({
-                "query": query, "provider": "DuckDuckGo",
-                "count": len(results), "results": results,
+                "query": query,
+                "provider": "DuckDuckGo (русский и международный поиск)",
+                "count": len(results),
+                "results": results,
+                "read_pages": sum(1 for item in results if item.get("content")),
             }, ensure_ascii=False).encode("utf-8")
             self.reply(200, payload, "application/json; charset=utf-8")
             return
-        except Exception as ddg_error:
-            ddg_error_text = str(ddg_error)
-            print("[Chatly search] DuckDuckGo unavailable:", ddg_error_text)
 
-        # Fallback 2: Russian Wikipedia.
+        # Last fallback: Russian Wikipedia.
         try:
             params = urllib.parse.urlencode({
                 "action": "query", "list": "search", "srsearch": query,
@@ -165,18 +227,18 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 snippet = re.sub(r"\\s+", " ", html.unescape(snippet)).strip()
                 title = item.get("title", "")
                 page_url = "https://ru.wikipedia.org/wiki/" + urllib.parse.quote(title.replace(" ", "_"))
-                results.append({"title": title, "snippet": snippet, "url": page_url})
+                results.append({"title": title, "snippet": snippet, "content": "", "url": page_url})
             payload = json.dumps({
                 "query": query, "provider": "Wikipedia (резервный поиск)",
                 "count": len(results), "results": results,
+                "warning": "DuckDuckGo не ответил: " + "; ".join(ddg_errors),
             }, ensure_ascii=False).encode("utf-8")
             self.reply(200, payload, "application/json; charset=utf-8")
         except Exception as fallback_error:
             payload = json.dumps({
                 "error": "Не удалось выполнить поиск в интернете",
                 "detail": str(fallback_error),
-                "yandex_detail": yandex_error_text,
-                "duckduckgo_detail": ddg_error_text,
+                "duckduckgo_detail": "; ".join(ddg_errors),
             }, ensure_ascii=False).encode("utf-8")
             self.reply(502, payload, "application/json; charset=utf-8")
 
