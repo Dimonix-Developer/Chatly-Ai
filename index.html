@@ -239,7 +239,6 @@ button,input,textarea{font:inherit}button{cursor:pointer;color:inherit;border:0}
  let keyQwen=localStorage.getItem("chatly_ai_key_qwen")||"";
  const apiForModel=id=>id==="qwen"?apiQwen:apiTiny;
  // Compatibility alias for older request code and cached builds.
- let selectedApi=apiForModel(modelId);
  const headersForModel=id=>{const key=id==="qwen"?keyQwen:keyTiny;return key?{"Content-Type":"application/json","Authorization":"Bearer "+key}:{"Content-Type":"application/json"};};
  const chatlyClientId=(()=>{try{let id=sessionStorage.getItem("chatly_ai_client_id");if(!id){id=crypto.randomUUID();sessionStorage.setItem("chatly_ai_client_id",id);}return id;}catch{return "client-"+Math.random().toString(36).slice(2)+Date.now();}})();
  const getChatlyUsername=()=>String(window.chatlyAiUsername||"Гость").replace(/^@/,"").trim()||"Гость";
@@ -253,6 +252,7 @@ button,input,textarea{font:inherit}button{cursor:pointer;color:inherit;border:0}
  const systemPromptReady=(async()=>{try{const r=await fetch(new URL("system-prompt.txt",location.href),{cache:"no-store"});if(!r.ok)throw Error("HTTP "+r.status);const text=await r.text();if(text.trim())systemPrompt=text.trim();}catch(e){console.warn("Не удалось загрузить system-prompt.txt, используется встроенная инструкция:",e);}})();
  let maxTokens=Number(localStorage.getItem("chatly_ai_tokens")||"300");
  let chats=[];let activeId=null;let modelId="qwen";let availableModels=[];let controller=null;let busy=false;
+ let selectedApi=apiForModel(modelId);
  const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
  function load(){try{const x=JSON.parse(localStorage.getItem("chatly_ai_chats")||"[]");if(Array.isArray(x))chats=x.filter(c=>c&&typeof c.id==="string"&&Array.isArray(c.messages)).map(c=>({...c,title:typeof c.title==="string"&&c.title.trim()?c.title:"Новый чат",messages:c.messages.filter(m=>m&&typeof m==="object"&&typeof m.content==="string"&&["user","assistant","manager"].includes(m.role))}));}catch{chats=[];}}
  function persist(){try{localStorage.setItem("chatly_ai_chats",JSON.stringify(chats));}catch{setStatus("Недостаточно места для сохранения","bad");}}
