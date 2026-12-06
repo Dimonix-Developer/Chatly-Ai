@@ -350,6 +350,7 @@ button,input,textarea{font:inherit}button{cursor:pointer;color:inherit;border:0}
   setStatus("Chatly");
   controller=new AbortController();
   let animationFrame=0;
+  try{
    let searchContext="";
    if(wantsWebSearch){
     researchText.textContent="Chatly ищет в интернете";
