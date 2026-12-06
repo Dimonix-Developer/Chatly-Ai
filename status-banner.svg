@@ -1,41 +1,43 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="480" viewBox="0 0 1200 480" role="img" aria-labelledby="title desc">
-<title id="title">Chatly AI — Новости и объявления</title><desc id="desc">Фирменный фиолетовый баннер с роботом-ассистентом и информацией о статусе серверов Chatly AI.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" width="1420" height="500" viewBox="0 0 1420 500">
 <defs>
- <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#100b2d"/><stop offset=".52" stop-color="#25105b"/><stop offset="1" stop-color="#090d25"/></linearGradient>
- <linearGradient id="purple" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#e4d8ff"/><stop offset=".48" stop-color="#9b75ff"/><stop offset="1" stop-color="#5a35d6"/></linearGradient>
- <linearGradient id="glass" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#ffffff" stop-opacity=".2"/><stop offset="1" stop-color="#a88aff" stop-opacity=".06"/></linearGradient>
- <filter id="glow"><feGaussianBlur stdDeviation="13" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
- <filter id="shadow"><feGaussianBlur stdDeviation="7"/></filter>
+ <linearGradient id="bg" x2="1" y2="1"><stop stop-color="#161238"/><stop offset=".55" stop-color="#21134e"/><stop offset="1" stop-color="#10152e"/></linearGradient>
+ <linearGradient id="violet" x2="1" y2="1"><stop stop-color="#c5a5ff"/><stop offset=".55" stop-color="#8c5cff"/><stop offset="1" stop-color="#5533d1"/></linearGradient>
+ <linearGradient id="shine" x2="1" y2="1"><stop stop-color="#fff" stop-opacity=".18"/><stop offset="1" stop-color="#fff" stop-opacity=".025"/></linearGradient>
+ <filter id="glow"><feGaussianBlur stdDeviation="10" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
 </defs>
-<rect width="1200" height="480" rx="34" fill="url(#bg)"/>
-<circle cx="95" cy="40" r="180" fill="#7440ff" opacity=".28" filter="url(#glow)"/><circle cx="1120" cy="420" r="220" fill="#612cff" opacity=".23" filter="url(#glow)"/>
-<path d="M0 400 Q240 300 420 480H0Z" fill="#6c3cff" opacity=".22"/><path d="M1200 0H930Q1090 90 1200 170Z" fill="#744cff" opacity=".18"/>
-<g fill="#c7b5ff"><path d="M420 65l9 23 23 9-23 9-9 23-9-23-23-9 23-9z"/><path d="M1090 65l7 18 18 7-18 7-7 18-7-18-18-7 18-7z"/><circle cx="740" cy="55" r="4"/><circle cx="1030" cy="350" r="5"/></g>
+<rect width="1420" height="500" rx="32" fill="url(#bg)"/>
+<circle cx="50" cy="0" r="220" fill="#783cff" opacity=".22"/><circle cx="1370" cy="450" r="240" fill="#713cff" opacity=".22"/>
+<path d="M0 390Q180 320 380 500H0ZM880 500Q1120 330 1420 420V500Z" fill="#6735e9" opacity=".23"/>
+<g fill="#c6a9ff"><path d="M280 75l10 26 26 10-26 10-10 26-10-26-26-10 26-10z"/><path d="M1295 65l9 23 23 9-23 9-9 23-9-23-23-9 23-9z"/><circle cx="810" cy="70" r="5"/><circle cx="950" cy="420" r="4"/></g>
+<!-- Chatly logo -->
+<rect x="76" y="156" width="178" height="178" rx="48" fill="url(#violet)" filter="url(#glow)"/>
+<path d="M120 210q0-24 25-24h61q25 0 25 24v54q0 24-25 24h-27l-29 22v-22h-5q-25 0-25-24z" fill="#fff" opacity=".96"/>
+<rect x="151" y="221" width="16" height="37" rx="8" fill="#6744d9"/><rect x="187" y="221" width="16" height="37" rx="8" fill="#6744d9"/>
+<text x="292" y="245" fill="#fff" font-family="Arial,sans-serif" font-size="70" font-weight="800">Chatly <tspan fill="#ad8cff">AI</tspan></text>
+<text x="298" y="294" fill="#c9c1e9" font-family="Arial,sans-serif" font-size="28">Умный ИИ-помощник</text>
+<path d="M665 105V395" stroke="#8d62ff" stroke-width="5" stroke-linecap="round"/>
+<!-- announcement -->
+<rect x="720" y="105" width="340" height="62" rx="31" fill="#6d43d9" fill-opacity=".4" stroke="#9c77ff" stroke-width="2"/>
+<path d="M752 129h17l19-12v38l-19-12h-17z" fill="#d9caff"/>
+<text x="805" y="146" fill="#e9ddff" font-family="Arial,sans-serif" font-size="25" font-weight="700">Новости</text>
+<text x="720" y="245" fill="#fff" font-family="Arial,sans-serif" font-size="57" font-weight="800">и объявления</text>
+<text x="722" y="300" fill="#d4c9f3" font-family="Arial,sans-serif" font-size="25">Следите за обновлениями</text>
+<text x="722" y="338" fill="#d4c9f3" font-family="Arial,sans-serif" font-size="25">и важными событиями!</text>
+<rect x="720" y="380" width="570" height="55" rx="18" fill="url(#shine)" stroke="#7655cf" stroke-opacity=".65"/>
+<circle cx="753" cy="407" r="10" fill="#43df9a"/><path d="M748 407l4 4 8-9" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"/>
+<text x="778" y="416" fill="#fff" font-family="Arial,sans-serif" font-size="18">Актуальные новости Chatly AI</text>
 <!-- robot -->
-<ellipse cx="250" cy="407" rx="170" ry="28" fill="#08051a" opacity=".55" filter="url(#shadow)"/>
-<path d="M100 260Q100 135 235 135Q365 135 365 260V333Q365 390 307 405H170Q100 390 100 333Z" fill="url(#purple)" stroke="#d7caff" stroke-width="7"/>
-<path d="M119 255Q119 166 235 166Q346 166 346 255V304Q346 354 296 367H176Q119 354 119 304Z" fill="#100c2b" stroke="#7555db" stroke-width="5"/>
-<path d="M135 250Q150 188 230 188Q310 188 330 250" fill="none" stroke="#f1eaff" stroke-width="10" stroke-linecap="round"/>
-<path d="M161 275q20-30 40 0M260 275q20-30 40 0" fill="none" stroke="#b995ff" stroke-width="13" stroke-linecap="round" filter="url(#glow)"/>
-<path d="M204 310q30 23 60 0" fill="none" stroke="#d8c8ff" stroke-width="8" stroke-linecap="round"/>
-<rect x="68" y="235" width="66" height="105" rx="28" fill="url(#purple)" stroke="#d9cbff" stroke-width="6"/><rect x="337" y="235" width="66" height="105" rx="28" fill="url(#purple)" stroke="#d9cbff" stroke-width="6"/>
-<path d="M230 135V108q0-22 22-22t22 22v27" fill="none" stroke="#cbb9ff" stroke-width="12" stroke-linecap="round"/>
-<circle cx="252" cy="82" r="12" fill="#cbb9ff"/>
-<path d="M190 374q60 20 120 0v42q-60 30-120 0Z" fill="#20104f" stroke="#a98aff" stroke-width="4"/><path d="M229 393l12-12 12 12-12 12z" fill="#e2d5ff"/>
-<!-- megaphone -->
-<path d="M360 260L460 215Q478 208 485 228L510 300Q515 320 493 326L395 310Z" fill="url(#purple)" stroke="#e0d4ff" stroke-width="6"/>
-<path d="M460 215L500 195Q520 187 528 208L550 282Q556 303 535 311L510 300Z" fill="#a88aff" stroke="#e4d8ff" stroke-width="6"/>
-<path d="M400 311L414 370Q420 390 442 382L457 328Z" fill="#7651dd" stroke="#d9caff" stroke-width="5"/>
-<path d="M545 215l24-17M558 254h30M550 293l23 18" stroke="#b995ff" stroke-width="9" stroke-linecap="round" filter="url(#glow)"/>
-<!-- copy -->
-<rect x="620" y="65" width="280" height="54" rx="27" fill="url(#glass)" stroke="#9e7aff" stroke-width="2"/>
-<circle cx="652" cy="92" r="9" fill="#49e39a" filter="url(#glow)"/>
-<text x="678" y="101" fill="#fff" font-family="Inter,Arial,sans-serif" font-size="27" font-weight="800">Chatly AI</text>
-<text x="620" y="222" fill="#fff" font-family="Inter,Arial,sans-serif" font-size="68" font-weight="850">Новости</text>
-<text x="620" y="290" fill="#c4a8ff" font-family="Inter,Arial,sans-serif" font-size="59" font-weight="850">и объявления</text>
-<text x="625" y="340" fill="#e2dcf7" font-family="Inter,Arial,sans-serif" font-size="23">Статус серверов, обновления</text>
-<text x="625" y="372" fill="#e2dcf7" font-family="Inter,Arial,sans-serif" font-size="23">и важные события — в одном месте.</text>
-<rect x="620" y="400" width="525" height="52" rx="18" fill="#ffffff" fill-opacity=".09" stroke="#9472ff" stroke-opacity=".7"/>
-<circle cx="650" cy="426" r="12" fill="#35d990"/><path d="M644 426l5 5 9-11" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"/>
-<text x="674" y="434" fill="#fff" font-family="Inter,Arial,sans-serif" font-size="18" font-weight="700">Актуальная информация Chatly AI</text>
+<g transform="translate(1135 155)">
+ <ellipse cx="70" cy="275" rx="130" ry="22" fill="#09071a" opacity=".45"/>
+ <path d="M-25 104q0-102 105-102t105 102v84q0 55-55 65H28q-53-10-53-65z" fill="url(#violet)" stroke="#d8c8ff" stroke-width="7"/>
+ <rect x="-7" y="47" width="173" height="116" rx="43" fill="#10102e" stroke="#8060e6" stroke-width="5"/>
+ <path d="M27 105q16-24 32 0m35 0q16-24 32 0" fill="none" stroke="#b995ff" stroke-width="12" stroke-linecap="round" filter="url(#glow)"/>
+ <path d="M60 132q22 17 44 0" fill="none" stroke="#e0d1ff" stroke-width="6" stroke-linecap="round"/>
+ <path d="M-37 75q-23 0-23 30v28q0 30 27 30M181 75q23 0 23 30v28q0 30-27 30" fill="none" stroke="#ad8aff" stroke-width="17" stroke-linecap="round"/>
+ <path d="M32 4V-17q0-18 18-18t18 18V4" fill="none" stroke="#d8c8ff" stroke-width="9" stroke-linecap="round"/>
+ <path d="M40 195q55 23 110 0v63H40z" fill="#241451" stroke="#9d7aff" stroke-width="4"/>
+ <path d="M74 218h36q10 0 10 10v17q0 10-10 10H91l-13 10v-10h-4q-10 0-10-10v-17q0-10 10-10z" fill="#bba3ff"/>
+ <path d="M20 220q-50-30-63 7q-8 25 24 38" fill="none" stroke="#cdbaff" stroke-width="25" stroke-linecap="round"/>
+ <circle cx="203" cy="20" r="15" fill="#a87aff" filter="url(#glow)"/>
+</g>
 </svg>
