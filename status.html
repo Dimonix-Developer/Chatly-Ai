@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#10131b">
+<title>Статус серверов Chatly AI</title>
+<style>
+:root{color-scheme:dark;--bg:#10131b;--panel:#191e2a;--panel2:#222a39;--line:#30394a;--text:#f4f5fb;--muted:#a6afc1;--accent:#a99cff;--green:#62dda4;--yellow:#ffd078;--red:#ff858e}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 50% -20%,#39305f 0,transparent 55%),var(--bg);color:var(--text);font:15px Inter,Arial,sans-serif}
+.wrap{width:min(900px,100%);margin:0 auto;padding:28px 20px 50px}.top{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-bottom:34px}.brand{display:flex;align-items:center;gap:11px;font-size:18px;font-weight:800}.mark{width:38px;height:38px;border-radius:13px;background:linear-gradient(140deg,#c1b6ff,#7668ec);display:grid;place-items:center;color:#171426;font-size:21px}.back{color:#d5d0ff;text-decoration:none;font-size:13px}.back:hover{text-decoration:underline}
+.hero{text-align:center;margin:20px auto 28px}.eyebrow{color:#c3baff;font-size:11px;letter-spacing:2px;text-transform:uppercase}.hero h1{font-size:clamp(30px,6vw,48px);letter-spacing:-1.5px;margin:12px 0}.hero p{color:var(--muted);line-height:1.6;margin:0 auto;max-width:570px}
+.banner{border:1px solid #494064;background:linear-gradient(110deg,#29243c,#202332);border-radius:18px;padding:17px 19px;margin:26px 0 16px;line-height:1.55}.banner strong{display:block;font-size:15px;margin-bottom:4px}.banner[hidden]{display:none}
+.status-card{background:linear-gradient(145deg,#202738,#171d29);border:1px solid var(--line);border-radius:22px;padding:24px;box-shadow:0 18px 55px #0003}.status-head{display:flex;align-items:center;gap:14px}.light{width:13px;height:13px;border-radius:50%;background:var(--yellow);box-shadow:0 0 18px currentColor;flex-shrink:0}.status-card[data-mode="online"] .light{background:var(--green)}.status-card[data-mode="maintenance"] .light{background:var(--yellow)}.status-card[data-mode="closed"] .light{background:var(--red)}.status-title{font-size:22px;font-weight:800}.status-sub{font-size:12px;color:var(--muted);margin-top:5px}.pill{margin-left:auto;border:1px solid var(--line);border-radius:999px;padding:7px 10px;font-size:11px;color:var(--muted);white-space:nowrap}.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:22px}.tile{background:#151b26;border:1px solid #30394a;border-radius:14px;padding:15px;min-width:0}.tile-label{font-size:11px;color:var(--muted);margin-bottom:8px}.tile-value{font-size:15px;font-weight:650;line-height:1.5;overflow-wrap:anywhere}.description{margin-top:15px;color:#c4cada;font-size:13px;line-height:1.6;white-space:pre-wrap}.updated{margin-top:18px;color:var(--muted);font-size:11px}.live{display:inline-flex;align-items:center;gap:7px;color:var(--green);font-size:11px}.live:before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor;box-shadow:0 0 9px currentColor}.footer{text-align:center;color:#737e91;font-size:11px;margin-top:24px;line-height:1.6}
+@media(max-width:600px){.wrap{padding:18px 13px 35px}.top{margin-bottom:25px}.hero{margin:14px auto 23px}.status-card{padding:17px}.grid{grid-template-columns:1fr}.pill{font-size:10px;padding:6px 8px}.status-title{font-size:19px}}
+</style>
+</head>
+<body>
+<main class="wrap">
+<header class="top"><div class="brand"><div class="mark">✦</div>Chatly AI</div><a class="back" href="index.html">← Вернуться в Chatly AI</a></header>
+<section class="hero"><div class="eyebrow">CHATLY AI · SYSTEM STATUS</div><h1>Статус серверов</h1><p>Здесь отображается состояние Chatly AI, сообщения о технических работах и расписание доступности серверов.</p></section>
+<div class="banner" id="banner" hidden></div>
+<section class="status-card" id="statusCard" data-mode="checking">
+ <div class="status-head"><span class="light"></span><div><div class="status-title" id="statusTitle">Подключаемся к системе…</div><div class="status-sub" id="statusSubtitle">Получаем актуальное состояние серверов</div></div><span class="pill">● <span id="liveLabel">ПОДКЛЮЧЕНИЕ</span></span></div>
+ <div class="grid">
+  <div class="tile"><div class="tile-label">ТЕКУЩЕЕ РАСПИСАНИЕ</div><div class="tile-value" id="schedule">Загружаем…</div></div>
+  <div class="tile"><div class="tile-label">ПОСЛЕДНЕЕ ОБНОВЛЕНИЕ</div><div class="tile-value" id="updated">Ожидание данных…</div></div>
+ </div>
+ <div class="description" id="details"></div>
+ <div class="updated"><span class="live" id="connection">Подключение к Firebase</span></div>
+</section>
+<div class="footer">Chatly AI Status · Статус обновляется автоматически в реальном времени.<br>Отображение «серверы работают» означает опубликованный статус, а не независимую проверку физического сервера Qwen.</div>
+</main>
+<script type="module">
+import { initializeApp, getApps, getApp } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js";
+import { getFirestore, doc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js";
+const firebaseConfig = {
+  apiKey: "AIzaSyD3Er2iVYH6G5vj3YdF6Cj34EJXIXyEiiU",
+  authDomain: "chatly-19613.firebaseapp.com",
+  projectId: "chatly-19613",
+  storageBucket: "chatly-19613.firebasestorage.app",
+  messagingSenderId: "1080401916394",
+  appId: "1:1080401916394:web:a7fb0c1c5807d0744c8293",
+  measurementId: "G-N7J83W8FK7"
+};
+const app=getApps().length?getApp():initializeApp(firebaseConfig);
+const db=getFirestore(app);
+const el=id=>document.getElementById(id);
+function formatTime(value){
+ if(!value)return "Пока не обновлялось";
+ const date=value.toDate?value.toDate():new Date(value);
+ return new Intl.DateTimeFormat("ru-RU",{dateStyle:"medium",timeStyle:"short",timeZone:"Europe/Moscow"}).format(date)+" (UTC+03:00)";
+}
+function render(data={}){
+ const closed=data.closed===true;
+ const mode=closed?(data.mode==="maintenance"?"maintenance":"closed"):"online";
+ const card=el("statusCard");card.dataset.mode=mode;
+ el("statusTitle").textContent=mode==="online"?"Все системы работают":mode==="maintenance"?"Технические работы":"Серверы временно закрыты";
+ el("statusSubtitle").textContent=mode==="online"?"Chatly AI доступен по опубликованному статусу":mode==="maintenance"?"Ведутся работы, доступность может быть ограничена":"Сервис временно недоступен";
+ el("liveLabel").textContent="LIVE";
+ el("schedule").textContent=data.schedule||"Расписание пока не опубликовано";
+ el("updated").textContent=formatTime(data.updatedAt);
+ el("details").textContent=[data.message||"",data.details||""].filter(Boolean).join("\n");
+ const banner=el("banner");
+ if(closed){banner.hidden=false;banner.replaceChildren();const strong=document.createElement("strong");strong.textContent=mode==="maintenance"?"🔧 Плановые технические работы":"⛔ Временная недоступность";const p=document.createElement("span");p.textContent=data.message||"Chatly AI временно недоступен.";banner.append(strong,p);}
+ else{banner.hidden=true;banner.textContent="";}
+}
+onSnapshot(doc(db,"system","serverStatus"),snap=>{
+ el("connection").textContent="Подключено · обновления приходят автоматически";
+ render(snap.exists()?snap.data():{closed:false,mode:"online",schedule:"Ежедневно 07:00–21:00 (UTC+03:00)",message:"Состояние ещё не настраивалось администратором."});
+},error=>{
+ console.error(error);
+ el("statusTitle").textContent="Не удалось получить статус";
+ el("statusSubtitle").textContent="Проверьте подключение и правила Firestore";
+ el("connection").textContent="Ошибка подключения к Firebase";
+ el("liveLabel").textContent="ОШИБКА";
+});
+</script>
+</body>
+</html>
