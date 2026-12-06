@@ -322,13 +322,25 @@ class Handler(http.server.BaseHTTPRequestHandler):
             self.reply(401, b"Unauthorized")
             return
 
-        route = next((name for name in ROUTES if self.path == name or self.path.startswith(name + "/")), None)
-        if not route:
+        parsed_path = urllib.parse.urlsplit(self.path)
+        route = next((name for name in ROUTES if parsed_path.path == name or parsed_path.path.startswith(name + "/")), None)
+
+        # Backward-compatible default route: plain /v1 and /search use Qwen.
+        # This lets a configured tunnel URL ending in /v1 work without /qwen prefix.
+        if route is None and (
+            parsed_path.path == "/search"
+            or parsed_path.path == "/v1"
+            or parsed_path.path.startswith("/v1/")
+        ):
+            route = "/qwen"
+            prefix = ""
+        elif route is not None:
+            prefix = route
+        else:
             self.reply(404, b"Unknown route")
             return
 
-        parsed_path = urllib.parse.urlsplit(self.path)
-        suffix = parsed_path.path[len(route):] or "/"
+        suffix = parsed_path.path[len(prefix):] or "/"
         if suffix == "/search" and self.command == "GET":
             query = urllib.parse.parse_qs(parsed_path.query).get("q", [""])[0].strip()
             self.search_web(query)
