@@ -388,7 +388,7 @@ button,input,textarea{font:inherit}button{cursor:pointer;color:inherit;border:0}
    generationStartedAt=Date.now();
    researchText.textContent="Chatly генерирует ответ";
    setStatus("Chatly");
-   const response=await fetch(selectedApi+"/chat/completions",{
+   const response=await fetch(apiForModel(modelId)+"/chat/completions",{
     method:"POST",
     headers:queueHeadersForModel(modelId),
     signal:controller.signal,
