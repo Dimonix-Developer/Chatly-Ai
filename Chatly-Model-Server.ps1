@@ -24,7 +24,8 @@ try {
         "--port", "8081",
         "-c", "2048",
         "--threads", "4",
-        "--parallel", "1"
+        "--parallel", "1",
+        "--cors-allow-origin", "*"
     )
     $script:llamaProcess = Start-Process -FilePath $exe -ArgumentList $serverArgs -WorkingDirectory $llamaDir -WindowStyle Hidden -PassThru
 
