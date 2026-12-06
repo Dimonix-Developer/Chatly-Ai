@@ -107,6 +107,10 @@ button,input,textarea{font:inherit}button{cursor:pointer;color:inherit;border:0}
 @media(max-width:700px){.queue-modal{padding:16px}}
 
 .admin-button{display:none;width:100%;text-align:left;background:#3a3020;color:#ffdc91;padding:10px;border-radius:9px;margin-top:6px}.admin-button.visible{display:block}.admin-button:hover{background:#514128}
+
+.chatly-announcement{display:none;position:relative;isolation:isolate;overflow:hidden;margin:13px 0 2px;padding:17px 19px 17px 18px;border:1px solid #62538d;border-radius:17px;background:linear-gradient(112deg,#30264d 0%,#25263b 58%,#202b3b 100%);color:#f7f5ff;box-shadow:0 12px 30px #09071335}
+.chatly-announcement.visible{display:block}.chatly-announcement:after{content:"✦";position:absolute;z-index:-1;right:19px;top:-21px;font-size:94px;line-height:1;color:#c9bbff16}
+.chatly-announcement-top{display:flex;align-items:center;gap:8px;margin-bottom:8px}.chatly-announcement-icon{width:27px;height:27px;display:grid;place-items:center;border-radius:9px;background:#a99aff24;color:#d4caff;font-size:15px}.chatly-announcement-label{font-size:10px;font-weight:800;letter-spacing:1.5px;color:#c9bfff}.chatly-announcement h3{font-size:17px;line-height:1.3;margin:0 0 5px;font-weight:800}.chatly-announcement p{font-size:12px;line-height:1.6;color:#d4d1e4;margin:0;white-space:pre-wrap;max-width:680px}.chatly-announcement[data-type="maintenance"]{border-color:#806744;background:linear-gradient(112deg,#493822,#282638)}.chatly-announcement[data-type="info"]{border-color:#476d87;background:linear-gradient(112deg,#233e52,#25263b)}
 .server-banner{display:none;margin:12px 0 0;padding:12px 14px;border:1px solid #795b32;border-radius:12px;background:#302719;color:#ffdfaa;font-size:13px;line-height:1.5}.server-banner.visible{display:block}.server-banner strong{display:block;margin-bottom:3px}
 .admin-modal{width:min(540px,100%);max-height:88dvh;overflow:auto}.admin-description{font-size:13px;color:var(--muted);line-height:1.5;margin:-5px 0 14px}.admin-status{padding:12px;border:1px solid var(--line);border-radius:11px;background:#17191f;margin:10px 0 15px;font-size:13px;line-height:1.5}.admin-status strong{display:block;margin-bottom:4px}.admin-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}.admin-actions button{padding:11px;border-radius:9px;background:#343741}.admin-actions .danger{background:#61343a;color:#ffd9dc}.admin-actions .success{background:#244b3b;color:#c9ffe3}.admin-actions .warning{background:#574523;color:#ffe5a9}.admin-note{font-size:11px;color:var(--muted);line-height:1.45;margin-top:12px}
 </style>
@@ -128,6 +132,10 @@ button,input,textarea{font:inherit}button{cursor:pointer;color:inherit;border:0}
 <button class="icon-btn" id="imageGeneratorTop" type="button" title="Открыть генератор изображений" aria-label="Открыть генератор изображений">🎨</button><div class="status" id="status">● Проверяем сервер…</div>
   </header>
   <section class="content"><div class="server-banner" id="serverBanner" role="status" aria-live="polite"></div>
+    <section class="chatly-announcement" id="chatlyAnnouncement" aria-live="polite">
+      <div class="chatly-announcement-top"><span class="chatly-announcement-icon" id="chatlyAnnouncementIcon">✦</span><span class="chatly-announcement-label" id="chatlyAnnouncementLabel">CHATLY AI · НОВОСТИ</span></div>
+      <h3 id="chatlyAnnouncementTitle"></h3><p id="chatlyAnnouncementText"></p>
+    </section>
     <div class="welcome" id="welcome"><div class="welcome-mark">✦</div><h1>Чем займёмся сегодня?</h1><p>Задай вопрос, попроси объяснить тему или помоги себе разобраться в новой идее.</p></div>
     <div class="messages hidden" id="messages" aria-live="polite"></div>
     <section class="image-generator hidden" id="imageGenerator">
@@ -652,6 +660,17 @@ let currentUser = null;
 let serverStatusUnsubscribe = null;
 let latestServerStatus = { closed:false, mode:"online", message:"", details:"", schedule:"Ежедневно 07:00–21:00 (UTC+03:00)", timezone:"UTC+03:00" };
 
+
+onSnapshot(doc(db,"system","statusAnnouncement"),snap=>{
+ const box=byId("chatlyAnnouncement");
+ if(!snap.exists()||snap.data().active!==true){box.classList.remove("visible");return;}
+ const data=snap.data();box.dataset.type=data.type||"update";
+ byId("chatlyAnnouncementIcon").textContent=data.type==="maintenance"?"🔧":data.type==="info"?"📢":"✨";
+ byId("chatlyAnnouncementLabel").textContent=data.type==="maintenance"?"CHATLY AI · ТЕХНИЧЕСКИЕ РАБОТЫ":data.type==="info"?"CHATLY AI · ОБЪЯВЛЕНИЕ":"CHATLY AI · ОБНОВЛЕНИЕ";
+ byId("chatlyAnnouncementTitle").textContent=data.title||"Новости Chatly AI";
+ byId("chatlyAnnouncementText").textContent=data.text||"";
+ box.classList.add("visible");
+},error=>console.error("Chatly AI announcement listener:",error));
 function renderServerStatus(data = {}) {
   latestServerStatus = { ...latestServerStatus, ...data };
   window.chatlyMaintenanceState = latestServerStatus;
