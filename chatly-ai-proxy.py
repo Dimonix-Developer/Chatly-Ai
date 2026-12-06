@@ -6,6 +6,7 @@ import urllib.request
 import urllib.parse
 import re
 import html
+from html.parser import HTMLParser
 from pathlib import Path
 from hmac import compare_digest
 
@@ -68,39 +69,114 @@ class Handler(http.server.BaseHTTPRequestHandler):
         if not query or len(query) > 400:
             self.reply(400, json.dumps({"error": "Введите запрос длиной до 400 символов"}).encode("utf-8"), "application/json; charset=utf-8")
             return
+
+        class DDGParser(HTMLParser):
+            def __init__(self):
+                super().__init__(convert_charrefs=True)
+                self.results = []
+                self.current = None
+                self.capture = None
+
+            def handle_starttag(self, tag, attrs):
+                attrs = dict(attrs)
+                classes = attrs.get("class", "").split()
+                if tag == "a" and "result__a" in classes:
+                    if self.current and self.current.get("title"):
+                        self.results.append(self.current)
+                    self.current = {"title": "", "snippet": "", "url": attrs.get("href", "")}
+                    self.capture = "title"
+                elif self.current and tag in ("a", "div", "td") and "result__snippet" in classes:
+                    self.capture = "snippet"
+
+            def handle_endtag(self, tag):
+                if tag == "a" and self.capture == "title":
+                    self.capture = None
+                elif self.capture == "snippet" and tag in ("a", "div", "td"):
+                    self.capture = None
+
+            def handle_data(self, data):
+                if self.current and self.capture:
+                    self.current[self.capture] += data
+
+            def finish(self):
+                if self.current and self.current.get("title"):
+                    self.results.append(self.current)
+                return self.results
+
         try:
-            params = urllib.parse.urlencode({
-                "action": "query",
-                "list": "search",
-                "srsearch": query,
-                "srlimit": "5",
-                "srprop": "snippet",
-                "format": "json",
-                "utf8": "1",
-            })
+            params = urllib.parse.urlencode({"q": query, "kl": "wt-wt"})
             request = urllib.request.Request(
-                "https://ru.wikipedia.org/w/api.php?" + params,
-                headers={"User-Agent": "ChatlyAI/1.0 (web search assistant)"},
+                "https://html.duckduckgo.com/html/?" + params,
+                headers={
+                    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120 Safari/537.36",
+                    "Accept": "text/html,application/xhtml+xml",
+                },
             )
-            with urllib.request.urlopen(request, timeout=18) as response:
-                data = json.loads(response.read().decode("utf-8"))
+            with urllib.request.urlopen(request, timeout=20) as response:
+                page = response.read().decode("utf-8", errors="replace")
+            parser = DDGParser()
+            parser.feed(page)
             results = []
-            for item in data.get("query", {}).get("search", []):
-                snippet = re.sub(r"<[^>]+>", " ", item.get("snippet", ""))
-                snippet = re.sub(r"\s+", " ", html.unescape(snippet)).strip()
-                title = item.get("title", "")
-                page = "https://ru.wikipedia.org/wiki/" + urllib.parse.quote(title.replace(" ", "_"))
-                results.append({"title": title, "snippet": snippet, "url": page})
+            for item in parser.finish():
+                raw_url = html.unescape(item.get("url", "")).strip()
+                if raw_url.startswith("//"):
+                    raw_url = "https:" + raw_url
+                if "duckduckgo.com/l/?" in raw_url:
+                    target = urllib.parse.parse_qs(urllib.parse.urlsplit(raw_url).query).get("uddg", [""])[0]
+                    if target:
+                        raw_url = target
+                if not raw_url.startswith(("http://", "https://")):
+                    continue
+                results.append({
+                    "title": re.sub(r"\\s+", " ", item["title"]).strip(),
+                    "snippet": re.sub(r"\\s+", " ", item["snippet"]).strip(),
+                    "url": raw_url,
+                })
+                if len(results) >= 6:
+                    break
+
+            provider = "DuckDuckGo"
+            if not results:
+                raise RuntimeError("Поисковик не вернул результаты")
+
             payload = json.dumps({
                 "query": query,
-                "provider": "Wikipedia",
+                "provider": provider,
                 "count": len(results),
                 "results": results,
             }, ensure_ascii=False).encode("utf-8")
             self.reply(200, payload, "application/json; charset=utf-8")
-        except Exception as error:
-            payload = json.dumps({"error": "Не удалось выполнить поиск", "detail": str(error)}, ensure_ascii=False).encode("utf-8")
-            self.reply(502, payload, "application/json; charset=utf-8")
+        except Exception as web_error:
+            try:
+                params = urllib.parse.urlencode({
+                    "action": "query", "list": "search", "srsearch": query,
+                    "srlimit": "5", "srprop": "snippet", "format": "json", "utf8": "1",
+                })
+                request = urllib.request.Request(
+                    "https://ru.wikipedia.org/w/api.php?" + params,
+                    headers={"User-Agent": "ChatlyAI/1.0 (web search assistant)"},
+                )
+                with urllib.request.urlopen(request, timeout=18) as response:
+                    data = json.loads(response.read().decode("utf-8"))
+                results = []
+                for item in data.get("query", {}).get("search", []):
+                    snippet = re.sub(r"<[^>]+>", " ", item.get("snippet", ""))
+                    snippet = re.sub(r"\\s+", " ", html.unescape(snippet)).strip()
+                    title = item.get("title", "")
+                    page_url = "https://ru.wikipedia.org/wiki/" + urllib.parse.quote(title.replace(" ", "_"))
+                    results.append({"title": title, "snippet": snippet, "url": page_url})
+                payload = json.dumps({
+                    "query": query, "provider": "Wikipedia (резервный поиск)",
+                    "count": len(results), "results": results,
+                }, ensure_ascii=False).encode("utf-8")
+                self.reply(200, payload, "application/json; charset=utf-8")
+            except Exception as fallback_error:
+                payload = json.dumps({
+                    "error": "Не удалось выполнить поиск в интернете",
+                    "detail": str(fallback_error),
+                    "primary_detail": str(web_error),
+                }, ensure_ascii=False).encode("utf-8")
+                self.reply(502, payload, "application/json; charset=utf-8")
 
     def forward(self):
         origin = self.headers.get("Origin", "")
