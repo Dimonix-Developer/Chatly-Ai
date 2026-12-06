@@ -557,8 +557,8 @@ button,input,textarea{font:inherit}button{cursor:pointer;color:inherit;border:0}
  const refreshQueueView=async()=>{
   const list=$("queuePeople"),caption=$("queueCaption");
   try{
-   const api=apiForModel(modelSelect.value);
-   const response=await fetch(api.slice(0,-3)+"queue",{headers:queueHeadersForModel(modelSelect.value),cache:"no-store"});
+   const api=apiForModel($("modelSelect").value);
+   const response=await fetch(api.slice(0,-3)+"queue",{headers:queueHeadersForModel($("modelSelect").value),cache:"no-store"});
    if(!response.ok)throw Error("HTTP "+response.status);
    const data=await response.json();list.replaceChildren();
    const lanes=Array.isArray(data.lanes)?data.lanes:[];
