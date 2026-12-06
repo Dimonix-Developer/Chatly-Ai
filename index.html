@@ -213,7 +213,8 @@ button,input,textarea{font:inherit}button{cursor:pointer;color:inherit;border:0}
  const apiForModel=id=>id==="qwen"?apiQwen:apiTiny;
  const headersForModel=id=>{const key=id==="qwen"?keyQwen:keyTiny;return key?{"Content-Type":"application/json","Authorization":"Bearer "+key}:{"Content-Type":"application/json"};};
  const chatlyClientId=(()=>{try{let id=sessionStorage.getItem("chatly_ai_client_id");if(!id){id=crypto.randomUUID();sessionStorage.setItem("chatly_ai_client_id",id);}return id;}catch{return "client-"+Math.random().toString(36).slice(2)+Date.now();}})();
- const queueHeadersForModel=id=>({...headersForModel(id),"X-Chatly-Username":displayUsername().slice(0,40),"X-Chatly-Client":chatlyClientId});
+ const getChatlyUsername=()=>String(window.chatlyAiUsername||"Гость").replace(/^@/,"").trim()||"Гость";
+ const queueHeadersForModel=id=>({...headersForModel(id),"X-Chatly-Username":getChatlyUsername().slice(0,40),"X-Chatly-Client":chatlyClientId});
  const modelNames={qwen:"⚡ Qwen 2.5 0.5B",tinyllama:"🐢 TinyLlama 1.1B"};
  let serverStates={qwen:false,tinyllama:false};
  if(localStorage.getItem("chatly_ai_defaults_v3")!=="1"){localStorage.setItem("chatly_ai_temperature","0.7");localStorage.setItem("chatly_ai_tokens","300");localStorage.setItem("chatly_ai_defaults_v3","1");}
@@ -325,7 +326,6 @@ button,input,textarea{font:inherit}button{cursor:pointer;color:inherit;border:0}
   try{
    await systemPromptReady;
    if(window.chatlyAiProfileReady)await window.chatlyAiProfileReady;
-   const displayUsername=()=>displayUsername().trim()||"Гость";
    const selectedApi=apiForModel(modelId);
    queueTimer=setInterval(async()=>{
     try{
@@ -383,8 +383,8 @@ button,input,textarea{font:inherit}button{cursor:pointer;color:inherit;border:0}
        .map(message=>({role:message.role,content:String(message.content||"").slice(-700)}))
    ];
    generationStartedAt=Date.now();
-   node.textContent="Chatly AI · обрабатывает ответ для @"+displayUsername();
-   setStatus("Chatly AI · обрабатывает ответ для @"+displayUsername());
+   node.textContent="Chatly AI · обрабатывает ответ для @"+getChatlyUsername();
+   setStatus("Chatly AI · обрабатывает ответ для @"+getChatlyUsername());
    const response=await fetch(selectedApi+"/chat/completions",{
     method:"POST",
     headers:queueHeadersForModel(modelId),
