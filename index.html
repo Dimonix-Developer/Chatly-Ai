@@ -291,9 +291,23 @@ button,input,textarea{font:inherit}button{cursor:pointer;color:inherit;border:0}
   setStatus(activeModelName+" · подключение к серверу…");
   controller=new AbortController();
   let animationFrame=0;
+  let queueTimer=null;
   try{
    await systemPromptReady;
    const selectedApi=apiForModel(modelId);
+   queueTimer=setInterval(async()=>{
+    try{
+     const queueResponse=await fetch(selectedApi.replace(/\\/v1$/,"")+"/queue",{
+      headers:headersForModel(modelId),signal:controller.signal,cache:"no-store"
+     });
+     if(!queueResponse.ok)return;
+     const queueState=await queueResponse.json();
+     const queueItems=Array.isArray(queueState.queue)?queueState.queue:[];
+     const queueList=queueItems.length?queueItems.map(item=>item.id+" (позиция "+item.position+")").join(", "):"пусто";
+     researchText.textContent="Очередь сервера · активно "+queueState.active+"/"+queueState.active_limit+
+      " · ожидают "+queueState.waiting+"/"+queueState.waiting_limit+" · "+queueList;
+    }catch(queueError){}
+   },1500);
    let searchContext="";
    if(wantsWebSearch){
     researchText.textContent=activeModelName+" ищет информацию в интернете…";
@@ -416,6 +430,7 @@ button,input,textarea{font:inherit}button{cursor:pointer;color:inherit;border:0}
   }finally{
    
    clearInterval(progressTimer);
+   if(queueTimer)clearInterval(queueTimer);
    busy=false;
    controller=null;
    $("sendBtn").classList.remove("hidden");
