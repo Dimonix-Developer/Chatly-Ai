@@ -340,7 +340,7 @@ button,input,textarea{font:inherit}button{cursor:pointer;color:inherit;border:0}
   let generationStartedAt=0;
   let receivedText=false;
   let queueSummary="";
-  const generationLabel="Chatly AI • Генерирует для "+getChatlyUsername();
+  const generationLabel="Chatly • Генерирует для "+getChatlyUsername();
   const researchText={set textContent(value){const next=String(value??"");assistantMessage.status=next;if(node.statusNode)node.statusNode.textContent=next;if(activeId===c.id){for(const visible of $("messages").querySelectorAll(".message")){if(visible.dataset.chatId===c.id&&visible.dataset.messageIndex===String(assistantIndex)){const status=visible.querySelector(".message-meta");if(status)status.textContent=next;break;}}}persist();}};
   const progressTimer=setInterval(()=>{
    if(!generationStartedAt||receivedText)return;
