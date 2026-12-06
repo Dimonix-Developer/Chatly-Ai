@@ -209,7 +209,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
             self.reply(200, payload, "application/json; charset=utf-8")
             return
         except Exception as ddg_error:
-            print("[Chatly search] DuckDuckGo unavailable:", ddg_error)
+            ddg_error_text = str(ddg_error)
+            print("[Chatly search] DuckDuckGo unavailable:", ddg_error_text)
 
         # Wikipedia final fallback.
         try:
@@ -239,7 +240,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
             payload = json.dumps({
                 "error": "Не удалось выполнить поиск в интернете",
                 "detail": str(fallback_error),
-                "fallback_detail": str(ddg_error),
+                "fallback_detail": ddg_error_text,
             }, ensure_ascii=False).encode("utf-8")
             self.reply(502, payload, "application/json; charset=utf-8")
 
