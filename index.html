@@ -266,7 +266,7 @@ button,input,textarea{font:inherit}button{cursor:pointer;color:inherit;border:0}
  function addMessage(role,text,index,scroll=true,statusText="",chatId=activeId,showQueueButton=false){const el=document.createElement("article");el.className="message "+role;el.dataset.chatId=chatId||"";el.dataset.messageIndex=String(index??"");const avatar=document.createElement("div");avatar.className="avatar";avatar.textContent=role==="user"?"Я":role==="manager"?"M":"✦";const body=document.createElement("div");body.className="message-body";const label=document.createElement("div");label.className="message-role";label.textContent=role==="user"?"Вы":role==="manager"?"Chatly Manager":"Chatly AI";const content=document.createElement("div");content.className="message-text";if(role==="assistant")renderAnswerText(content,text);else content.textContent=text;if(role==="assistant"){const meta=document.createElement("div");meta.className="message-meta";meta.textContent=statusText||"";content.statusNode=meta;body.append(meta);}body.append(label,content);if(role==="assistant"){const meta=content.statusNode;const actions=document.createElement("div");actions.className="message-actions";const copy=document.createElement("button");copy.type="button";copy.textContent="Копировать";copy.setAttribute("aria-label","Скопировать полный ответ");copy.onclick=async()=>{const original=copy.textContent;const textToCopy=content.textContent;copy.disabled=true;try{if(navigator.clipboard&&window.isSecureContext){await navigator.clipboard.writeText(textToCopy);}else{throw new Error("Clipboard API unavailable");}copy.textContent="Скопировано ✓";}catch(error){try{const area=document.createElement("textarea");area.value=String(text);area.setAttribute("readonly","");area.style.position="fixed";area.style.opacity="0";area.style.left="-9999px";document.body.appendChild(area);area.focus();area.select();area.setSelectionRange(0,area.value.length);const copied=document.execCommand("copy");area.remove();if(!copied)throw new Error("Copy command failed");copy.textContent="Скопировано ✓";}catch(fallbackError){copy.textContent="Не удалось скопировать";console.error("Chatly copy failed:",fallbackError);}}finally{copy.disabled=false;setTimeout(()=>{if(copy.isConnected)copy.textContent=original;},2200);}};actions.append(copy);if(showQueueButton)addQueueButton(content);body.append(actions);}el.append(avatar,body);$("messages").append(el);if(scroll)$("messages").scrollTop=$("messages").scrollHeight;return content;}
  async function check(){
   setStatus("Проверяем временную TinyLlama и новую Qwen…");
-  const probe=async(id,url)=>{try{const r=await fetch(url+"/models",{cache:"no-store",headers:headersForModel(id)});if(!r.ok)throw Error("HTTP "+r.status);const d=await r.json();return Array.isArray(d.data)&&d.data.length>0;}catch{return false;}};
+  const probe=async(id,url)=>{const probeController=new AbortController();const timer=setTimeout(()=>probeController.abort(),6000);try{const r=await fetch(url+"/models",{cache:"no-store",headers:headersForModel(id),signal:probeController.signal});if(!r.ok)throw Error("HTTP "+r.status);const d=await r.json();return Array.isArray(d.data)&&d.data.length>0;}catch{return false;}finally{clearTimeout(timer);}};
   const states=await Promise.all([probe("tiny",apiForModel("tiny")),probe("qwen",apiForModel("qwen"))]);
   serverStates.tiny=states[0];serverStates.qwen=states[1];
   if(!serverStates[modelId]){if(serverStates.qwen&&modelId!=="qwen")modelId="qwen";else if(serverStates.tiny&&modelId!=="tiny")modelId="tiny";}
@@ -344,6 +344,7 @@ button,input,textarea{font:inherit}button{cursor:pointer;color:inherit;border:0}
   setStatus("Chatly");
   controller=new AbortController();
   let animationFrame=0;
+  let requestTimedOut=false;
   try{
    let searchContext="";
    if(wantsWebSearch){
@@ -379,18 +380,22 @@ button,input,textarea{font:inherit}button{cursor:pointer;color:inherit;border:0}
    generationStartedAt=Date.now();
    researchText.textContent="Chatly генерирует ответ";
    setStatus("Chatly");
-   const response=await fetch(apiForModel(modelId)+"/chat/completions",{
-    method:"POST",
-    headers:queueHeadersForModel(modelId),
-    signal:controller.signal,
-    body:JSON.stringify({
-     model:"local-model",
-     messages:requestMessages,
-     temperature,
-     max_tokens:maxTokens,
-     stream:false
-    })
-   });
+   const requestTimer=setTimeout(()=>{requestTimedOut=true;controller.abort();},180000);
+   let response;
+   try{
+    response=await fetch(apiForModel(modelId)+"/chat/completions",{
+     method:"POST",
+     headers:queueHeadersForModel(modelId),
+     signal:controller.signal,
+     body:JSON.stringify({
+      model:"local-model",
+      messages:requestMessages,
+      temperature,
+      max_tokens:maxTokens,
+      stream:false
+     })
+    });
+   }finally{clearTimeout(requestTimer);}
    if(!response.ok){
     const errorText=await response.text();
     throw Error("HTTP "+response.status+": "+errorText.slice(0,500));
@@ -448,7 +453,7 @@ button,input,textarea{font:inherit}button{cursor:pointer;color:inherit;border:0}
    setStatus((modelNames[modelId]||"Модель")+" ответила","ok");
   }catch(e){
    const isMixedContent=window.location.protocol==="https:"&&/^http:\/\//i.test(apiForModel(modelId));
-   const message=e.name==="AbortError"?"Генерация остановлена.":(e instanceof TypeError&&/fetch/i.test(e.message))?(isMixedContent?"Браузер ограничил прямой HTTP-запрос с HTTPS-страницы. Проверь разрешение доступа к локальной сети для Chatly AI в браузере. Адрес сервера: "+apiForModel(modelId):"Не удалось связаться с сервером. Проверь, что устройства в одной Wi-Fi-сети, сервер запущен и адрес API верный: "+apiForModel(modelId)):"Ошибка: "+(e.message||String(e));
+   const message=e.name==="AbortError"?(requestTimedOut?"Сервер не прислал ответ за 180 секунд. Проверь, что Qwen запущен и не завис.":"Генерация остановлена."):(e instanceof TypeError&&/fetch/i.test(e.message))?(isMixedContent?"Браузер ограничил прямой HTTP-запрос с HTTPS-страницы. Проверь разрешение доступа к локальной сети для Chatly AI в браузере. Адрес сервера: "+apiForModel(modelId):"Не удалось связаться с сервером. Проверь, что устройства в одной Wi-Fi-сети, сервер запущен и адрес API верный: "+apiForModel(modelId)):"Ошибка: "+(e.message||String(e));
    const managerMessage="ИИ не ответила. Попробуйте другую модель или проверьте подключение к интернету и доступность сервера.\n\nПодробности: "+message;
    if(animationFrame)cancelAnimationFrame(animationFrame);
    node.classList.remove("streaming");
