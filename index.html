@@ -241,16 +241,17 @@ button,input,textarea{font:inherit}button{cursor:pointer;color:inherit;border:0}
   if(xml.querySelector("parsererror"))throw Error("Bing вернул некорректную RSS-ленту");
   const clean=value=>{
    const doc=new DOMParser().parseFromString(String(value||""),"text/html");
-   return (doc.body.textContent||"").replace(/\\s+/g," ").trim();
+   return (doc.body.textContent||"").replaceAll("\n"," ").replaceAll("\r"," ").replaceAll("\t"," ").trim().replace(/ +/g," ");
   };
+  const isHttp=url=>url.startsWith("https://")||url.startsWith("http://");
   const results=Array.from(xml.querySelectorAll("item")).slice(0,5).map(item=>{
    const title=clean(item.querySelector("title")?.textContent);
    const description=clean(item.querySelector("description")?.textContent);
    let url=(item.querySelector("link")?.textContent||"").trim();
-   try{const parsed=new URL(url);const realUrl=parsed.searchParams.get("url");if(realUrl&&/^https?:\\/\\//i.test(realUrl))url=realUrl;}catch{}
+   try{const parsed=new URL(url);const realUrl=parsed.searchParams.get("url");if(realUrl&&isHttp(realUrl))url=realUrl;}catch{}
    const published=clean(item.querySelector("pubDate")?.textContent);
    return {title,snippet:description.slice(0,500),url,published,content:""};
-  }).filter(item=>item.title&&/^https?:\\/\\//i.test(item.url));
+  }).filter(item=>item.title&&isHttp(item.url));
   if(!results.length)throw Error("Bing не вернул результатов по этому запросу");
   return {provider:isNews?"Bing Новости":"Bing Search",results};
  }
@@ -292,7 +293,7 @@ button,input,textarea{font:inherit}button{cursor:pointer;color:inherit;border:0}
     researchText.textContent=activeModelName+" ищет информацию в интернете…";
     setStatus(activeModelName+" · поиск информации…");
     try{
-      const searchData=await searchBingWeb(value,controller.signal);
+     const searchData=await searchBingWeb(value,controller.signal);
      webResults=Array.isArray(searchData.results)?searchData.results:[];
      if(webResults.length){
       const compactResults=webResults.slice(0,3);
