@@ -33,46 +33,62 @@ ROUTES = {
 
 
 class GenerationQueue:
-    """FIFO gate: two active generations and two waiting requests."""
-    def __init__(self, active_limit=2, waiting_limit=2):
+    """Two independent FIFO lanes; each lane serves up to two users."""
+    def __init__(self, lane_count=2, lane_capacity=2):
         import threading
         self.condition = threading.Condition()
-        self.active_limit = active_limit
-        self.waiting_limit = waiting_limit
-        self.active = 0
-        self.waiting = []
+        self.lane_capacity = lane_capacity
+        self.lanes = [{"active": False, "waiting": []} for _ in range(lane_count)]
         self.next_id = 1
+        self.next_lane = 0
 
     def acquire(self):
         with self.condition:
             ticket = "Q-" + str(self.next_id).zfill(4)
             self.next_id += 1
-            if self.active < self.active_limit and not self.waiting:
-                self.active += 1
-                return ticket, 0
-            if len(self.waiting) >= self.waiting_limit:
-                return None, len(self.waiting)
-            self.waiting.append(ticket)
-            position = len(self.waiting)
-            while self.waiting[0] != ticket or self.active >= self.active_limit:
+            loads = [int(lane["active"]) + len(lane["waiting"]) for lane in self.lanes]
+            available = [i for i, load in enumerate(loads) if load < self.lane_capacity]
+            if not available:
+                return None, None, 0
+            min_load = min(loads[i] for i in available)
+            candidates = [i for i in available if loads[i] == min_load]
+            lane_index = next((i for i in candidates if i >= self.next_lane), candidates[0])
+            self.next_lane = (lane_index + 1) % len(self.lanes)
+            lane = self.lanes[lane_index]
+            position = int(lane["active"]) + len(lane["waiting"]) + 1
+            lane["waiting"].append(ticket)
+            while lane["active"] or lane["waiting"][0] != ticket:
                 self.condition.wait()
-            self.waiting.pop(0)
-            self.active += 1
-            self.condition.notify_all()
-            return ticket, position
+            lane["waiting"].pop(0)
+            lane["active"] = True
+            return ticket, lane_index, position
 
-    def release(self):
+    def release(self, lane_index):
         with self.condition:
-            if self.active > 0:
-                self.active -= 1
+            if lane_index is not None and 0 <= lane_index < len(self.lanes):
+                self.lanes[lane_index]["active"] = False
             self.condition.notify_all()
 
     def snapshot(self):
         with self.condition:
-            return {"active": self.active, "active_limit": self.active_limit,
-                    "waiting": len(self.waiting), "waiting_limit": self.waiting_limit,
-                    "queue": [{"position": i + 1, "id": ticket} for i, ticket in enumerate(self.waiting)]}
-
+            lanes = []
+            for index, lane in enumerate(self.lanes):
+                lanes.append({
+                    "id": index + 1,
+                    "name": "Очередь " + str(index + 1),
+                    "active": int(lane["active"]),
+                    "waiting": len(lane["waiting"]),
+                    "capacity": self.lane_capacity,
+                    "queue": [{"position": int(lane["active"]) + i + 1, "id": ticket}
+                              for i, ticket in enumerate(lane["waiting"])],
+                })
+            return {
+                "active": sum(lane["active"] for lane in lanes),
+                "active_limit": len(self.lanes),
+                "waiting": sum(lane["waiting"] for lane in lanes),
+                "waiting_limit": len(self.lanes) * (self.lane_capacity - 1),
+                "lanes": lanes,
+            }
 GENERATION_QUEUE = GenerationQueue(active_limit=2, waiting_limit=2)
 
 class Handler(http.server.BaseHTTPRequestHandler):
@@ -403,14 +419,16 @@ class Handler(http.server.BaseHTTPRequestHandler):
             return
 
         queued_generation = self.command == "POST" and suffix.rstrip("/") == "/v1/chat/completions"
+        queue_lane = None
         if queued_generation:
-            ticket, position = GENERATION_QUEUE.acquire()
+            ticket, lane_index, position = GENERATION_QUEUE.acquire()
             if ticket is None:
-                payload = json.dumps({"error": "Очередь Chatly AI заполнена", "active": 2, "waiting": 2,
-                                      "message": "Сейчас заняты два слота и заполнены два места ожидания. Попробуйте отправить запрос позже."}, ensure_ascii=False).encode("utf-8")
+                payload = json.dumps({"error": "Обе очереди Chatly AI заполнены", "active": 2, "waiting": 2,
+                                      "message": "В каждой из двух очередей уже находятся по два пользователя. Попробуйте позже."}, ensure_ascii=False).encode("utf-8")
                 self.reply(429, payload, "application/json; charset=utf-8")
                 return
-            print("[Chatly queue]", ticket, "started (waited at position", position, ")")
+            queue_lane = lane_index
+            print("[Chatly queue]", ticket, "assigned to queue", lane_index + 1, "at position", position)
 
         try:
             length = int(self.headers.get("Content-Length", "0"))
@@ -457,8 +475,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 pass
         finally:
             if queued_generation:
-                GENERATION_QUEUE.release()
-                print("[Chatly queue] generation slot released")
+                GENERATION_QUEUE.release(queue_lane)
+                print("[Chatly queue] queue", (queue_lane + 1) if queue_lane is not None else "?", "released")
 
 print("\nChatly AI secure local proxy")
 print("Listening only on http://127.0.0.1:" + str(PORT))
