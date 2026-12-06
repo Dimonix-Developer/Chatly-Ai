@@ -31,6 +31,50 @@ ROUTES = {
     "/qwen": "http://127.0.0.1:8081",
 }
 
+
+class GenerationQueue:
+    """FIFO gate: two active generations and two waiting requests."""
+    def __init__(self, active_limit=2, waiting_limit=2):
+        import threading
+        self.condition = threading.Condition()
+        self.active_limit = active_limit
+        self.waiting_limit = waiting_limit
+        self.active = 0
+        self.waiting = []
+        self.next_id = 1
+
+    def acquire(self):
+        with self.condition:
+            ticket = "Q-" + str(self.next_id).zfill(4)
+            self.next_id += 1
+            if self.active < self.active_limit and not self.waiting:
+                self.active += 1
+                return ticket, 0
+            if len(self.waiting) >= self.waiting_limit:
+                return None, len(self.waiting)
+            self.waiting.append(ticket)
+            position = len(self.waiting)
+            while self.waiting[0] != ticket or self.active >= self.active_limit:
+                self.condition.wait()
+            self.waiting.pop(0)
+            self.active += 1
+            self.condition.notify_all()
+            return ticket, position
+
+    def release(self):
+        with self.condition:
+            if self.active > 0:
+                self.active -= 1
+            self.condition.notify_all()
+
+    def snapshot(self):
+        with self.condition:
+            return {"active": self.active, "active_limit": self.active_limit,
+                    "waiting": len(self.waiting), "waiting_limit": self.waiting_limit,
+                    "queue": [{"position": i + 1, "id": ticket} for i, ticket in enumerate(self.waiting)]}
+
+GENERATION_QUEUE = GenerationQueue(active_limit=2, waiting_limit=2)
+
 class Handler(http.server.BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
 
@@ -328,6 +372,10 @@ class Handler(http.server.BaseHTTPRequestHandler):
             return
 
         parsed_path = urllib.parse.urlsplit(self.path)
+        if parsed_path.path == "/queue" and self.command == "GET":
+            payload = json.dumps(GENERATION_QUEUE.snapshot(), ensure_ascii=False).encode("utf-8")
+            self.reply(200, payload, "application/json; charset=utf-8")
+            return
         route = next((name for name in ROUTES if parsed_path.path == name or parsed_path.path.startswith(name + "/")), None)
 
         # Backward-compatible default route: plain /v1 and /search use Qwen.
@@ -353,6 +401,16 @@ class Handler(http.server.BaseHTTPRequestHandler):
         if not suffix.startswith("/v1/") and suffix != "/v1":
             self.reply(404, b"Only /v1 API routes are allowed")
             return
+
+        queued_generation = self.command == "POST" and suffix.rstrip("/") == "/v1/chat/completions"
+        if queued_generation:
+            ticket, position = GENERATION_QUEUE.acquire()
+            if ticket is None:
+                payload = json.dumps({"error": "Очередь Chatly AI заполнена", "active": 2, "waiting": 2,
+                                      "message": "Сейчас заняты два слота и заполнены два места ожидания. Попробуйте отправить запрос позже."}, ensure_ascii=False).encode("utf-8")
+                self.reply(429, payload, "application/json; charset=utf-8")
+                return
+            print("[Chatly queue]", ticket, "started (waited at position", position, ")")
 
         try:
             length = int(self.headers.get("Content-Length", "0"))
@@ -397,6 +455,10 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 self.reply(502, message, "application/json; charset=utf-8")
             except (BrokenPipeError, ConnectionResetError):
                 pass
+        finally:
+            if queued_generation:
+                GENERATION_QUEUE.release()
+                print("[Chatly queue] generation slot released")
 
 print("\nChatly AI secure local proxy")
 print("Listening only on http://127.0.0.1:" + str(PORT))
