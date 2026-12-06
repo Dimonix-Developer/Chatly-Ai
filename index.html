@@ -213,7 +213,7 @@ button,input,textarea{font:inherit}button{cursor:pointer;color:inherit;border:0}
  const apiForModel=id=>id==="qwen"?apiQwen:apiTiny;
  const headersForModel=id=>{const key=id==="qwen"?keyQwen:keyTiny;return key?{"Content-Type":"application/json","Authorization":"Bearer "+key}:{"Content-Type":"application/json"};};
  const chatlyClientId=(()=>{try{let id=sessionStorage.getItem("chatly_ai_client_id");if(!id){id=crypto.randomUUID();sessionStorage.setItem("chatly_ai_client_id",id);}return id;}catch{return "client-"+Math.random().toString(36).slice(2)+Date.now();}})();
- const queueHeadersForModel=id=>({...headersForModel(id),"X-Chatly-Username":String(window.chatlyAiUsername||"Гость").replace(/^@/,"").slice(0,40),"X-Chatly-Client":chatlyClientId});
+ const queueHeadersForModel=id=>({...headersForModel(id),"X-Chatly-Username":displayUsername().slice(0,40),"X-Chatly-Client":chatlyClientId});
  const modelNames={qwen:"⚡ Qwen 2.5 0.5B",tinyllama:"🐢 TinyLlama 1.1B"};
  let serverStates={qwen:false,tinyllama:false};
  if(localStorage.getItem("chatly_ai_defaults_v3")!=="1"){localStorage.setItem("chatly_ai_temperature","0.7");localStorage.setItem("chatly_ai_tokens","300");localStorage.setItem("chatly_ai_defaults_v3","1");}
@@ -324,6 +324,8 @@ button,input,textarea{font:inherit}button{cursor:pointer;color:inherit;border:0}
   let queueTimer=null;
   try{
    await systemPromptReady;
+   if(window.chatlyAiProfileReady)await window.chatlyAiProfileReady;
+   const displayUsername=()=>displayUsername().trim()||"Гость";
    const selectedApi=apiForModel(modelId);
    queueTimer=setInterval(async()=>{
     try{
@@ -381,8 +383,8 @@ button,input,textarea{font:inherit}button{cursor:pointer;color:inherit;border:0}
        .map(message=>({role:message.role,content:String(message.content||"").slice(-700)}))
    ];
    generationStartedAt=Date.now();
-   node.textContent="Chatly AI · обрабатывает ответ для @"+String(window.chatlyAiUsername||"Гость").replace(/^@/,"");
-   setStatus("Chatly AI · обрабатывает ответ для @"+String(window.chatlyAiUsername||"Гость").replace(/^@/,""));
+   node.textContent="Chatly AI · обрабатывает ответ для @"+displayUsername();
+   setStatus("Chatly AI · обрабатывает ответ для @"+displayUsername());
    const response=await fetch(selectedApi+"/chat/completions",{
     method:"POST",
     headers:queueHeadersForModel(modelId),
@@ -644,17 +646,26 @@ function showAccount(user, profile = {}) {
   byId("chatlyLogin").textContent = "✓ Аккаунт подключён";
 }
 
+let resolveChatlyProfile;
+window.chatlyAiProfileReady = new Promise(resolve => { resolveChatlyProfile = resolve; });
 onAuthStateChanged(auth, async user => {
-  if (!user) {
-    showSignedOut();
-    return;
-  }
-  showAccount(user);
   try {
-    const snap = await getDoc(doc(db, "users", user.uid));
-    if (snap.exists()) showAccount(user, snap.data());
-  } catch (error) {
-    console.warn("Не удалось загрузить профиль Chatly ID:", error);
+    if (!user) {
+      showSignedOut();
+      return;
+    }
+    showAccount(user);
+    try {
+      const snap = await getDoc(doc(db, "users", user.uid));
+      if (snap.exists()) showAccount(user, snap.data());
+    } catch (error) {
+      console.warn("Не удалось загрузить профиль Chatly ID:", error);
+    }
+  } finally {
+    if (resolveChatlyProfile) {
+      resolveChatlyProfile();
+      resolveChatlyProfile = null;
+    }
   }
 });
 
