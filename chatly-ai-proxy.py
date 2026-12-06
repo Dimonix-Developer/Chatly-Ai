@@ -38,15 +38,15 @@ class GenerationQueue:
         import threading
         self.condition = threading.Condition()
         self.lane_capacity = lane_capacity
-        self.lanes = [{"active": False, "waiting": []} for _ in range(lane_count)]
+        self.lanes = [{"active": None, "waiting": []} for _ in range(lane_count)]
         self.next_id = 1
         self.next_lane = 0
 
-    def acquire(self):
+    def acquire(self, username, client_id):
         with self.condition:
             ticket = "Q-" + str(self.next_id).zfill(4)
             self.next_id += 1
-            loads = [int(lane["active"]) + len(lane["waiting"]) for lane in self.lanes]
+            loads = [int(lane["active"] is not None) + len(lane["waiting"]) for lane in self.lanes]
             available = [i for i, load in enumerate(loads) if load < self.lane_capacity]
             if not available:
                 return None, None, 0
@@ -55,32 +55,43 @@ class GenerationQueue:
             lane_index = next((i for i in candidates if i >= self.next_lane), candidates[0])
             self.next_lane = (lane_index + 1) % len(self.lanes)
             lane = self.lanes[lane_index]
-            position = int(lane["active"]) + len(lane["waiting"]) + 1
-            lane["waiting"].append(ticket)
-            while lane["active"] or lane["waiting"][0] != ticket:
+            position = int(lane["active"] is not None) + len(lane["waiting"]) + 1
+            lane["waiting"].append({"id": ticket, "username": username, "client_id": client_id})
+            while lane["active"] is not None or lane["waiting"][0]["id"] != ticket:
                 self.condition.wait()
             lane["waiting"].pop(0)
-            lane["active"] = True
+            lane["active"] = {"id": ticket, "username": username, "client_id": client_id}
             return ticket, lane_index, position
 
     def release(self, lane_index):
         with self.condition:
             if lane_index is not None and 0 <= lane_index < len(self.lanes):
-                self.lanes[lane_index]["active"] = False
+                self.lanes[lane_index]["active"] = None
             self.condition.notify_all()
 
-    def snapshot(self):
+    def snapshot(self, client_id):
         with self.condition:
             lanes = []
+            mine = None
             for index, lane in enumerate(self.lanes):
+                active = lane["active"]
+                waiting = lane["waiting"]
+                if active and active["client_id"] == client_id:
+                    mine = {"state": "processing", "lane": index + 1, "username": active["username"]}
+                for i, item in enumerate(waiting):
+                    if item["client_id"] == client_id:
+                        ahead = active["username"] if active else (waiting[i - 1]["username"] if i else "")
+                        mine = {"state": "waiting", "lane": index + 1, "position": int(active is not None) + i + 1,
+                                "username": item["username"], "ahead_username": ahead}
                 lanes.append({
                     "id": index + 1,
                     "name": "Очередь " + str(index + 1),
-                    "active": int(lane["active"]),
-                    "waiting": len(lane["waiting"]),
+                    "active": int(active is not None),
+                    "active_username": active["username"] if active else "",
+                    "waiting": len(waiting),
                     "capacity": self.lane_capacity,
-                    "queue": [{"position": int(lane["active"]) + i + 1, "id": ticket}
-                              for i, ticket in enumerate(lane["waiting"])],
+                    "queue": [{"position": int(active is not None) + i + 1, "username": item["username"]}
+                              for i, item in enumerate(waiting)],
                 })
             return {
                 "active": sum(lane["active"] for lane in lanes),
@@ -88,8 +99,9 @@ class GenerationQueue:
                 "waiting": sum(lane["waiting"] for lane in lanes),
                 "waiting_limit": len(self.lanes) * (self.lane_capacity - 1),
                 "lanes": lanes,
+                "mine": mine,
             }
-GENERATION_QUEUE = GenerationQueue(active_limit=2, waiting_limit=2)
+GENERATION_QUEUE = GenerationQueue(lane_count=2, lane_capacity=2)
 
 class Handler(http.server.BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
@@ -101,7 +113,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
         self.send_header("Access-Control-Allow-Origin", ORIGIN)
         self.send_header("Vary", "Origin")
         self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
-        self.send_header("Access-Control-Allow-Headers", "Authorization, Content-Type")
+        self.send_header("Access-Control-Allow-Headers", "Authorization, Content-Type, X-Chatly-Username, X-Chatly-Client")
         self.send_header("Access-Control-Max-Age", "600")
 
     def reply(self, status, body=b"", content_type="text/plain; charset=utf-8"):
@@ -389,7 +401,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
 
         parsed_path = urllib.parse.urlsplit(self.path)
         if (parsed_path.path == "/queue" or parsed_path.path in ("/qwen/queue", "/tiny/queue")) and self.command == "GET":
-            payload = json.dumps(GENERATION_QUEUE.snapshot(), ensure_ascii=False).encode("utf-8")
+            client_id = self.headers.get("X-Chatly-Client", "")[:100]
+            payload = json.dumps(GENERATION_QUEUE.snapshot(client_id), ensure_ascii=False).encode("utf-8")
             self.reply(200, payload, "application/json; charset=utf-8")
             return
         route = next((name for name in ROUTES if parsed_path.path == name or parsed_path.path.startswith(name + "/")), None)
@@ -421,7 +434,11 @@ class Handler(http.server.BaseHTTPRequestHandler):
         queued_generation = self.command == "POST" and suffix.rstrip("/") == "/v1/chat/completions"
         queue_lane = None
         if queued_generation:
-            ticket, lane_index, position = GENERATION_QUEUE.acquire()
+            username = self.headers.get("X-Chatly-Username", "Гость").strip()[:40] or "Гость"
+            client_id = self.headers.get("X-Chatly-Client", "").strip()[:100]
+            if not client_id:
+                client_id = secrets.token_urlsafe(18)
+            ticket, lane_index, position = GENERATION_QUEUE.acquire(username, client_id)
             if ticket is None:
                 payload = json.dumps({"error": "Обе очереди Chatly AI заполнены", "active": 2, "waiting": 2,
                                       "message": "В каждой из двух очередей уже находятся по два пользователя. Попробуйте позже."}, ensure_ascii=False).encode("utf-8")
