@@ -243,7 +243,7 @@ button,input,textarea{font:inherit}button{cursor:pointer;color:inherit;border:0}
   $("sendBtn").classList.add("hidden");
   $("stopBtn").classList.remove("hidden");
   const activeModelName=modelId==="qwen"?"Qwen":"TinyLlama";
-  const wantsWebSearch=/(?:найди|поищи|поиск|в интернете|из интернета|источник|ссылк|последн|сегодня|сейчас|новост|актуальн|что нового)/i.test(value);
+  const wantsWebSearch=/(?:найди|поищи|поиск|в интернете|из интернета|источник|ссылк|последн|сегодня|сейчас|новост|актуальн|что нового|кто такой|кто такая|что такое|где находится|сколько стоит|цена|курс валют|погода|расписание|сравни|обзор|релиз|обновлен|вышел ли)/i.test(value);
   const node=addMessage("assistant",activeModelName+" обрабатывает запрос…");
   const researchBox=document.createElement("div");
   researchBox.className="research-status";
@@ -283,7 +283,7 @@ button,input,textarea{font:inherit}button{cursor:pointer;color:inherit;border:0}
      webResults=Array.isArray(searchData.results)?searchData.results:[];
      if(webResults.length){
       researchText.textContent="Chatly изучает "+webResults.length+" найденных источников…";
-      searchContext="\n\nМАТЕРИАЛЫ ИЗ ИНТЕРНЕТА (поиск по Wikipedia):\n"+webResults.map((item,i)=>(i+1)+". "+item.title+"\n"+item.snippet+"\nИсточник: "+item.url).join("\n\n")+"\n\nИспользуй эти материалы, если они относятся к вопросу. Не выдумывай факты. Если источники не дают ответа, прямо скажи об этом. В конце ответа укажи номера использованных источников.";
+      searchContext="\n\nМАТЕРИАЛЫ ИЗ ПОИСКА В ИНТЕРНЕТЕ:\n"+webResults.map((item,i)=>(i+1)+". "+item.title+"\n"+item.snippet+"\nИсточник: "+item.url).join("\n\n")+"\n\nИспользуй эти материалы, если они относятся к вопросу. Не выдумывай факты. Если источники не дают ответа, прямо скажи об этом. В конце ответа укажи номера использованных источников.";
      }else{
       researchText.textContent="Chatly не нашёл подходящих материалов — отвечает без веб-источников…";
      }
