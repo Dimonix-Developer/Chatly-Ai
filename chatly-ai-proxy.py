@@ -372,7 +372,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
             return
 
         parsed_path = urllib.parse.urlsplit(self.path)
-        if parsed_path.path == "/queue" and self.command == "GET":
+        if (parsed_path.path == "/queue" or parsed_path.path in ("/qwen/queue", "/tiny/queue")) and self.command == "GET":
             payload = json.dumps(GENERATION_QUEUE.snapshot(), ensure_ascii=False).encode("utf-8")
             self.reply(200, payload, "application/json; charset=utf-8")
             return
