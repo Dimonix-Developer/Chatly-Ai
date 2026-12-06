@@ -134,12 +134,12 @@ class Handler(http.server.BaseHTTPRequestHandler):
 
             def handle_data(self, data):
                 if not self.skip_depth:
-                    value = re.sub(r"\\s+", " ", data).strip()
+                    value = re.sub(r"\s+", " ", data).strip()
                     if value:
                         self.parts.append(value)
 
             def text(self):
-                return re.sub(r"\\s+", " ", " ".join(self.parts)).strip()
+                return re.sub(r"\s+", " ", " ".join(self.parts)).strip()
 
         def fetch_page_text(url):
             try:
@@ -186,8 +186,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
                     if any(existing["url"].split("#", 1)[0] == raw_url.split("#", 1)[0] for existing in collected):
                         continue
                     collected.append({
-                        "title": re.sub(r"\\s+", " ", item.get("title", "")).strip(),
-                        "snippet": re.sub(r"\\s+", " ", item.get("snippet", "")).strip(),
+                        "title": re.sub(r"\s+", " ", item.get("title", "")).strip(),
+                        "snippet": re.sub(r"\s+", " ", item.get("snippet", "")).strip(),
                         "url": raw_url.split("#", 1)[0],
                     })
             except Exception as error:
@@ -224,7 +224,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
             results = []
             for item in data.get("query", {}).get("search", []):
                 snippet = re.sub(r"<[^>]+>", " ", item.get("snippet", ""))
-                snippet = re.sub(r"\\s+", " ", html.unescape(snippet)).strip()
+                snippet = re.sub(r"\s+", " ", html.unescape(snippet)).strip()
                 title = item.get("title", "")
                 page_url = "https://ru.wikipedia.org/wiki/" + urllib.parse.quote(title.replace(" ", "_"))
                 results.append({"title": title, "snippet": snippet, "content": "", "url": page_url})
