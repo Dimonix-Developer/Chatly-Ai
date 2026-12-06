@@ -444,13 +444,11 @@ button,input,textarea{font:inherit}button{cursor:pointer;color:inherit;border:0}
     researchText.textContent="Ответ получен за "+generationSeconds+" сек";
    }
    if(animationFrame)cancelAnimationFrame(animationFrame);
-   renderAnswerText(node,answer);
    node.classList.remove("streaming");
-   if(activeId===c.id){render();$("messages").scrollTop=$("messages").scrollHeight;}
    assistantMessage.content=answer;
    c.updated=Date.now();
    persist();
-   renderAnswerText(node,answer);
+   if(activeId===c.id){render();$("messages").scrollTop=$("messages").scrollHeight;}
    setStatus((modelId==="qwen"?"Qwen":"TinyLlama")+" ответила","ok");
   }catch(e){
    const isMixedContent=window.location.protocol==="https:"&&/^http:\/\//i.test(apiForModel(modelId));
