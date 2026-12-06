@@ -254,7 +254,7 @@ button,input,textarea{font:inherit}button{cursor:pointer;color:inherit;border:0}
    if(!generationStartedAt||receivedText)return;
    const seconds=((Date.now()-generationStartedAt)/1000).toFixed(1);
    researchText.textContent=activeModelName+" генерирует ответ… "+seconds+" сек";
-   setStatus(activeModelName+" генерирует ответ… "+seconds+" сек);
+   setStatus(activeModelName+" генерирует ответ… "+seconds+" сек");
   },500);
   setStatus(activeModelName+" · подключение к серверу…");
   controller=new AbortController();
