@@ -105,6 +105,10 @@ button,input,textarea{font:inherit}button{cursor:pointer;color:inherit;border:0}
 .queue-empty{font-size:12px;color:var(--muted);padding:10px 4px}
 .queue-foot{font-size:11px;color:var(--muted);padding-top:10px}
 @media(max-width:700px){.queue-modal{padding:16px}}
+
+.admin-button{display:none;width:100%;text-align:left;background:#3a3020;color:#ffdc91;padding:10px;border-radius:9px;margin-top:6px}.admin-button.visible{display:block}.admin-button:hover{background:#514128}
+.server-banner{display:none;margin:12px 0 0;padding:12px 14px;border:1px solid #795b32;border-radius:12px;background:#302719;color:#ffdfaa;font-size:13px;line-height:1.5}.server-banner.visible{display:block}.server-banner strong{display:block;margin-bottom:3px}
+.admin-modal{width:min(540px,100%);max-height:88dvh;overflow:auto}.admin-description{font-size:13px;color:var(--muted);line-height:1.5;margin:-5px 0 14px}.admin-status{padding:12px;border:1px solid var(--line);border-radius:11px;background:#17191f;margin:10px 0 15px;font-size:13px;line-height:1.5}.admin-status strong{display:block;margin-bottom:4px}.admin-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}.admin-actions button{padding:11px;border-radius:9px;background:#343741}.admin-actions .danger{background:#61343a;color:#ffd9dc}.admin-actions .success{background:#244b3b;color:#c9ffe3}.admin-actions .warning{background:#574523;color:#ffe5a9}.admin-note{font-size:11px;color:var(--muted);line-height:1.45;margin-top:12px}
 </style>
 </head>
 <body>
@@ -116,14 +120,14 @@ button,input,textarea{font:inherit}button{cursor:pointer;color:inherit;border:0}
   <div class="section-label">Недавние</div>
   <div class="chat-list" id="chatList"></div>
   <div class="account-card hidden" id="accountCard"><div class="account-avatar" id="accountAvatar">C</div><div class="account-info"><div class="account-name" id="accountName">Chatly ID</div><div class="account-id" id="accountUsername">Аккаунт не подключён</div></div><button class="account-logout" id="accountLogout" type="button">Выйти</button></div>
-  <div class="side-bottom"><button class="side-action" id="chatlyLogin">🔐 Войти через Chatly ID</button><button class="side-action" id="settingsOpen">⚙ Настройки</button><button class="side-action" id="connectionCheck">◉ Проверить подключение</button><button class="side-action" id="imageGeneratorOpen">🎨 Генератор изображений</button></div>
+  <div class="side-bottom"><button class="side-action" id="chatlyLogin">🔐 Войти через Chatly ID</button><button class="side-action" id="settingsOpen">⚙ Настройки</button><button class="side-action" id="connectionCheck">◉ Проверить подключение</button><button class="admin-button" id="adminOpen" type="button">🛠 Администратор</button><button class="side-action" id="imageGeneratorOpen">🎨 Генератор изображений</button></div>
 </aside>
 <main class="main">
   <header class="topbar">
     <div class="top-left"><button class="icon-btn" id="menuToggle" aria-label="Открыть меню">☰</button><div><div class="model-name">Chatly AI</div><select id="modelSelect" aria-label="Выбрать модель" title="Выбрать доступную модель"><option value="qwen">⚡ Qwen 2.5 0.5B · проверка…</option><option value="tinyllama">🐢 TinyLlama 1.1B · проверка…</option></select></div></div>
 <button class="icon-btn" id="imageGeneratorTop" type="button" title="Открыть генератор изображений" aria-label="Открыть генератор изображений">🎨</button><div class="status" id="status">● Проверяем сервер…</div>
   </header>
-  <section class="content">
+  <section class="content"><div class="server-banner" id="serverBanner" role="status" aria-live="polite"></div>
     <div class="welcome" id="welcome"><div class="welcome-mark">✦</div><h1>Чем займёмся сегодня?</h1><p>Задай вопрос, попроси объяснить тему или помоги себе разобраться в новой идее.</p></div>
     <div class="messages hidden" id="messages" aria-live="polite"></div>
     <section class="image-generator hidden" id="imageGenerator">
@@ -172,6 +176,22 @@ button,input,textarea{font:inherit}button{cursor:pointer;color:inherit;border:0}
   <p class="queue-caption" id="queueCaption">Загружаем список пользователей…</p>
   <div id="queuePeople" class="queue-people" aria-live="polite"></div>
   <div class="queue-foot">Список обновляется автоматически</div>
+ </section>
+</div>
+<div class="overlay" id="adminOverlay">
+ <section class="modal admin-modal" role="dialog" aria-modal="true" aria-labelledby="adminTitle">
+  <div class="modal-head"><h2 id="adminTitle">🛠 Управление Chatly AI</h2><button class="modal-x" id="adminX" type="button" aria-label="Закрыть окно">×</button></div>
+  <p class="admin-description">Панель администратора. Изменения статуса будут видны всем пользователям Chatly AI.</p>
+  <div class="admin-status" id="adminCurrentStatus"><strong>Загрузка статуса…</strong>Подключаемся к хранилищу состояния.</div>
+  <label class="field"><span>Сообщение для пользователей</span><input id="adminMessage" maxlength="240" value="Chatly AI временно недоступен. Идут технические работы."></label>
+  <label class="field"><span>Подробности / причина</span><input id="adminDetails" maxlength="500" placeholder="Например: обновление серверной части"></label>
+  <div class="admin-actions">
+   <button class="danger" id="adminMaintenance">🔧 Начать техработы</button>
+   <button class="warning" id="adminCloseServers">⛔ Закрыть серверы</button>
+   <button class="success" id="adminOpenServers">✓ Возобновить работу</button>
+   <button id="adminSchedule">🕒 Установить рабочее расписание</button>
+  </div>
+  <p class="admin-note">Расписание по умолчанию: ежедневно 07:00–21:00 (UTC+03:00). Эти действия публикуют общий статус, но не выключают физически компьютер или процесс Qwen.</p>
  </section>
 </div>
 <div class="overlay" id="settingsOverlay">
@@ -286,6 +306,7 @@ button,input,textarea{font:inherit}button{cursor:pointer;color:inherit;border:0}
   return {provider:isNews?"Tavily News":"Tavily Web Search",results};
  }
  async function send(){
+  if(window.chatlyMaintenanceState?.closed){alert(window.chatlyMaintenanceState.message||"Chatly AI временно недоступен.");return;}
   const value=$("prompt").value.trim();
   if(!value||busy)return;
   if(!active())newChat();
@@ -598,7 +619,7 @@ button,input,textarea{font:inherit}button{cursor:pointer;color:inherit;border:0}
 <script type="module">
 import { initializeApp, getApps, getApp } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js";
 import { getAuth, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js";
-import { getFirestore, doc, getDoc } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js";
+import { getFirestore, doc, getDoc, setDoc, onSnapshot, serverTimestamp } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js";
 
 const firebaseConfig = {
   apiKey: "AIzaSyD3Er2iVYH6G5vj3YdF6Cj34EJXIXyEiiU",
@@ -614,6 +635,72 @@ const app = getApps().length ? getApp() : initializeApp(firebaseConfig);
 const auth = getAuth(app);
 const db = getFirestore(app);
 const byId = id => document.getElementById(id);
+const CHATLY_ADMIN_UID = "71glZGFXSrYum2HdrgG7wOENrC72";
+const serverStatusRef = doc(db, "system", "serverStatus");
+let currentUser = null;
+let serverStatusUnsubscribe = null;
+let latestServerStatus = { closed:false, mode:"online", message:"", details:"", schedule:"07:00–21:00", timezone:"UTC+03:00" };
+
+function renderServerStatus(data = {}) {
+  latestServerStatus = { ...latestServerStatus, ...data };
+  window.chatlyMaintenanceState = latestServerStatus;
+  const banner = byId("serverBanner");
+  if (latestServerStatus.closed) {
+    banner.classList.add("visible");
+    const title = latestServerStatus.mode === "maintenance" ? "🔧 Технические работы" : "⛔ Серверы временно закрыты";
+    const detail = latestServerStatus.details ? " " + latestServerStatus.details : "";
+    banner.replaceChildren();
+    const strong = document.createElement("strong"); strong.textContent = title;
+    const span = document.createElement("span"); span.textContent = (latestServerStatus.message || "Chatly AI временно недоступен.") + detail;
+    banner.append(strong, span);
+  } else {
+    banner.classList.remove("visible");
+    banner.textContent = "";
+  }
+  const statusBox = byId("adminCurrentStatus");
+  if (statusBox) {
+    statusBox.replaceChildren();
+    const strong = document.createElement("strong");
+    strong.textContent = latestServerStatus.closed ? (latestServerStatus.mode === "maintenance" ? "🔧 Технические работы" : "⛔ Серверы закрыты") : "✓ Серверы открыты";
+    const text = document.createElement("span");
+    text.textContent = (latestServerStatus.message || (latestServerStatus.closed ? "Сервис временно недоступен." : "Плановая доступность: ежедневно 07:00–21:00.")) + (latestServerStatus.details ? " · " + latestServerStatus.details : "");
+    statusBox.append(strong,text);
+  }
+  if (byId("adminMessage") && latestServerStatus.message) byId("adminMessage").value = latestServerStatus.message;
+  if (byId("adminDetails") && latestServerStatus.details) byId("adminDetails").value = latestServerStatus.details;
+}
+async function publishServerStatus(mode, closed, message, details, schedule = latestServerStatus.schedule) {
+  if (!currentUser || currentUser.uid !== CHATLY_ADMIN_UID) throw new Error("Нет прав администратора.");
+  await setDoc(serverStatusRef, {
+    closed, mode, message, details, schedule, timezone:"UTC+03:00",
+    updatedAt: serverTimestamp(), updatedBy: currentUser.uid
+  }, { merge:true });
+}
+function openAdminPanel() {
+  if (!currentUser || currentUser.uid !== CHATLY_ADMIN_UID) return;
+  byId("adminOverlay").classList.add("open");
+  renderServerStatus(latestServerStatus);
+}
+byId("adminOpen").addEventListener("click", openAdminPanel);
+byId("adminX").addEventListener("click", () => byId("adminOverlay").classList.remove("open"));
+byId("adminOverlay").addEventListener("click", e => { if (e.target === byId("adminOverlay")) byId("adminOverlay").classList.remove("open"); });
+byId("adminMaintenance").addEventListener("click", async () => {
+  try { await publishServerStatus("maintenance", true, byId("adminMessage").value.trim() || "Chatly AI временно недоступен.", byId("adminDetails").value.trim()); alert("Режим технических работ включён для всех пользователей."); }
+  catch(e) { console.error(e); alert("Не удалось изменить статус. Проверьте правила Firestore."); }
+});
+byId("adminCloseServers").addEventListener("click", async () => {
+  try { await publishServerStatus("closed", true, byId("adminMessage").value.trim() || "Серверы Chatly AI временно закрыты.", byId("adminDetails").value.trim()); alert("Серверы помечены как закрытые."); }
+  catch(e) { console.error(e); alert("Не удалось изменить статус. Проверьте правила Firestore."); }
+});
+byId("adminOpenServers").addEventListener("click", async () => {
+  try { await publishServerStatus("online", false, "Серверы Chatly AI снова работают.", ""); alert("Работа Chatly AI возобновлена."); }
+  catch(e) { console.error(e); alert("Не удалось изменить статус. Проверьте правила Firestore."); }
+});
+byId("adminSchedule").addEventListener("click", async () => {
+  try { await publishServerStatus(latestServerStatus.mode, latestServerStatus.closed, byId("adminMessage").value.trim() || latestServerStatus.message, byId("adminDetails").value.trim(), "07:00–21:00"); alert("Расписание 07:00–21:00 (UTC+03:00) опубликовано."); }
+  catch(e) { console.error(e); alert("Не удалось сохранить расписание. Проверьте правила Firestore."); }
+});
+
 
 function showSignedOut() {
   window.chatlyAiUsername = "Гость";
@@ -647,12 +734,17 @@ function showAccount(user, profile = {}) {
 let resolveChatlyProfile;
 window.chatlyAiProfileReady = new Promise(resolve => { resolveChatlyProfile = resolve; });
 onAuthStateChanged(auth, async user => {
+  currentUser = user || null;
+  if (serverStatusUnsubscribe) { serverStatusUnsubscribe(); serverStatusUnsubscribe = null; }
+  if (user && user.uid === CHATLY_ADMIN_UID) byId("adminOpen").classList.add("visible");
+  else byId("adminOpen").classList.remove("visible");
   try {
     if (!user) {
       showSignedOut();
       return;
     }
     showAccount(user);
+    serverStatusUnsubscribe = onSnapshot(serverStatusRef, snap => renderServerStatus(snap.exists() ? snap.data() : {}), error => { console.warn("Не удалось получить статус серверов:", error); });
     try {
       const snap = await getDoc(doc(db, "users", user.uid));
       if (snap.exists()) showAccount(user, snap.data());
