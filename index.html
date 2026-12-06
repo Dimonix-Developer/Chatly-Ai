@@ -317,16 +317,24 @@ button,input,textarea{font:inherit}button{cursor:pointer;color:inherit;border:0}
      messages:requestMessages,
      temperature,
      max_tokens:maxTokens,
-     stream:true
+     stream:false
     })
    });
    if(!response.ok){
     const errorText=await response.text();
     throw Error("HTTP "+response.status+": "+errorText.slice(0,500));
    }
-   node.textContent=activeModelName+" получил подключение · ждём первый фрагмент ответа…";
-   setStatus(activeModelName+" · ждём первый фрагмент ответа…");
-   let answer="";
+   node.textContent=activeModelName+" получил ответ от сервера · подготавливает текст…";
+   setStatus(activeModelName+" · обрабатывает полученный ответ…");
+   let data;
+   try{data=await response.json();}
+   catch(parseError){throw Error("Сервер прислал некорректный JSON: "+parseError.message);}
+   let result=data.choices?.[0]?.message?.content??data.choices?.[0]?.text??"";
+   if(Array.isArray(result))result=result.map(part=>part.text||"").join("");
+   let answer=String(result).trim();
+   if(!answer)throw Error(data.error?.message||"Сервер завершил запрос, но не прислал текст ответа.");
+   answerLengthForProgress=answer.length;
+   receivedText=true;
    let renderedAnswer="";
    node.classList.add("streaming");
    const animateStream=()=>{
@@ -339,54 +347,12 @@ button,input,textarea{font:inherit}button{cursor:pointer;color:inherit;border:0}
      $("messages").scrollTop=$("messages").scrollHeight;
     }
     if(renderedAnswer.length<answer.length)animationFrame=requestAnimationFrame(animateStream);
+    else node.classList.remove("streaming");
    };
    const queueStreamRender=()=>{if(!animationFrame)animationFrame=requestAnimationFrame(animateStream);};
-   if(true){
-    setStatus((modelId==="qwen"?"Qwen":"TinyLlama")+" обрабатывает запрос…");
-    if(!response.body)throw Error("Браузер не поддерживает потоковый ответ.");
-    const reader=response.body.getReader();
-    const decoder=new TextDecoder();
-    let buffer="";
-    let finished=false;
-    const readEvent=(line)=>{
-     if(!line.startsWith("data:"))return false;
-     const payload=line.slice(5).trim();
-     if(!payload)return false;
-     if(payload==="[DONE]")return true;
-     let chunk;
-     try{chunk=JSON.parse(payload);}catch{return false;}
-     let part=chunk.choices?.[0]?.delta?.content??chunk.choices?.[0]?.text??"";
-     if(Array.isArray(part))part=part.map(x=>x.text||"").join("");
-     if(part){
-      answer+=String(part);
-      answerLengthForProgress=answer.length;
-      receivedText=true;
-      queueStreamRender();
-      const elapsed=((Date.now()-generationStartedAt)/1000).toFixed(1);
-      const approxTokens=Math.max(1,Math.round(answer.length/4));
-      setStatus(activeModelName+" печатает ответ · ~"+approxTokens+" токенов · "+elapsed+" сек");
-     }
-     return false;
-    };
-    while(!finished){
-     const item=await reader.read();
-     buffer+=decoder.decode(item.value||new Uint8Array(),{stream:!item.done});
-     let newline;
-     while((newline=buffer.indexOf("\n"))!==-1){
-      const line=buffer.slice(0,newline).replace(/\r$/,"");
-      buffer=buffer.slice(newline+1);
-      if(readEvent(line)){finished=true;break;}
-     }
-     if(item.done)finished=true;
-    }
-    if(buffer.trim())readEvent(buffer.trim());
-   }else{
-    const raw=await response.text();
-    let data;
-    try{data=JSON.parse(raw);}catch{throw Error("Сервер прислал не JSON: "+raw.slice(0,250));}
-    let result=data.choices?.[0]?.message?.content??data.choices?.[0]?.text??"";
-    if(Array.isArray(result))result=result.map(part=>part.text||"").join("");
-    answer=String(result);
+   queueStreamRender();
+   while(renderedAnswer.length<answer.length){
+    await new Promise(resolve=>requestAnimationFrame(resolve));
    }
    answer=answer.trim();
    if(!answer)throw Error("Сервер завершил генерацию, но не прислал текст ответа.");
