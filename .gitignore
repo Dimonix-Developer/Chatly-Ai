@@ -1,0 +1,4 @@
+chatly-ai-proxy.key
+*.log
+__pycache__/
+*.py[cod]
