@@ -399,8 +399,7 @@ button,input,textarea{font:inherit}button{cursor:pointer;color:inherit;border:0}
    setStatus("Chatly");
    requestTimer=setTimeout(()=>{requestTimedOut=true;controller.abort();},180000);
    let response;
-   try{
-    response=await fetch(apiForModel(modelId)+"/chat/completions",{
+   response=await fetch(apiForModel(modelId)+"/chat/completions",{
      method:"POST",
      headers:queueHeadersForModel(modelId),
      signal:controller.signal,
@@ -412,7 +411,6 @@ button,input,textarea{font:inherit}button{cursor:pointer;color:inherit;border:0}
       stream:false
      })
     });
-   }
    if(!response.ok){
     const errorText=await response.text();
     throw Error("HTTP "+response.status+": "+errorText.slice(0,500));
