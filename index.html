@@ -324,7 +324,7 @@ button,input,textarea{font:inherit}button{cursor:pointer;color:inherit;border:0}
   $("stopBtn").classList.remove("hidden");
   selectedApi=apiForModel(modelId);
   const activeModelName=modelNames[modelId]||"Chatly AI";
-  const wantsWebSearch=/(?:найди|поищи|поиск|в интернете|из интернета|источник|ссылк|последн|сегодня|сейчас|новост|актуальн|что нового|кто такой|кто такая|что такое|где находится|сколько стоит|цена|курс валют|погода|расписание|сравни|обзор|релиз|обновлен|вышел ли)/i.test(value);
+  const wantsWebSearch=/(?:найди|поищи|поищи в сети|поиск в интернете|в интернете|из интернета|источник|ссылк|последн(?:ие|яя|ий)?|сегодняшн(?:ие|яя|ий)? новости|новост(?:и|ях)|актуальн(?:ые|ая|ый) данные|что нового|где находится|сколько стоит|цена|курс валют|погода|расписание|сравни цены|сравнение актуальных|обзор новинок|релиз|обновлен(?:ие|ия)|вышел ли)/i.test(value);
   const assistantMessage={role:"assistant",content:"",status:activeModelName+" обрабатывает запрос…"};
   c.messages.push(assistantMessage);c.updated=Date.now();persist();
   const assistantIndex=c.messages.length-1;
