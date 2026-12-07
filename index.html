@@ -372,7 +372,8 @@ button,input,textarea{font:inherit}button{cursor:pointer;color:inherit;border:0}
   c.messages.push(assistantMessage);c.updated=Date.now();persist();
   const assistantIndex=c.messages.length-1;
   const node=addMessage("assistant","",assistantIndex,true,assistantMessage.status,c.id);
-  let webResults=[];\n  let webSearchFailed=false;
+  let webResults=[];
+  let webSearchFailed=false;
   const startedAt=Date.now();
   let generationStartedAt=0;
   let receivedText=false;
@@ -409,7 +410,8 @@ button,input,textarea{font:inherit}button{cursor:pointer;color:inherit;border:0}
      }
     }catch(searchError){
      if(searchError.name==="AbortError")throw searchError;
-     webSearchFailed=true;\n      researchText.textContent="Chatly генерирует ответ · поиск временно недоступен";
+     webSearchFailed=true;
+      researchText.textContent="Chatly генерирует ответ · поиск временно недоступен";
      console.warn("Chatly web search:",searchError);
     }
    }else{
