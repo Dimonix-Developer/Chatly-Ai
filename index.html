@@ -322,6 +322,7 @@ button,input,textarea{font:inherit}button{cursor:pointer;color:inherit;border:0}
     body:JSON.stringify({
      query,
      topic:isNews?"news":"general",
+     ...(isNews?{time_range:"day"}:{}),
      search_depth:"basic",
      max_results:3,
      include_answer:false,
@@ -392,7 +393,6 @@ button,input,textarea{font:inherit}button{cursor:pointer;color:inherit;border:0}
   let requestTimedOut=false;
   let requestTimer=null;
   try{
-   await systemPromptReady;
    let searchContext="";
    if(wantsWebSearch){
     researchText.textContent="Chatly ищет в интернете";
@@ -417,6 +417,7 @@ button,input,textarea{font:inherit}button{cursor:pointer;color:inherit;border:0}
    }else{
     researchText.textContent="Chatly генерирует ответ";
    }
+   await systemPromptReady;
    const requestMessages=[
     {role:"system",content:systemPrompt},
     ...(searchContext?[{role:"system",content:searchContext}]:[]),
