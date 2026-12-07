@@ -427,10 +427,9 @@ button,input,textarea{font:inherit}button{cursor:pointer;color:inherit;border:0}
    receivedText=true;
    clearInterval(progressTimer);
    const generationSeconds=((Date.now()-generationStartedAt)/1000).toFixed(1);
-   researchText.textContent="Chatly печатает ответ   node.textContent=answer;
+   researchText.textContent="Chatly печатает ответ";
+   node.textContent=answer;
    $("messages").scrollTop=$("messages").scrollHeight;
-ationFrame(resolve));
-   }
    answer=answer.trim();
    if(!answer)throw Error("Сервер завершил генерацию, но не прислал текст ответа.");
    if(webResults.length){
