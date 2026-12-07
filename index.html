@@ -360,6 +360,7 @@ button,input,textarea{font:inherit}button{cursor:pointer;color:inherit;border:0}
   controller=new AbortController();
   let animationFrame=0;
   let requestTimedOut=false;
+  let requestTimer=null;
   try{
    await systemPromptReady;
    let searchContext="";
@@ -396,7 +397,7 @@ button,input,textarea{font:inherit}button{cursor:pointer;color:inherit;border:0}
    generationStartedAt=Date.now();
    researchText.textContent="Chatly генерирует ответ";
    setStatus("Chatly");
-   const requestTimer=setTimeout(()=>{requestTimedOut=true;controller.abort();},180000);
+   requestTimer=setTimeout(()=>{requestTimedOut=true;controller.abort();},180000);
    let response;
    try{
     response=await fetch(apiForModel(modelId)+"/chat/completions",{
@@ -411,7 +412,7 @@ button,input,textarea{font:inherit}button{cursor:pointer;color:inherit;border:0}
       stream:false
      })
     });
-   }finally{clearTimeout(requestTimer);}
+   }
    if(!response.ok){
     const errorText=await response.text();
     throw Error("HTTP "+response.status+": "+errorText.slice(0,500));
@@ -464,7 +465,7 @@ button,input,textarea{font:inherit}button{cursor:pointer;color:inherit;border:0}
    persist();
    setStatus("Не удалось получить ответ", "bad");
   }finally{
-   
+   clearTimeout(requestTimer);
    clearInterval(progressTimer);
    busy=false;
    controller=null;
