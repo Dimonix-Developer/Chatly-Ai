@@ -314,7 +314,7 @@ button,input,textarea{font:inherit}button{cursor:pointer;color:inherit;border:0}
   return serverStates[modelId];
  }
  async function processPendingRequests(){
-  if(replayingPending||busy||!pendingRequests.length)return;
+  if(replayingPending||busy||!pendingRequests.length||window.chatlyMaintenanceState?.closed)return;
   replayingPending=true;
   try{
    await check();
@@ -526,6 +526,17 @@ button,input,textarea{font:inherit}button{cursor:pointer;color:inherit;border:0}
    const message=e.name==="AbortError"?(requestTimedOut?"Сервер не прислал ответ за 180 секунд. Проверь, что Qwen запущен и не завис.":"Генерация остановлена."):(e instanceof TypeError&&/fetch/i.test(e.message))?(isMixedContent?"Браузер ограничил прямой HTTP-запрос с HTTPS-страницы. Проверь разрешение доступа к локальной сети для Chatly AI в браузере. Адрес сервера: "+apiForModel(modelId):"Не удалось связаться с сервером. Проверь, что устройства в одной Wi-Fi-сети, сервер запущен и адрес API верный: "+apiForModel(modelId)):"Ошибка: "+(e.message||String(e));
    const serverUnavailable=(e instanceof TypeError)||/HTTP 5\d\d|Failed to fetch|NetworkError|Load failed|не удалось связаться с сервером/i.test(String(e.message||e));
    if(serverUnavailable){
+    serverStates[modelId]=false;
+    serverLoadingStates[modelId]=false;
+    const banner=$("serverBanner");
+    banner.classList.add("visible");
+    banner.replaceChildren();
+    const bannerTitle=document.createElement("strong");
+    bannerTitle.textContent="⛔ Чат отключён";
+    const bannerText=document.createElement("span");
+    bannerText.textContent="Возможно, сервер выключен или нет подключения к интернету. Проверьте подключение и подождите. Ваше сообщение сохранено и будет передано, когда сервер снова заработает.";
+    banner.append(bannerTitle,bannerText);
+    setStatus("Чат отключён · сообщение ожидает отправки","warn");
     if(animationFrame)cancelAnimationFrame(animationFrame);
     node.classList.remove("streaming");
     const notice="Здравствуйте! Ваше сообщение сохранено и будет передано модели, как только сервер снова включится.";
