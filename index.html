@@ -315,7 +315,7 @@ button,input,textarea{font:inherit}button{cursor:pointer;color:inherit;border:0}
    if(!results.length)throw Error("Поиск не вернул подходящих результатов");
    return {provider:isNews?"Tavily News":"Tavily Web Search",answer:String(data.answer||""),results};
   }catch(error){
-   if(searchTimedOut)throw Error("Интернет-поиск не ответил за 12 секунд");
+   if(searchTimedOut)throw Error("Интернет-поиск не ответил за 7 секунд");
    throw error;
   }finally{
    clearTimeout(searchTimer);
@@ -361,6 +361,7 @@ button,input,textarea{font:inherit}button{cursor:pointer;color:inherit;border:0}
   let animationFrame=0;
   let requestTimedOut=false;
   try{
+   await systemPromptReady;
    let searchContext="";
    if(wantsWebSearch){
     researchText.textContent="Chatly ищет в интернете";
@@ -426,26 +427,9 @@ button,input,textarea{font:inherit}button{cursor:pointer;color:inherit;border:0}
    receivedText=true;
    clearInterval(progressTimer);
    const generationSeconds=((Date.now()-generationStartedAt)/1000).toFixed(1);
-   researchText.textContent="Chatly печатает ответ";
-   setStatus("Chatly");
-   let renderedAnswer="";
-   node.classList.add("streaming");
-   const animateStream=()=>{
-    animationFrame=0;
-    const remaining=answer.length-renderedAnswer.length;
-    if(remaining>0){
-     const step=Math.min(9,remaining);
-     renderedAnswer+=answer.slice(renderedAnswer.length,renderedAnswer.length+step);
-     node.textContent=renderedAnswer;
-     $("messages").scrollTop=$("messages").scrollHeight;
-    }
-    if(renderedAnswer.length<answer.length)animationFrame=requestAnimationFrame(animateStream);
-    else node.classList.remove("streaming");
-   };
-   const queueStreamRender=()=>{if(!animationFrame)animationFrame=requestAnimationFrame(animateStream);};
-   queueStreamRender();
-   while(renderedAnswer.length<answer.length){
-    await new Promise(resolve=>requestAnimationFrame(resolve));
+   researchText.textContent="Chatly печатает ответ   node.textContent=answer;
+   $("messages").scrollTop=$("messages").scrollHeight;
+ationFrame(resolve));
    }
    answer=answer.trim();
    if(!answer)throw Error("Сервер завершил генерацию, но не прислал текст ответа.");
