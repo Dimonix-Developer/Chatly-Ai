@@ -284,7 +284,7 @@ button,input,textarea{font:inherit}button{cursor:pointer;color:inherit;border:0}
   const abortSearch=()=>searchController.abort();
   if(signal?.aborted)searchController.abort();
   else signal?.addEventListener("abort",abortSearch,{once:true});
-  const searchTimer=setTimeout(()=>{searchTimedOut=true;searchController.abort();},12000);
+  const searchTimer=setTimeout(()=>{searchTimedOut=true;searchController.abort();},7000);
   try{
    const response=await fetch("https://api.tavily.com/search",{
     method:"POST",
@@ -294,8 +294,8 @@ button,input,textarea{font:inherit}button{cursor:pointer;color:inherit;border:0}
      query,
      topic:isNews?"news":"general",
      search_depth:"basic",
-     max_results:5,
-     include_answer:true,
+     max_results:3,
+     include_answer:false,
      include_raw_content:false
     })
    });
@@ -308,7 +308,7 @@ button,input,textarea{font:inherit}button{cursor:pointer;color:inherit;border:0}
    const results=Array.isArray(data.results)?data.results.map(item=>({
     title:String(item.title||""),
     snippet:String(item.content||"").slice(0,1200),
-    content:String(item.content||"").slice(0,1600),
+    content:String(item.content||"").slice(0,800),
     url:String(item.url||""),
     published:String(item.published_date||"")
    })).filter(item=>item.title&&(item.url.startsWith("https://")||item.url.startsWith("http://"))):[];
