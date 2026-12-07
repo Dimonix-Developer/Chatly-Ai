@@ -243,7 +243,7 @@ button,input,textarea{font:inherit}button{cursor:pointer;color:inherit;border:0}
  const headersForModel=()=>({"Content-Type":"application/json"});
  const queueHeadersForModel=id=>headersForModel(id);
  const modelNames={tiny:"🛟 TinyLlama 1.1B · временно",qwen:"⚡ Qwen 2.5 1.5B"};
- let serverStates={tiny:false,qwen:false};
+ let serverStates={tiny:false,qwen:false};let serverLoadingStates={tiny:false,qwen:false};
  if(localStorage.getItem("chatly_ai_defaults_v3")!=="1"){localStorage.setItem("chatly_ai_temperature","0.7");localStorage.setItem("chatly_ai_tokens","300");localStorage.setItem("chatly_ai_defaults_v3","1");}
   if(localStorage.getItem("chatly_ai_defaults_v6")!=="1"){localStorage.setItem("chatly_ai_tokens","200");localStorage.setItem("chatly_ai_defaults_v6","1");}
  if(localStorage.getItem("chatly_ai_defaults_v8")!=="1"){localStorage.setItem("chatly_ai_tokens","128");localStorage.setItem("chatly_ai_defaults_v8","1");}
@@ -266,15 +266,44 @@ button,input,textarea{font:inherit}button{cursor:pointer;color:inherit;border:0}
  function renderAnswerText(container,text){container.replaceChildren();const lines=String(text).split("\n");lines.forEach((line,i)=>{if(i)container.append(document.createTextNode("\n"));const marked=/^\s*(?:⚠️|\[сомнительно\])/i.test(line);if(marked){const span=document.createElement("span");span.className="ai-warning";span.title="Chatly пометила это утверждение как требующее проверки";span.textContent=line;container.append(span);}else container.append(document.createTextNode(line));});}
  function addMessage(role,text,index,scroll=true,statusText="",chatId=activeId,showQueueButton=false){const el=document.createElement("article");el.className="message "+role;el.dataset.chatId=chatId||"";el.dataset.messageIndex=String(index??"");const avatar=document.createElement("div");avatar.className="avatar";avatar.textContent=role==="user"?"Я":role==="manager"?"M":"✦";const body=document.createElement("div");body.className="message-body";const label=document.createElement("div");label.className="message-role";label.textContent=role==="user"?"Вы":role==="manager"?"Chatly Manager":"Chatly AI";const content=document.createElement("div");content.className="message-text";if(role==="assistant")renderAnswerText(content,text);else content.textContent=text;if(role==="assistant"){const meta=document.createElement("div");meta.className="message-meta";meta.textContent=statusText||"";content.statusNode=meta;body.append(meta);}body.append(label,content);if(role==="assistant"){const meta=content.statusNode;const actions=document.createElement("div");actions.className="message-actions";const copy=document.createElement("button");copy.type="button";copy.textContent="Копировать";copy.setAttribute("aria-label","Скопировать полный ответ");copy.onclick=async()=>{const original=copy.textContent;const textToCopy=content.textContent;copy.disabled=true;try{if(navigator.clipboard&&window.isSecureContext){await navigator.clipboard.writeText(textToCopy);}else{throw new Error("Clipboard API unavailable");}copy.textContent="Скопировано ✓";}catch(error){try{const area=document.createElement("textarea");area.value=String(text);area.setAttribute("readonly","");area.style.position="fixed";area.style.opacity="0";area.style.left="-9999px";document.body.appendChild(area);area.focus();area.select();area.setSelectionRange(0,area.value.length);const copied=document.execCommand("copy");area.remove();if(!copied)throw new Error("Copy command failed");copy.textContent="Скопировано ✓";}catch(fallbackError){copy.textContent="Не удалось скопировать";console.error("Chatly copy failed:",fallbackError);}}finally{copy.disabled=false;setTimeout(()=>{if(copy.isConnected)copy.textContent=original;},2200);}};actions.append(copy);if(showQueueButton)addQueueButton(content);body.append(actions);}el.append(avatar,body);$("messages").append(el);if(scroll)$("messages").scrollTop=$("messages").scrollHeight;return content;}
  async function check(){
-  setStatus("Проверяем временную TinyLlama и новую Qwen…");
-  const probe=async(id,url)=>{const probeController=new AbortController();const timer=setTimeout(()=>probeController.abort(),6000);try{const r=await fetch(url+"/models",{cache:"no-store",headers:headersForModel(id),signal:probeController.signal});if(!r.ok)throw Error("HTTP "+r.status);const d=await r.json();return Array.isArray(d.data)&&d.data.length>0;}catch{return false;}finally{clearTimeout(timer);}};
+  setStatus("Проверяем готовность TinyLlama и Qwen…");
+  const probe=async(id,url)=>{
+   const probeController=new AbortController();
+   const timer=setTimeout(()=>probeController.abort(),6000);
+   try{
+    let response=await fetch(url+"/health",{cache:"no-store",headers:headersForModel(id),signal:probeController.signal});
+    if(response.status===503){
+     const data=await response.json().catch(()=>({}));
+     return {online:false,loading:/loading model/i.test(String(data.error?.message||""))};
+    }
+    if(response.status===404||response.status===405){
+     response=await fetch(url+"/models",{cache:"no-store",headers:headersForModel(id),signal:probeController.signal});
+     if(!response.ok)return {online:false,loading:false};
+     const data=await response.json();
+     return {online:Array.isArray(data.data)&&data.data.length>0,loading:false};
+    }
+    if(!response.ok)return {online:false,loading:false};
+    const health=await response.json().catch(()=>({}));
+    return {online:health.status==="ok"||response.ok,loading:false};
+   }catch{return {online:false,loading:false};}
+   finally{clearTimeout(timer);}
+  };
   const states=await Promise.all([probe("tiny",apiForModel("tiny")),probe("qwen",apiForModel("qwen"))]);
-  serverStates.tiny=states[0];serverStates.qwen=states[1];
-  if(!serverStates[modelId]){if(serverStates.qwen&&modelId!=="qwen")modelId="qwen";else if(serverStates.tiny&&modelId!=="tiny")modelId="tiny";}
+  serverStates.tiny=states[0].online;serverStates.qwen=states[1].online;
+  serverLoadingStates.tiny=states[0].loading;serverLoadingStates.qwen=states[1].loading;
+  if(!serverStates[modelId]&&!serverLoadingStates[modelId]){
+   if(serverStates.qwen&&modelId!=="qwen")modelId="qwen";
+   else if(serverStates.tiny&&modelId!=="tiny")modelId="tiny";
+  }
   const select=$("modelSelect");select.replaceChildren();
-  for(const id of ["tiny","qwen"]){const option=document.createElement("option");option.value=id;option.textContent=modelNames[id]+(serverStates[id]?" · онлайн":" · офлайн");select.append(option);}
+  for(const id of ["tiny","qwen"]){
+   const option=document.createElement("option");option.value=id;
+   const state=serverStates[id]?"онлайн":serverLoadingStates[id]?"загружается":"офлайн";
+   option.textContent=modelNames[id]+" · "+state;select.append(option);
+  }
   select.value=modelId;localStorage.setItem("chatly_ai_model",modelId);
-  setStatus(serverStates[modelId]?modelNames[modelId]+" онлайн":modelNames[modelId]+" не отвечает",serverStates[modelId]?"ok":"bad");
+  const stateText=serverStates[modelId]?" онлайн":serverLoadingStates[modelId]?" загружается":" не отвечает";
+  setStatus(modelNames[modelId]+stateText,serverStates[modelId]?"ok":serverLoadingStates[modelId]?"warn":"bad");
   return serverStates[modelId];
  }
  async function searchWeb(query,signal){
@@ -343,7 +372,7 @@ button,input,textarea{font:inherit}button{cursor:pointer;color:inherit;border:0}
   c.messages.push(assistantMessage);c.updated=Date.now();persist();
   const assistantIndex=c.messages.length-1;
   const node=addMessage("assistant","",assistantIndex,true,assistantMessage.status,c.id);
-  let webResults=[];
+  let webResults=[];\n  let webSearchFailed=false;
   const startedAt=Date.now();
   let generationStartedAt=0;
   let receivedText=false;
@@ -380,7 +409,7 @@ button,input,textarea{font:inherit}button{cursor:pointer;color:inherit;border:0}
      }
     }catch(searchError){
      if(searchError.name==="AbortError")throw searchError;
-     researchText.textContent="Chatly генерирует ответ · поиск временно недоступен";
+     webSearchFailed=true;\n      researchText.textContent="Chatly генерирует ответ · поиск временно недоступен";
      console.warn("Chatly web search:",searchError);
     }
    }else{
@@ -453,7 +482,7 @@ button,input,textarea{font:inherit}button{cursor:pointer;color:inherit;border:0}
     researchText.textContent="Поиск завершён · источников: "+webResults.length+" · генерация: "+generationSeconds+" сек";
    
    }else if(wantsWebSearch){
-    researchText.textContent="Поиск завершён · источники не найдены · генерация: "+generationSeconds+" сек";
+    researchText.textContent=(webSearchFailed?"Поиск недоступен · ответ без источников · генерация: ":"Поиск завершён · источники не найдены · генерация: ")+generationSeconds+" сек";
    }else{
     researchText.textContent="Ответ получен за "+generationSeconds+" сек";
    }
@@ -554,7 +583,7 @@ button,input,textarea{font:inherit}button{cursor:pointer;color:inherit;border:0}
  $("imageGenerate").onclick=generateImage;
 
  $("chatlyLogin").onclick=()=>{const returnUrl=encodeURIComponent(window.location.href);window.location.href="https://dimonix-developer.github.io/chatly-id/?returnUrl="+returnUrl;};
- $("modelSelect").addEventListener("change",()=>{modelId=$("modelSelect").value==="qwen"?"qwen":"tiny";localStorage.setItem("chatly_ai_model",modelId);setStatus(modelNames[modelId]+(serverStates[modelId]?" · готова":" · сервер не отвечает"),serverStates[modelId]?"ok":"bad");});$("newChat").onclick=newChat;$("sendBtn").onclick=send;$("stopBtn").onclick=()=>controller?.abort();$("searchChats").oninput=renderList;$("menuToggle").onclick=()=>{const opened=$("sidebar").classList.toggle("open");$("menuToggle").setAttribute("aria-expanded",String(opened));};
+ $("modelSelect").addEventListener("change",()=>{modelId=$("modelSelect").value==="qwen"?"qwen":"tiny";localStorage.setItem("chatly_ai_model",modelId);setStatus(modelNames[modelId]+(serverStates[modelId]?" · готова":serverLoadingStates[modelId]?" · загружается":" · сервер не отвечает"),serverStates[modelId]?"ok":serverLoadingStates[modelId]?"warn":"bad");});$("newChat").onclick=newChat;$("sendBtn").onclick=send;$("stopBtn").onclick=()=>controller?.abort();$("searchChats").oninput=renderList;$("menuToggle").onclick=()=>{const opened=$("sidebar").classList.toggle("open");$("menuToggle").setAttribute("aria-expanded",String(opened));};
  document.addEventListener("pointerdown",e=>{if(window.matchMedia("(max-width:700px)").matches&&$("sidebar").classList.contains("open")&&!$("sidebar").contains(e.target)&&!$("menuToggle").contains(e.target)){$("sidebar").classList.remove("open");$("menuToggle").setAttribute("aria-expanded","false");}});
  $("newChat").addEventListener("click",()=>$("sidebar").classList.remove("open"));
 
