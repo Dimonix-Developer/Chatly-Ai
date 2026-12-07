@@ -17,6 +17,10 @@ try {
     Write-Host "Context: 2048 tokens."
     Write-Host "Keep this window open while using Chatly AI."
     Write-Host "Direct LAN access enabled; use the PC local IP and port 8081."
+    $stdoutLog = Join-Path $base "llama-server.stdout.log"
+    $stderrLog = Join-Path $base "llama-server.stderr.log"
+    Remove-Item $stdoutLog, $stderrLog -Force -ErrorAction SilentlyContinue
+    Write-Host "Server logs: $stdoutLog and $stderrLog"
 
     $serverArgs = @(
         "-m", ('"' + $modelPath + '"'),
@@ -27,7 +31,7 @@ try {
         "--parallel", "1",
         "--cors-origins", "https://dimonix-developer.github.io"
     )
-    $script:llamaProcess = Start-Process -FilePath $exe -ArgumentList $serverArgs -WorkingDirectory $llamaDir -WindowStyle Hidden -PassThru
+    $script:llamaProcess = Start-Process -FilePath $exe -ArgumentList $serverArgs -WorkingDirectory $llamaDir -WindowStyle Hidden -RedirectStandardOutput $stdoutLog -RedirectStandardError $stderrLog -PassThru
 
     $ready = $false
     Write-Host "Waiting until Qwen finishes loading (up to 180 seconds)..."
