@@ -399,7 +399,9 @@ button,input,textarea{font:inherit}button{cursor:pointer;color:inherit;border:0}
    setStatus("Chatly");
    requestTimer=setTimeout(()=>{requestTimedOut=true;controller.abort();},180000);
    let response;
-   response=await fetch(apiForModel(modelId)+"/chat/completions",{
+   const modelWaitStarted=Date.now();
+   while(true){
+    response=await fetch(apiForModel(modelId)+"/chat/completions",{
      method:"POST",
      headers:queueHeadersForModel(modelId),
      signal:controller.signal,
@@ -411,6 +413,20 @@ button,input,textarea{font:inherit}button{cursor:pointer;color:inherit;border:0}
       stream:false
      })
     });
+    if(response.status!==503)break;
+    const loadingText=await response.text();
+    if(!/loading model/i.test(loadingText)||Date.now()-modelWaitStarted>90000){
+     throw Error("HTTP 503: "+loadingText.slice(0,500));
+    }
+    researchText.textContent="Qwen загружает модель · Chatly повторит запрос автоматически";
+    await new Promise((resolve,reject)=>{
+     const timer=setTimeout(done,1000);
+     function done(){controller.signal.removeEventListener("abort",abort);resolve();}
+     function abort(){clearTimeout(timer);controller.signal.removeEventListener("abort",abort);reject(new DOMException("Aborted","AbortError"));}
+     if(controller.signal.aborted)abort();
+     else controller.signal.addEventListener("abort",abort,{once:true});
+    });
+   }
    if(!response.ok){
     const errorText=await response.text();
     throw Error("HTTP "+response.status+": "+errorText.slice(0,500));
