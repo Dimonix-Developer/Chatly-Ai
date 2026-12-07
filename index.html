@@ -240,7 +240,7 @@ button,input,textarea{font:inherit}button{cursor:pointer;color:inherit;border:0}
  let apiQwen=normalizeDirectApi(localStorage.getItem("chatly_ai_api_qwen")||oldApi.replace(/:8080(?=\/v1$)/,":8081"),8081);
  let keyTiny="",keyQwen="";
  const apiForModel=id=>id==="qwen"?apiQwen:apiTiny;
- const headersForModel=()=>({"Content-Type":"text/plain;charset=UTF-8"});
+ const headersForModel=()=>({"Content-Type":"application/json"});
  const queueHeadersForModel=id=>headersForModel(id);
  const modelNames={tiny:"🛟 TinyLlama 1.1B · временно",qwen:"⚡ Qwen 2.5 1.5B"};
  let serverStates={tiny:false,qwen:false};
