@@ -246,11 +246,12 @@ button,input,textarea{font:inherit}button{cursor:pointer;color:inherit;border:0}
  let serverStates={tiny:false,qwen:false};
  if(localStorage.getItem("chatly_ai_defaults_v3")!=="1"){localStorage.setItem("chatly_ai_temperature","0.7");localStorage.setItem("chatly_ai_tokens","300");localStorage.setItem("chatly_ai_defaults_v3","1");}
   if(localStorage.getItem("chatly_ai_defaults_v6")!=="1"){localStorage.setItem("chatly_ai_tokens","200");localStorage.setItem("chatly_ai_defaults_v6","1");}
+ if(localStorage.getItem("chatly_ai_defaults_v7")!=="1"){localStorage.setItem("chatly_ai_tokens","96");localStorage.setItem("chatly_ai_defaults_v7","1");}
  if(localStorage.getItem("chatly_ai_defaults_v5")!=="1"){localStorage.setItem("chatly_ai_temperature","0.7");localStorage.setItem("chatly_ai_defaults_v5","1");}
  let temperature=Number(localStorage.getItem("chatly_ai_temperature")||"0.7");
  let systemPrompt="Ты — Chatly AI. Отвечай по-русски и по существу. Отвечай только на вопрос, не меняй тему. Учитывай контекст, но не переноси старую тему в новый запрос. Не выдумывай факты, даты, версии, ссылки и результаты поиска. Если не уверен — скажи об этом. Если вопрос непонятен — задай один короткий вопрос. Не повторяйся. Для простого вопроса отвечай кратко, для сложного — подробно. В технических задачах сохраняй существующие функции. Не утверждай, что выполнил то, чего не делал.";
  const systemPromptReady=(async()=>{try{const r=await fetch(new URL("system-prompt.txt",location.href),{cache:"no-store"});if(!r.ok)throw Error("HTTP "+r.status);const text=await r.text();if(text.trim())systemPrompt=text.trim();}catch(e){console.warn("Не удалось загрузить system-prompt.txt, используется встроенная инструкция:",e);}})();
- let maxTokens=Number(localStorage.getItem("chatly_ai_tokens")||"300");
+ let maxTokens=Number(localStorage.getItem("chatly_ai_tokens")||"96");
  let chats=[];let activeId=null;const savedModel=localStorage.getItem("chatly_ai_model");let modelId=savedModel==="tiny"?"tiny":"qwen";let availableModels=[];let controller=null;let busy=false;
  let selectedApi=apiForModel(modelId);
  const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
@@ -374,8 +375,8 @@ button,input,textarea{font:inherit}button{cursor:pointer;color:inherit;border:0}
     ...(searchContext?[{role:"system",content:searchContext}]:[]),
     ...c.messages
       .filter(message=>message&&["user","assistant"].includes(message.role)&&String(message.content||"").trim())
-      .slice(-4)
-      .map(message=>({role:message.role,content:String(message.content||"").slice(-700)}))
+      .slice(-2)
+      .map(message=>({role:message.role,content:String(message.content||"").slice(-450)}))
    ];
    generationStartedAt=Date.now();
    researchText.textContent="Chatly генерирует ответ";
