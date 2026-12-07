@@ -524,7 +524,7 @@ button,input,textarea{font:inherit}button{cursor:pointer;color:inherit;border:0}
   }catch(e){
    const isMixedContent=window.location.protocol==="https:"&&/^http:\/\//i.test(apiForModel(modelId));
    const message=e.name==="AbortError"?(requestTimedOut?"Сервер не прислал ответ за 180 секунд. Проверь, что Qwen запущен и не завис.":"Генерация остановлена."):(e instanceof TypeError&&/fetch/i.test(e.message))?(isMixedContent?"Браузер ограничил прямой HTTP-запрос с HTTPS-страницы. Проверь разрешение доступа к локальной сети для Chatly AI в браузере. Адрес сервера: "+apiForModel(modelId):"Не удалось связаться с сервером. Проверь, что устройства в одной Wi-Fi-сети, сервер запущен и адрес API верный: "+apiForModel(modelId)):"Ошибка: "+(e.message||String(e));
-   const serverUnavailable=(e instanceof TypeError)||/HTTP 5\\d\\d|Failed to fetch|NetworkError|Load failed|не удалось связаться с сервером/i.test(String(e.message||e));
+   const serverUnavailable=(e instanceof TypeError)||/HTTP 5\d\d|Failed to fetch|NetworkError|Load failed|не удалось связаться с сервером/i.test(String(e.message||e));
    if(serverUnavailable){
     if(animationFrame)cancelAnimationFrame(animationFrame);
     node.classList.remove("streaming");
