@@ -529,7 +529,7 @@ button,input,textarea{font:inherit}button{cursor:pointer;color:inherit;border:0}
     if(animationFrame)cancelAnimationFrame(animationFrame);
     node.classList.remove("streaming");
     const notice="Здравствуйте! Ваше сообщение сохранено и будет передано модели, как только сервер снова включится.";
-    assistantMessage.content=notice;assistantMessage.status="Ожидает подключения сервера";node.textContent=notice;
+    assistantMessage.content=notice;assistantMessage.pendingId=requestId;assistantMessage.status="Ожидает подключения сервера";node.textContent=notice;
     pendingRequests.push({id:requestId,chatId:c.id,text:value,createdAt:Date.now()});
     try{localStorage.setItem("chatly_ai_pending",JSON.stringify(pendingRequests));}catch{}
     c.updated=Date.now();persist();
@@ -632,7 +632,7 @@ button,input,textarea{font:inherit}button{cursor:pointer;color:inherit;border:0}
  $("settingsSave").onclick=()=>{const tiny=$("apiTinyInput").value.trim().replace(/\/+$/, "");const qwen=$("apiQwenInput").value.trim().replace(/\/+$/,"");const t=Number($("temperatureInput").value),n=Number($("tokensInput").value);if(!/^https?:\/\/.+/.test(tiny)||!/^https?:\/\/.+/.test(qwen)){alert("Укажи прямые HTTP(S) адреса API обеих моделей.");return;}if(!Number.isFinite(t)||t<0||t>4){alert("Температура должна быть от 0 до 4.");return;}if(!Number.isFinite(n)||!Number.isInteger(n)||n<1){alert("Укажи длину ответа целым числом от 1 и выше.");$("tokensInput").focus();return;}apiTiny=normalizeDirectApi(tiny,8080);apiQwen=normalizeDirectApi(qwen,8081);keyTiny="";keyQwen="";temperature=t;maxTokens=n;localStorage.setItem("chatly_ai_api_tiny",apiTiny);localStorage.setItem("chatly_ai_api_qwen",apiQwen);localStorage.removeItem("chatly_ai_key_tiny");localStorage.removeItem("chatly_ai_key_qwen");localStorage.setItem("chatly_ai_temperature",String(t));localStorage.setItem("chatly_ai_tokens",String(n));$("settingsOverlay").classList.remove("open");check();};
   $("prompt").addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();send();}});$("prompt").addEventListener("input",e=>{e.target.style.height="auto";e.target.style.height=Math.min(e.target.scrollHeight,180)+"px";});
  $("voiceBtn").onclick=()=>{const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR){alert("Голосовой ввод не поддерживается этим браузером.");return;}const rec=new SR();rec.lang="ru-RU";rec.onresult=e=>{$("prompt").value+=e.results[0][0].transcript;};rec.onerror=()=>alert("Не удалось распознать речь.");rec.start();};
- load();if(chats.length){activeId=chats[0].id;}else{const c={id:uid(),title:"Новый чат",messages:[],updated:Date.now()};chats.push(c);activeId=c.id;persist();}render();check();setInterval(()=>{if(!busy)processPendingRequests();else check();},10000);
+ load();if(chats.length){activeId=chats[0].id;}else{const c={id:uid(),title:"Новый чат",messages:[],updated:Date.now()};chats.push(c);activeId=c.id;persist();}render();check();setInterval(()=>{if(!busy&&pendingRequests.length)processPendingRequests();else check();},10000);
 })();
 </script>
 <script type="module">
