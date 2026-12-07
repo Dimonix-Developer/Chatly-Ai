@@ -30,18 +30,21 @@ try {
     $script:llamaProcess = Start-Process -FilePath $exe -ArgumentList $serverArgs -WorkingDirectory $llamaDir -WindowStyle Hidden -PassThru
 
     $ready = $false
-    for ($i = 0; $i -lt 120; $i++) {
+    Write-Host "Waiting until Qwen finishes loading (up to 180 seconds)..."
+    for ($i = 0; $i -lt 360; $i++) {
         Start-Sleep -Milliseconds 500
         if ($script:llamaProcess.HasExited) {
             throw "llama-server exited during startup. Check available memory and server output."
         }
         try {
-            $null = Invoke-RestMethod -Uri "$backend/v1/models" -Method Get -TimeoutSec 2
-            $ready = $true
-            break
+            $health = Invoke-WebRequest -Uri "$backend/health" -Method Get -TimeoutSec 2
+            if ($health.StatusCode -eq 200) {
+                $ready = $true
+                break
+            }
         } catch {}
     }
-    if (!$ready) { throw "Qwen did not respond within 60 seconds. Check available memory." }
+    if (!$ready) { throw "Qwen did not finish loading within 180 seconds. Check available memory." }
 
     Write-Host ""
     Write-Host "READY: Qwen2.5 1.5B is running with one generation slot."
