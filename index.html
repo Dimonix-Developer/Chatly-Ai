@@ -246,7 +246,7 @@ button,input,textarea{font:inherit}button{cursor:pointer;color:inherit;border:0}
  let serverStates={tiny:false,qwen:false};
  if(localStorage.getItem("chatly_ai_defaults_v3")!=="1"){localStorage.setItem("chatly_ai_temperature","0.7");localStorage.setItem("chatly_ai_tokens","300");localStorage.setItem("chatly_ai_defaults_v3","1");}
   if(localStorage.getItem("chatly_ai_defaults_v6")!=="1"){localStorage.setItem("chatly_ai_tokens","200");localStorage.setItem("chatly_ai_defaults_v6","1");}
- if(localStorage.getItem("chatly_ai_defaults_v8")!=="1"){localStorage.setItem("chatly_ai_tokens","48");localStorage.setItem("chatly_ai_defaults_v8","1");}
+ if(localStorage.getItem("chatly_ai_defaults_v8")!=="1"){localStorage.setItem("chatly_ai_tokens","128");localStorage.setItem("chatly_ai_defaults_v8","1");}
  if(localStorage.getItem("chatly_ai_defaults_v5")!=="1"){localStorage.setItem("chatly_ai_temperature","0.7");localStorage.setItem("chatly_ai_defaults_v5","1");}
  let temperature=Number(localStorage.getItem("chatly_ai_temperature")||"0.7");
  let systemPrompt="Ты — Chatly AI. Отвечай по-русски и по существу. Отвечай только на вопрос, не меняй тему. Учитывай контекст, но не переноси старую тему в новый запрос. Не выдумывай факты, даты, версии, ссылки и результаты поиска. Если не уверен — скажи об этом. Если вопрос непонятен — задай один короткий вопрос. Не повторяйся. Для простого вопроса отвечай кратко, для сложного — подробно. В технических задачах сохраняй существующие функции. Не утверждай, что выполнил то, чего не делал.";
