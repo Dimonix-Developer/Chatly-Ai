@@ -4,6 +4,7 @@ on:
   push:
     paths:
       - "package.json"
+      - "index.html"
       - "capacitor.config.json"
       - "desktop/**"
       - ".github/workflows/build-apps.yml"
