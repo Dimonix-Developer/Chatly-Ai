@@ -33,7 +33,6 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -55,7 +54,6 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
       - run: npm install
       - run: mkdir -p www && echo '<!doctype html><meta http-equiv="refresh" content="0;url=https://dimonix-developer.github.io/Chatly-Ai/">' > www/index.html
       - run: npx cap add ios
