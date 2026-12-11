@@ -467,7 +467,7 @@ button,input,textarea{font:inherit}button{cursor:pointer;color:inherit;border:0}
       messages:requestMessages,
       temperature,
       max_tokens:maxTokens,
-      stream:false
+      stream:true
      })
     });
     if(response.status!==503)break;
@@ -488,14 +488,54 @@ button,input,textarea{font:inherit}button{cursor:pointer;color:inherit;border:0}
     const errorText=await response.text();
     throw Error("HTTP "+response.status+": "+errorText.slice(0,500));
    }
-   researchText.textContent="Chatly формирует ответ";
-   let data;
-   try{data=await response.json();}
-   catch(parseError){throw Error("Сервер прислал некорректный JSON: "+parseError.message);}
-   let result=data.choices?.[0]?.message?.content??data.choices?.[0]?.text??"";
-   if(Array.isArray(result))result=result.map(part=>part.text||"").join("");
-   let answer=String(result).trim();
-   if(!answer)throw Error(data.error?.message||"Сервер завершил запрос, но не прислал текст ответа.");
+   researchText.textContent="Chatly получает ответ";
+   let answer="";
+   const contentType=String(response.headers.get("content-type")||"").toLowerCase();
+   if(contentType.includes("text/event-stream")&&response.body){
+    const reader=response.body.getReader();
+    const decoder=new TextDecoder();
+    let buffer="";
+    let streamError="";
+    const acceptEventLine=line=>{
+     const trimmed=line.trim();
+     if(!trimmed.startsWith("data:"))return;
+     const payload=trimmed.slice(5).trim();
+     if(!payload||payload==="[DONE]")return;
+     let chunk;
+     try{chunk=JSON.parse(payload);}catch{return;}
+     if(chunk.error){streamError=chunk.error.message||String(chunk.error);return;}
+     let delta=chunk.choices?.[0]?.delta?.content??chunk.choices?.[0]?.text??"";
+     if(Array.isArray(delta))delta=delta.map(part=>part.text||"").join("");
+     if(typeof delta==="string"&&delta){
+      answer+=delta;
+      node.textContent=answer;
+      node.classList.add("streaming");
+      if(activeId===c.id)$("messages").scrollTop=$("messages").scrollHeight;
+     }
+    };
+    try{
+     while(true){
+      const part=await reader.read();
+      if(part.done)break;
+      buffer+=decoder.decode(part.value,{stream:true});
+      const lines=buffer.split(/\r?\n/);
+      buffer=lines.pop()||"";
+      for(const line of lines)acceptEventLine(line);
+     }
+     buffer+=decoder.decode();
+     if(buffer.trim())acceptEventLine(buffer);
+    }finally{reader.releaseLock();}
+    if(streamError)throw Error(streamError);
+   }else{
+    let data;
+    try{data=await response.json();}
+    catch(parseError){throw Error("Сервер прислал некорректный JSON: "+parseError.message);}
+    let result=data.choices?.[0]?.message?.content??data.choices?.[0]?.text??"";
+    if(Array.isArray(result))result=result.map(part=>part.text||"").join("");
+    answer=String(result);
+   }
+   answer=answer.trim();
+   if(!answer)throw Error("Сервер завершил запрос, но не прислал текст ответа.");
    receivedText=true;
    clearInterval(progressTimer);
    const generationSeconds=((Date.now()-generationStartedAt)/1000).toFixed(1);
