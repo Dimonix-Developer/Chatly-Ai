@@ -6,7 +6,7 @@
   "main": "desktop/main.cjs",
   "scripts": {
     "desktop": "electron .",
-    "desktop:dist": "electron-builder --win nsis",
+    "desktop:dist": "electron-builder --win nsis --publish never",
     "cap:sync": "cap sync",
     "android:open": "cap open android",
     "ios:open": "cap open ios"
