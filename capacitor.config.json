@@ -1,0 +1,19 @@
+{
+  "appId": "com.dimonix.chatlyai",
+  "appName": "Chatly AI",
+  "webDir": "www",
+  "server": {
+    "url": "https://dimonix-developer.github.io/Chatly-Ai/",
+    "cleartext": false,
+    "allowNavigation": [
+      "dimonix-developer.github.io",
+      "github.io"
+    ]
+  },
+  "android": {
+    "allowMixedContent": false
+  },
+  "ios": {
+    "contentInset": "automatic"
+  }
+}
