@@ -1,0 +1,70 @@
+name: Build Chatly AI apps
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "package.json"
+      - "capacitor.config.json"
+      - "desktop/**"
+      - ".github/workflows/build-apps.yml"
+      - "manifest.webmanifest"
+      - "app-icon.svg"
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm install
+      - run: npm run desktop:dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Chatly-AI-Windows-Installer
+          path: dist/*.exe
+          if-no-files-found: error
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - run: npm install
+      - run: mkdir -p www && echo '<!doctype html><meta http-equiv="refresh" content="0;url=https://dimonix-developer.github.io/Chatly-Ai/">' > www/index.html
+      - run: npx cap add android
+      - run: npx cap sync android
+      - run: cd android && ./gradlew assembleDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Chatly-AI-Android-APK
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+  ios:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm install
+      - run: mkdir -p www && echo '<!doctype html><meta http-equiv="refresh" content="0;url=https://dimonix-developer.github.io/Chatly-Ai/">' > www/index.html
+      - run: npx cap add ios
+      - run: npx cap sync ios
+      - run: xcodebuild -workspace ios/App/App.xcworkspace -scheme App -sdk iphoneos -configuration Release -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO archive -archivePath "$PWD/ChatlyAI.xcarchive"
+      - run: ditto -c -k --sequesterRsrc --keepParent ChatlyAI.xcarchive ChatlyAI-iOS-unsigned.xcarchive.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Chatly-AI-iOS-Unsigned-Archive
+          path: ChatlyAI-iOS-unsigned.xcarchive.zip
+          if-no-files-found: error
