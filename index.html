@@ -2,7 +2,7 @@
 <html lang="ru">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#111318">
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="icon" href="./app-icon.svg" type="image/svg+xml">
@@ -118,7 +118,51 @@ button,input,textarea{font:inherit}button{cursor:pointer;color:inherit;border:0}
 .chatly-announcement-top{display:flex;align-items:center;gap:8px;margin-bottom:8px}.chatly-announcement-icon{width:27px;height:27px;display:grid;place-items:center;border-radius:9px;background:#a99aff24;color:#d4caff;font-size:15px}.chatly-announcement-label{font-size:10px;font-weight:800;letter-spacing:1.5px;color:#c9bfff}.chatly-announcement h3{font-size:17px;line-height:1.3;margin:0 0 5px;font-weight:800}.chatly-announcement p{font-size:12px;line-height:1.6;color:#d4d1e4;margin:0;white-space:pre-wrap;max-width:680px}.chatly-announcement[data-type="maintenance"]{border-color:#806744;background:linear-gradient(112deg,#493822,#282638)}.chatly-announcement[data-type="info"]{border-color:#476d87;background:linear-gradient(112deg,#233e52,#25263b)}
 .server-banner{display:none;margin:12px 0 0;padding:12px 14px;border:1px solid #795b32;border-radius:12px;background:#302719;color:#ffdfaa;font-size:13px;line-height:1.5}.server-banner.visible{display:block}.server-banner strong{display:block;margin-bottom:3px}
 .admin-modal{width:min(540px,100%);max-height:88dvh;overflow:auto}.admin-description{font-size:13px;color:var(--muted);line-height:1.5;margin:-5px 0 14px}.admin-status{padding:12px;border:1px solid var(--line);border-radius:11px;background:#17191f;margin:10px 0 15px;font-size:13px;line-height:1.5}.admin-status strong{display:block;margin-bottom:4px}.admin-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}.admin-actions button{padding:11px;border-radius:9px;background:#343741}.admin-actions .danger{background:#61343a;color:#ffd9dc}.admin-actions .success{background:#244b3b;color:#c9ffe3}.admin-actions .warning{background:#574523;color:#ffe5a9}.admin-note{font-size:11px;color:var(--muted);line-height:1.45;margin-top:12px}
+
+/* Native-app polish and display-cutout safe areas */
+html{min-height:100%;background:var(--bg);-webkit-text-size-adjust:100%;overscroll-behavior:none}
+body{min-height:100%;min-height:100dvh;padding:0;margin:0}
+button,a,input,textarea,select{-webkit-tap-highlight-color:transparent}
+@supports(padding:max(0px)){
+  .topbar{padding-top:env(safe-area-inset-top)}
+  .composer-wrap{padding-bottom:max(10px,env(safe-area-inset-bottom))}
+  .sidebar{padding-top:max(12px,env(safe-area-inset-top));padding-bottom:max(12px,env(safe-area-inset-bottom))}
+  .overlay{padding-top:max(10px,env(safe-area-inset-top));padding-bottom:max(10px,env(safe-area-inset-bottom))}
+}
+html.native-app body{background:var(--bg);user-select:none;-webkit-user-select:none}
+html.native-app .main{min-height:100dvh}
+html.native-app .topbar{padding-left:max(10px,env(safe-area-inset-left));padding-right:max(10px,env(safe-area-inset-right));}
+html.native-app .content{padding-left:max(12px,env(safe-area-inset-left));padding-right:max(12px,env(safe-area-inset-right))}
+html.native-app .composer-wrap{padding-bottom:max(12px,env(safe-area-inset-bottom))}
+html.native-app .composer{border-radius:22px;background:linear-gradient(145deg,#252833,#1c1f28);border-color:#454957;box-shadow:0 12px 34px #0005}
+html.native-app .topbar{background:#151720eF;backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px)}
+html.native-app .welcome{padding:30px 16px}
+html.native-app .welcome-mark{width:68px;height:68px;margin:0 auto 16px;border-radius:23px;display:grid;place-items:center;background:linear-gradient(145deg,#b9b0ff,#7568e9);color:#171522;box-shadow:0 12px 32px #8f80ff35;font-size:34px}
+html.native-app .welcome h1{font-size:clamp(24px,6vw,30px);letter-spacing:-.8px}
+html.native-app .welcome p{font-size:14px}
+html.native-app .message{padding:2px 0}
+html.native-app .avatar{width:34px;height:34px;flex-basis:34px;border-radius:13px}
+html.native-app .round-btn{width:42px;height:42px;flex-basis:42px}
+html.native-app .sidebar{padding-left:max(12px,env(safe-area-inset-left));padding-right:12px}
+@media(max-width:700px){
+  .topbar{height:auto;min-height:calc(58px + env(safe-area-inset-top));padding-bottom:5px}
+  .sidebar{inset:0 auto 0 0;height:100dvh}
+  .composer-wrap{padding-bottom:max(10px,env(safe-area-inset-bottom))}
+  html.native-app .messages{padding-top:20px}
+  html.native-app .chatly-announcement{margin-top:10px}
+}
+@media(orientation:landscape) and (max-width:900px){
+  .topbar{padding-left:max(10px,env(safe-area-inset-left));padding-right:max(10px,env(safe-area-inset-right))}
+  .content{padding-left:max(12px,env(safe-area-inset-left));padding-right:max(12px,env(safe-area-inset-right))}
+}
+
 </style>
+<script>
+document.addEventListener("DOMContentLoaded",function(){
+  try{if(window.Capacitor&&typeof window.Capacitor.isNativePlatform==="function"&&window.Capacitor.isNativePlatform()){document.documentElement.classList.add("native-app");}}
+  catch(e){console.warn("Native app detection unavailable:",e);}
+});
+</script>
 </head>
 <body>
 <div class="app">
