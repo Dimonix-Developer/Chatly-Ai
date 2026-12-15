@@ -14,7 +14,7 @@ try {
     Write-Host "API: http://192.168.0.136:8081/v1 (local network)"
     Write-Host "Active generation slots: 1"
     Write-Host "One request is processed at a time for stability."
-    Write-Host "Context: 2048 tokens."
+    Write-Host "Context: 1024 tokens for lower memory use and faster prompt processing."
     Write-Host "Keep this window open while using Chatly AI."
     Write-Host "Direct LAN access enabled; use the PC local IP and port 8081."
     $stdoutLog = Join-Path $base "llama-server.stdout.log"
@@ -26,7 +26,7 @@ try {
         "-m", ('"' + $modelPath + '"'),
         "--host", "0.0.0.0",
         "--port", "8081",
-        "-c", "2048",
+        "-c", "1024",
         "--threads", "4",
         "--parallel", "1",
         "--cors-origins", "https://dimonix-developer.github.io"
