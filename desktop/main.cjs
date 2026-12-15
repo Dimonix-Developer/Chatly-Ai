@@ -1,7 +1,8 @@
 const { app, BrowserWindow, shell } = require("electron");
-const path = require("node:path");
+const APP_URL = "https://dimonix-developer.github.io/Chatly-Ai/";
 
-// The interface is bundled with the installer. AI and account services still use the internet.
+// Keep the hosted origin so Chatly ID sign-in and the Cloudflare API use
+// the same trusted web origin as the browser version.
 app.commandLine.appendSwitch("allow-running-insecure-content");
 
 function createWindow() {
@@ -19,9 +20,9 @@ function createWindow() {
     }
   });
 
-  win.loadFile(path.join(__dirname, "..", "index.html"));
+  win.loadURL(APP_URL);
   win.webContents.setWindowOpenHandler(({ url }) => {
-    if (url.startsWith("https://")) {
+    if (url.startsWith("https://") && !url.includes("dimonix-developer.github.io/Chatly-Ai")) {
       shell.openExternal(url);
     }
     return { action: "deny" };
