@@ -177,7 +177,7 @@ document.addEventListener("DOMContentLoaded",function(){
 </aside>
 <main class="main">
   <header class="topbar">
-    <div class="top-left"><button class="icon-btn" id="menuToggle" aria-label="Открыть меню">☰</button><div><div class="model-name">Chatly AI</div><select id="modelSelect" aria-label="Выбрать модель" title="Выбрать доступную модель"><option value="cloud">☁️ Llama 3.1 8B · облако</option><option value="qwen">⚡ Qwen 2.5 1.5B</option><option value="tiny">🛟 TinyLlama 1.1B · временная модель</option></select></div></div>
+    <div class="top-left"><button class="icon-btn" id="menuToggle" aria-label="Открыть меню">☰</button><div><div class="model-name">Chatly AI</div><select id="modelSelect" aria-label="Выбрать модель" title="Выбрать доступную модель"><option value="cloud">☁️ Google Gemma 4 · облако</option><option value="qwen">⚡ Qwen 2.5 1.5B</option><option value="tiny">🛟 TinyLlama 1.1B · временная модель</option></select></div></div>
 <button class="icon-btn" id="imageGeneratorTop" type="button" title="Открыть генератор изображений" aria-label="Открыть генератор изображений">🎨</button><div class="status" id="status">● Проверяем сервер…</div>
   </header>
   <section class="content"><div class="server-banner" id="serverBanner" role="status" aria-live="polite"></div>
@@ -290,10 +290,26 @@ document.addEventListener("DOMContentLoaded",function(){
  let keyTiny="",keyQwen="";
  const CLOUD_API="https://chatly-ai-cloud.dimasitokhov.workers.dev/v1";
  const apiForModel=id=>id==="cloud"?CLOUD_API:id==="qwen"?apiQwen:apiTiny;
+ const requestWithFallback=async(id,init)=>{
+  const primary=apiForModel(id);
+  if(id==="cloud")return fetch(primary+"/chat/completions",init);
+  try{
+   const local=await fetch(primary+"/chat/completions",init);
+   if(local.status===503){
+    const details=await local.clone().text();
+    if(/loading model/i.test(details))return local;
+    return fetch(CLOUD_API+"/chat/completions",init);
+   }
+   if(!local.ok)return fetch(CLOUD_API+"/chat/completions",init);
+   return local;
+  }catch(error){
+   return fetch(CLOUD_API+"/chat/completions",init);
+  }
+ };
  const headersForModel=()=>({"Content-Type":"application/json"});
  const queueHeadersForModel=id=>headersForModel(id);
- const modelNames={cloud:"☁️ Llama 3.1 8B · облако",tiny:"🛟 TinyLlama 1.1B · временно",qwen:"⚡ Qwen 2.5 1.5B"};
- let serverStates={cloud:false,tiny:false,qwen:false};let serverLoadingStates={cloud:false,tiny:false,qwen:false};
+ const modelNames={cloud:"☁️ Google Gemma 4 · облако",tiny:"🛟 TinyLlama 1.1B · временно",qwen:"⚡ Qwen 2.5 1.5B"};
+ let serverStates={cloud:false,tiny:false,qwen:false};let serverLoadingStates={cloud:false,tiny:false,qwen:false};let serverFallbackStates={cloud:false,tiny:false,qwen:false};
  if(localStorage.getItem("chatly_ai_defaults_v3")!=="1"){localStorage.setItem("chatly_ai_temperature","0.7");localStorage.setItem("chatly_ai_tokens","300");localStorage.setItem("chatly_ai_defaults_v3","1");}
   if(localStorage.getItem("chatly_ai_defaults_v6")!=="1"){localStorage.setItem("chatly_ai_tokens","200");localStorage.setItem("chatly_ai_defaults_v6","1");}
  if(localStorage.getItem("chatly_ai_defaults_v8")!=="1"){localStorage.setItem("chatly_ai_tokens","128");localStorage.setItem("chatly_ai_defaults_v8","1");}
@@ -318,7 +334,7 @@ document.addEventListener("DOMContentLoaded",function(){
  function renderAnswerText(container,text){container.replaceChildren();const lines=String(text).split("\n");lines.forEach((line,i)=>{if(i)container.append(document.createTextNode("\n"));const marked=/^\s*(?:⚠️|\[сомнительно\])/i.test(line);if(marked){const span=document.createElement("span");span.className="ai-warning";span.title="Chatly пометила это утверждение как требующее проверки";span.textContent=line;container.append(span);}else container.append(document.createTextNode(line));});}
  function addMessage(role,text,index,scroll=true,statusText="",chatId=activeId,showQueueButton=false){const el=document.createElement("article");el.className="message "+role;el.dataset.chatId=chatId||"";el.dataset.messageIndex=String(index??"");const avatar=document.createElement("div");avatar.className="avatar";avatar.textContent=role==="user"?"Я":role==="manager"?"M":"✦";const body=document.createElement("div");body.className="message-body";const label=document.createElement("div");label.className="message-role";label.textContent=role==="user"?"Вы":role==="manager"?"Chatly Manager":"Chatly AI";const content=document.createElement("div");content.className="message-text";if(role==="assistant")renderAnswerText(content,text);else content.textContent=text;if(role==="assistant"){const meta=document.createElement("div");meta.className="message-meta";meta.textContent=statusText||"";content.statusNode=meta;body.append(meta);}body.append(label,content);if(role==="assistant"){const meta=content.statusNode;const actions=document.createElement("div");actions.className="message-actions";const copy=document.createElement("button");copy.type="button";copy.textContent="Копировать";copy.setAttribute("aria-label","Скопировать полный ответ");copy.onclick=async()=>{const original=copy.textContent;const textToCopy=content.textContent;copy.disabled=true;try{if(navigator.clipboard&&window.isSecureContext){await navigator.clipboard.writeText(textToCopy);}else{throw new Error("Clipboard API unavailable");}copy.textContent="Скопировано ✓";}catch(error){try{const area=document.createElement("textarea");area.value=String(text);area.setAttribute("readonly","");area.style.position="fixed";area.style.opacity="0";area.style.left="-9999px";document.body.appendChild(area);area.focus();area.select();area.setSelectionRange(0,area.value.length);const copied=document.execCommand("copy");area.remove();if(!copied)throw new Error("Copy command failed");copy.textContent="Скопировано ✓";}catch(fallbackError){copy.textContent="Не удалось скопировать";console.error("Chatly copy failed:",fallbackError);}}finally{copy.disabled=false;setTimeout(()=>{if(copy.isConnected)copy.textContent=original;},2200);}};actions.append(copy);if(showQueueButton)addQueueButton(content);body.append(actions);}el.append(avatar,body);$("messages").append(el);if(scroll)$("messages").scrollTop=$("messages").scrollHeight;return content;}
  async function check(){
-  setStatus("Проверяем облачную Gemma, TinyLlama и Qwen…");
+  setStatus("Проверяем Google Gemma 4, TinyLlama и Qwen…");
   const probe=async(id,url)=>{
    const probeController=new AbortController();
    const timer=setTimeout(()=>probeController.abort(),6000);
@@ -343,22 +359,18 @@ document.addEventListener("DOMContentLoaded",function(){
   const states=await Promise.all([probe("cloud",apiForModel("cloud")),probe("tiny",apiForModel("tiny")),probe("qwen",apiForModel("qwen"))]);
   serverStates.cloud=states[0].online;serverStates.tiny=states[1].online;serverStates.qwen=states[2].online;
   serverLoadingStates.cloud=states[0].loading;serverLoadingStates.tiny=states[1].loading;serverLoadingStates.qwen=states[2].loading;
-  if(!serverStates[modelId]&&!serverLoadingStates[modelId]){
-   if(serverStates.cloud)modelId="cloud";
-   else if(serverStates.qwen)modelId="qwen";
-   else if(serverStates.tiny)modelId="tiny";
-  }
+  serverFallbackStates.cloud=false;serverFallbackStates.tiny=!states[1].online&&states[0].online;serverFallbackStates.qwen=!states[2].online&&states[0].online;
   const select=$("modelSelect");select.replaceChildren();
   for(const id of ["cloud","qwen","tiny"]){
    const option=document.createElement("option");option.value=id;
-   const state=serverStates[id]?"онлайн":serverLoadingStates[id]?"загружается":"офлайн";
+   const state=serverStates[id]?"онлайн":serverLoadingStates[id]?"загружается":serverFallbackStates[id]?"резерв Gemma 4":"офлайн";
    option.textContent=modelNames[id]+" · "+state;select.append(option);
   }
   select.value=modelId;localStorage.setItem("chatly_ai_model",modelId);
-  const stateText=serverStates[modelId]?" онлайн":serverLoadingStates[modelId]?" загружается":" не отвечает";
-  setStatus(modelNames[modelId]+stateText,serverStates[modelId]?"ok":serverLoadingStates[modelId]?"warn":"bad");
+  const stateText=serverStates[modelId]?" онлайн":serverLoadingStates[modelId]?" загружается":serverFallbackStates[modelId]?" · локальный сервер офлайн, доступна Gemma 4":" не отвечает";
+  setStatus(modelNames[modelId]+stateText,serverStates[modelId]||serverFallbackStates[modelId]?"ok":serverLoadingStates[modelId]?"warn":"bad");
   const banner=$("serverBanner");
-  if(!window.chatlyMaintenanceState?.closed&&!serverStates[modelId]){
+  if(!window.chatlyMaintenanceState?.closed&&!serverStates[modelId]&&!serverFallbackStates[modelId]){
    banner.classList.add("visible");banner.replaceChildren();
    const strong=document.createElement("strong");strong.textContent="⛔ Чат отключён";
    const span=document.createElement("span");span.textContent=serverLoadingStates[modelId]?"Модель загружается. Подождите, Chatly AI подключится автоматически.":"Возможно, сервер выключен или нет подключения к интернету. Проверьте подключение и подождите. Сообщения можно отправить — они будут переданы, когда сервер снова заработает.";
@@ -511,7 +523,7 @@ document.addEventListener("DOMContentLoaded",function(){
    let response;
    const modelWaitStarted=Date.now();
    while(true){
-    response=await fetch(apiForModel(modelId)+"/chat/completions",{
+    response=await requestWithFallback(modelId,{
      method:"POST",
      headers:queueHeadersForModel(modelId),
      signal:controller.signal,
@@ -526,6 +538,7 @@ document.addEventListener("DOMContentLoaded",function(){
     if(response.status!==503)break;
     const loadingText=await response.text();
     if(!/loading model/i.test(loadingText)||Date.now()-modelWaitStarted>90000){
+     if(modelId!=="cloud"){researchText.textContent="Локальная модель не загрузилась · переключаемся на Google Gemma 4";response=await fetch(CLOUD_API+"/chat/completions",{method:"POST",headers:queueHeadersForModel(modelId),signal:controller.signal,body:JSON.stringify({model:"google-gemma-4",messages:requestMessages,temperature,max_tokens:maxTokens,stream:false})});break;}
      throw Error("HTTP 503: "+loadingText.slice(0,500));
     }
     researchText.textContent="Qwen загружает модель · Chatly повторит запрос автоматически";
