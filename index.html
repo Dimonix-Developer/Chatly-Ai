@@ -177,7 +177,7 @@ document.addEventListener("DOMContentLoaded",function(){
 </aside>
 <main class="main">
   <header class="topbar">
-    <div class="top-left"><button class="icon-btn" id="menuToggle" aria-label="Открыть меню">☰</button><div><div class="model-name">Chatly AI</div><select id="modelSelect" aria-label="Выбрать модель" title="Выбрать доступную модель"><option value="cloud">☁️ Gemma 4 · облако</option><option value="qwen">⚡ Qwen 2.5 1.5B</option><option value="tiny">🛟 TinyLlama 1.1B · временная модель</option></select></div></div>
+    <div class="top-left"><button class="icon-btn" id="menuToggle" aria-label="Открыть меню">☰</button><div><div class="model-name">Chatly AI</div><select id="modelSelect" aria-label="Выбрать модель" title="Выбрать доступную модель"><option value="cloud">☁️ Llama 3.1 8B · облако</option><option value="qwen">⚡ Qwen 2.5 1.5B</option><option value="tiny">🛟 TinyLlama 1.1B · временная модель</option></select></div></div>
 <button class="icon-btn" id="imageGeneratorTop" type="button" title="Открыть генератор изображений" aria-label="Открыть генератор изображений">🎨</button><div class="status" id="status">● Проверяем сервер…</div>
   </header>
   <section class="content"><div class="server-banner" id="serverBanner" role="status" aria-live="polite"></div>
@@ -292,7 +292,7 @@ document.addEventListener("DOMContentLoaded",function(){
  const apiForModel=id=>id==="cloud"?CLOUD_API:id==="qwen"?apiQwen:apiTiny;
  const headersForModel=()=>({"Content-Type":"application/json"});
  const queueHeadersForModel=id=>headersForModel(id);
- const modelNames={cloud:"☁️ Gemma 4 · облако",tiny:"🛟 TinyLlama 1.1B · временно",qwen:"⚡ Qwen 2.5 1.5B"};
+ const modelNames={cloud:"☁️ Llama 3.1 8B · облако",tiny:"🛟 TinyLlama 1.1B · временно",qwen:"⚡ Qwen 2.5 1.5B"};
  let serverStates={cloud:false,tiny:false,qwen:false};let serverLoadingStates={cloud:false,tiny:false,qwen:false};
  if(localStorage.getItem("chatly_ai_defaults_v3")!=="1"){localStorage.setItem("chatly_ai_temperature","0.7");localStorage.setItem("chatly_ai_tokens","300");localStorage.setItem("chatly_ai_defaults_v3","1");}
   if(localStorage.getItem("chatly_ai_defaults_v6")!=="1"){localStorage.setItem("chatly_ai_tokens","200");localStorage.setItem("chatly_ai_defaults_v6","1");}
@@ -616,7 +616,7 @@ document.addEventListener("DOMContentLoaded",function(){
    setStatus((modelNames[modelId]||"Модель")+" ответила","ok");
   }catch(e){
    const isMixedContent=window.location.protocol==="https:"&&/^http:\/\//i.test(apiForModel(modelId));
-   const message=e.name==="AbortError"?(requestTimedOut?"Сервер не прислал ответ за 180 секунд. Проверь, что Qwen запущен и не завис.":"Генерация остановлена."):(e instanceof TypeError&&/fetch/i.test(e.message))?(isMixedContent?"Браузер ограничил прямой HTTP-запрос с HTTPS-страницы. Проверь разрешение доступа к локальной сети для Chatly AI в браузере. Адрес сервера: "+apiForModel(modelId):"Не удалось связаться с сервером. Проверь, что устройства в одной Wi-Fi-сети, сервер запущен и адрес API верный: "+apiForModel(modelId)):"Ошибка: "+(e.message||String(e));
+   const message=e.name==="AbortError"?(requestTimedOut?"Сервер не прислал ответ за 180 секунд. Проверь подключение и доступность выбранной модели.":"Генерация остановлена."):(e instanceof TypeError&&/fetch/i.test(e.message))?(isMixedContent?"Браузер ограничил прямой HTTP-запрос с HTTPS-страницы. Проверь разрешение доступа к локальной сети для Chatly AI в браузере. Адрес сервера: "+apiForModel(modelId):"Не удалось связаться с сервером. Проверь, что устройства в одной Wi-Fi-сети, сервер запущен и адрес API верный: "+apiForModel(modelId)):"Ошибка: "+(e.message||String(e));
    const serverUnavailable=(e instanceof TypeError)||/HTTP 5\d\d|Failed to fetch|NetworkError|Load failed|не удалось связаться с сервером/i.test(String(e.message||e));
    if(serverUnavailable){
     serverStates[modelId]=false;
