@@ -292,18 +292,27 @@ document.addEventListener("DOMContentLoaded",function(){
  const apiForModel=id=>id==="cloud"?CLOUD_API:id==="qwen"?apiQwen:apiTiny;
  const requestWithFallback=async(id,init)=>{
   const primary=apiForModel(id);
-  if(id==="cloud")return fetch(primary+"/chat/completions",init);
+  if(id==="cloud")return fetch(CLOUD_API+"/chat/completions",init);
+  const parentSignal=init.signal;
+  const localController=new AbortController();
+  const abortLocal=()=>localController.abort();
+  if(parentSignal?.aborted)throw new DOMException("Aborted","AbortError");
+  parentSignal?.addEventListener("abort",abortLocal,{once:true});
+  const localTimer=setTimeout(()=>localController.abort(),3500);
   try{
-   const local=await fetch(primary+"/chat/completions",init);
-   if(local.status===503){
-    const details=await local.clone().text();
-    if(/loading model/i.test(details))return local;
+   const local=await fetch(primary+"/chat/completions",{...init,signal:localController.signal});
+   if(local.status===503||!local.ok){
+    console.info("Chatly local model unavailable; switching to Google Gemma 4:",id,local.status);
     return fetch(CLOUD_API+"/chat/completions",init);
    }
-   if(!local.ok)return fetch(CLOUD_API+"/chat/completions",init);
    return local;
   }catch(error){
+   if(parentSignal?.aborted)throw error;
+   console.info("Chatly local model did not respond; switching to Google Gemma 4:",id,error);
    return fetch(CLOUD_API+"/chat/completions",init);
+  }finally{
+   clearTimeout(localTimer);
+   parentSignal?.removeEventListener("abort",abortLocal);
   }
  };
  const headersForModel=()=>({"Content-Type":"application/json"});
@@ -383,7 +392,7 @@ document.addEventListener("DOMContentLoaded",function(){
   replayingPending=true;
   try{
    await check();
-   if(!serverStates[modelId])return;
+   if(!serverStates[modelId]&&!serverFallbackStates[modelId])return;
    const pending=pendingRequests[0];
    const chat=chats.find(item=>item.id===pending.chatId);
    pendingRequests=pendingRequests.filter(item=>item.id!==pending.id);
