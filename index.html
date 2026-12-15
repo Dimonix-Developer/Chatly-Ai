@@ -177,7 +177,7 @@ document.addEventListener("DOMContentLoaded",function(){
 </aside>
 <main class="main">
   <header class="topbar">
-    <div class="top-left"><button class="icon-btn" id="menuToggle" aria-label="Открыть меню">☰</button><div><div class="model-name">Chatly AI</div><select id="modelSelect" aria-label="Выбрать модель" title="Выбрать доступную модель"><option value="tiny">🛟 TinyLlama 1.1B · временная модель</option><option value="qwen">⚡ Qwen 2.5 1.5B · новая модель</option></select></div></div>
+    <div class="top-left"><button class="icon-btn" id="menuToggle" aria-label="Открыть меню">☰</button><div><div class="model-name">Chatly AI</div><select id="modelSelect" aria-label="Выбрать модель" title="Выбрать доступную модель"><option value="cloud">☁️ Gemma 4 · облако</option><option value="qwen">⚡ Qwen 2.5 1.5B</option><option value="tiny">🛟 TinyLlama 1.1B · временная модель</option></select></div></div>
 <button class="icon-btn" id="imageGeneratorTop" type="button" title="Открыть генератор изображений" aria-label="Открыть генератор изображений">🎨</button><div class="status" id="status">● Проверяем сервер…</div>
   </header>
   <section class="content"><div class="server-banner" id="serverBanner" role="status" aria-live="polite"></div>
@@ -288,11 +288,12 @@ document.addEventListener("DOMContentLoaded",function(){
  let apiTiny=normalizeDirectApi(localStorage.getItem("chatly_ai_api_tiny")||oldApi,8080);
  let apiQwen=normalizeDirectApi(localStorage.getItem("chatly_ai_api_qwen")||oldApi.replace(/:8080(?=\/v1$)/,":8081"),8081);
  let keyTiny="",keyQwen="";
- const apiForModel=id=>id==="qwen"?apiQwen:apiTiny;
+ const CLOUD_API="https://chatly-ai-cloud.dimasitokhov.workers.dev/v1";
+ const apiForModel=id=>id==="cloud"?CLOUD_API:id==="qwen"?apiQwen:apiTiny;
  const headersForModel=()=>({"Content-Type":"application/json"});
  const queueHeadersForModel=id=>headersForModel(id);
- const modelNames={tiny:"🛟 TinyLlama 1.1B · временно",qwen:"⚡ Qwen 2.5 1.5B"};
- let serverStates={tiny:false,qwen:false};let serverLoadingStates={tiny:false,qwen:false};
+ const modelNames={cloud:"☁️ Gemma 4 · облако",tiny:"🛟 TinyLlama 1.1B · временно",qwen:"⚡ Qwen 2.5 1.5B"};
+ let serverStates={cloud:false,tiny:false,qwen:false};let serverLoadingStates={cloud:false,tiny:false,qwen:false};
  if(localStorage.getItem("chatly_ai_defaults_v3")!=="1"){localStorage.setItem("chatly_ai_temperature","0.7");localStorage.setItem("chatly_ai_tokens","300");localStorage.setItem("chatly_ai_defaults_v3","1");}
   if(localStorage.getItem("chatly_ai_defaults_v6")!=="1"){localStorage.setItem("chatly_ai_tokens","200");localStorage.setItem("chatly_ai_defaults_v6","1");}
  if(localStorage.getItem("chatly_ai_defaults_v8")!=="1"){localStorage.setItem("chatly_ai_tokens","128");localStorage.setItem("chatly_ai_defaults_v8","1");}
@@ -302,7 +303,8 @@ document.addEventListener("DOMContentLoaded",function(){
  let systemPrompt="Ты — Chatly AI. Отвечай по-русски и по существу. Отвечай только на вопрос, не меняй тему. Учитывай контекст, но не переноси старую тему в новый запрос. Не выдумывай факты, даты, версии, ссылки и результаты поиска. Если не уверен — скажи об этом. Если вопрос непонятен — задай один короткий вопрос. Не повторяйся. Для простого вопроса отвечай кратко, для сложного — подробно. В технических задачах сохраняй существующие функции. Не утверждай, что выполнил то, чего не делал.";
  const systemPromptReady=(async()=>{try{const r=await fetch(new URL("system-prompt.txt",location.href),{cache:"no-store"});if(!r.ok)throw Error("HTTP "+r.status);const text=await r.text();if(text.trim())systemPrompt=text.trim();}catch(e){console.warn("Не удалось загрузить system-prompt.txt, используется встроенная инструкция:",e);}})();
  let maxTokens=Number(localStorage.getItem("chatly_ai_tokens")||"96");
- let chats=[];let activeId=null;const savedModel=localStorage.getItem("chatly_ai_model");let modelId=savedModel==="tiny"?"tiny":"qwen";let availableModels=[];let controller=null;let busy=false;let replayingPending=false;let pendingRequests=[];try{const savedPending=JSON.parse(localStorage.getItem("chatly_ai_pending")||"[]");if(Array.isArray(savedPending))pendingRequests=savedPending.filter(x=>x&&typeof x.id==="string"&&typeof x.chatId==="string"&&typeof x.text==="string");}catch{pendingRequests=[];}
+ if(localStorage.getItem("chatly_ai_cloud_default_v1")!=="1"){localStorage.setItem("chatly_ai_model","cloud");localStorage.setItem("chatly_ai_cloud_default_v1","1");}
+ let chats=[];let activeId=null;const savedModel=localStorage.getItem("chatly_ai_model");let modelId=savedModel==="tiny"?"tiny":savedModel==="qwen"?"qwen":"cloud";let availableModels=[];let controller=null;let busy=false;let replayingPending=false;let pendingRequests=[];try{const savedPending=JSON.parse(localStorage.getItem("chatly_ai_pending")||"[]");if(Array.isArray(savedPending))pendingRequests=savedPending.filter(x=>x&&typeof x.id==="string"&&typeof x.chatId==="string"&&typeof x.text==="string");}catch{pendingRequests=[];}
  let selectedApi=apiForModel(modelId);
  const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
  function load(){try{const x=JSON.parse(localStorage.getItem("chatly_ai_chats")||"[]");if(Array.isArray(x))chats=x.filter(c=>c&&typeof c.id==="string"&&Array.isArray(c.messages)).map(c=>({...c,title:typeof c.title==="string"&&c.title.trim()?c.title:"Новый чат",messages:c.messages.filter(m=>m&&typeof m==="object"&&typeof m.content==="string"&&["user","assistant","manager"].includes(m.role))}));}catch{chats=[];}}
@@ -316,7 +318,7 @@ document.addEventListener("DOMContentLoaded",function(){
  function renderAnswerText(container,text){container.replaceChildren();const lines=String(text).split("\n");lines.forEach((line,i)=>{if(i)container.append(document.createTextNode("\n"));const marked=/^\s*(?:⚠️|\[сомнительно\])/i.test(line);if(marked){const span=document.createElement("span");span.className="ai-warning";span.title="Chatly пометила это утверждение как требующее проверки";span.textContent=line;container.append(span);}else container.append(document.createTextNode(line));});}
  function addMessage(role,text,index,scroll=true,statusText="",chatId=activeId,showQueueButton=false){const el=document.createElement("article");el.className="message "+role;el.dataset.chatId=chatId||"";el.dataset.messageIndex=String(index??"");const avatar=document.createElement("div");avatar.className="avatar";avatar.textContent=role==="user"?"Я":role==="manager"?"M":"✦";const body=document.createElement("div");body.className="message-body";const label=document.createElement("div");label.className="message-role";label.textContent=role==="user"?"Вы":role==="manager"?"Chatly Manager":"Chatly AI";const content=document.createElement("div");content.className="message-text";if(role==="assistant")renderAnswerText(content,text);else content.textContent=text;if(role==="assistant"){const meta=document.createElement("div");meta.className="message-meta";meta.textContent=statusText||"";content.statusNode=meta;body.append(meta);}body.append(label,content);if(role==="assistant"){const meta=content.statusNode;const actions=document.createElement("div");actions.className="message-actions";const copy=document.createElement("button");copy.type="button";copy.textContent="Копировать";copy.setAttribute("aria-label","Скопировать полный ответ");copy.onclick=async()=>{const original=copy.textContent;const textToCopy=content.textContent;copy.disabled=true;try{if(navigator.clipboard&&window.isSecureContext){await navigator.clipboard.writeText(textToCopy);}else{throw new Error("Clipboard API unavailable");}copy.textContent="Скопировано ✓";}catch(error){try{const area=document.createElement("textarea");area.value=String(text);area.setAttribute("readonly","");area.style.position="fixed";area.style.opacity="0";area.style.left="-9999px";document.body.appendChild(area);area.focus();area.select();area.setSelectionRange(0,area.value.length);const copied=document.execCommand("copy");area.remove();if(!copied)throw new Error("Copy command failed");copy.textContent="Скопировано ✓";}catch(fallbackError){copy.textContent="Не удалось скопировать";console.error("Chatly copy failed:",fallbackError);}}finally{copy.disabled=false;setTimeout(()=>{if(copy.isConnected)copy.textContent=original;},2200);}};actions.append(copy);if(showQueueButton)addQueueButton(content);body.append(actions);}el.append(avatar,body);$("messages").append(el);if(scroll)$("messages").scrollTop=$("messages").scrollHeight;return content;}
  async function check(){
-  setStatus("Проверяем готовность TinyLlama и Qwen…");
+  setStatus("Проверяем облачную Gemma, TinyLlama и Qwen…");
   const probe=async(id,url)=>{
    const probeController=new AbortController();
    const timer=setTimeout(()=>probeController.abort(),6000);
@@ -338,15 +340,16 @@ document.addEventListener("DOMContentLoaded",function(){
    }catch{return {online:false,loading:false};}
    finally{clearTimeout(timer);}
   };
-  const states=await Promise.all([probe("tiny",apiForModel("tiny")),probe("qwen",apiForModel("qwen"))]);
-  serverStates.tiny=states[0].online;serverStates.qwen=states[1].online;
-  serverLoadingStates.tiny=states[0].loading;serverLoadingStates.qwen=states[1].loading;
+  const states=await Promise.all([probe("cloud",apiForModel("cloud")),probe("tiny",apiForModel("tiny")),probe("qwen",apiForModel("qwen"))]);
+  serverStates.cloud=states[0].online;serverStates.tiny=states[1].online;serverStates.qwen=states[2].online;
+  serverLoadingStates.cloud=states[0].loading;serverLoadingStates.tiny=states[1].loading;serverLoadingStates.qwen=states[2].loading;
   if(!serverStates[modelId]&&!serverLoadingStates[modelId]){
-   if(serverStates.qwen&&modelId!=="qwen")modelId="qwen";
-   else if(serverStates.tiny&&modelId!=="tiny")modelId="tiny";
+   if(serverStates.cloud)modelId="cloud";
+   else if(serverStates.qwen)modelId="qwen";
+   else if(serverStates.tiny)modelId="tiny";
   }
   const select=$("modelSelect");select.replaceChildren();
-  for(const id of ["tiny","qwen"]){
+  for(const id of ["cloud","qwen","tiny"]){
    const option=document.createElement("option");option.value=id;
    const state=serverStates[id]?"онлайн":serverLoadingStates[id]?"загружается":"офлайн";
    option.textContent=modelNames[id]+" · "+state;select.append(option);
@@ -723,7 +726,7 @@ document.addEventListener("DOMContentLoaded",function(){
  $("imageGenerate").onclick=generateImage;
 
  $("chatlyLogin").onclick=()=>{const returnUrl=encodeURIComponent(window.location.href);window.location.href="https://dimonix-developer.github.io/chatly-id/?returnUrl="+returnUrl;};
- $("modelSelect").addEventListener("change",()=>{modelId=$("modelSelect").value==="qwen"?"qwen":"tiny";localStorage.setItem("chatly_ai_model",modelId);setStatus(modelNames[modelId]+(serverStates[modelId]?" · готова":serverLoadingStates[modelId]?" · загружается":" · сервер не отвечает"),serverStates[modelId]?"ok":serverLoadingStates[modelId]?"warn":"bad");});$("newChat").onclick=newChat;$("sendBtn").onclick=send;$("stopBtn").onclick=()=>controller?.abort();$("searchChats").oninput=renderList;$("menuToggle").onclick=()=>{const opened=$("sidebar").classList.toggle("open");$("menuToggle").setAttribute("aria-expanded",String(opened));};
+ $("modelSelect").addEventListener("change",()=>{modelId=$("modelSelect").value;localStorage.setItem("chatly_ai_model",modelId);setStatus(modelNames[modelId]+(serverStates[modelId]?" · готова":serverLoadingStates[modelId]?" · загружается":" · сервер не отвечает"),serverStates[modelId]?"ok":serverLoadingStates[modelId]?"warn":"bad");});$("newChat").onclick=newChat;$("sendBtn").onclick=send;$("stopBtn").onclick=()=>controller?.abort();$("searchChats").oninput=renderList;$("menuToggle").onclick=()=>{const opened=$("sidebar").classList.toggle("open");$("menuToggle").setAttribute("aria-expanded",String(opened));};
  document.addEventListener("pointerdown",e=>{if(window.matchMedia("(max-width:700px)").matches&&$("sidebar").classList.contains("open")&&!$("sidebar").contains(e.target)&&!$("menuToggle").contains(e.target)){$("sidebar").classList.remove("open");$("menuToggle").setAttribute("aria-expanded","false");}});
  $("newChat").addEventListener("click",()=>$("sidebar").classList.remove("open"));
 
