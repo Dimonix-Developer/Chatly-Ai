@@ -3,7 +3,6 @@
   "appName": "Chatly AI",
   "webDir": "www",
   "server": {
-    "url": "https://dimonix-developer.github.io/Chatly-Ai/",
     "cleartext": true,
     "allowNavigation": [
       "dimonix-developer.github.io",
