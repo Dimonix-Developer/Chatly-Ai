@@ -1,0 +1,28 @@
+name: Chatly Cloud AI smoke test
+on:
+  push:
+    paths:
+      - ".github/workflows/cloud-ai-smoke-test.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  cloud-ai:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check Cloudflare health endpoint
+        run: |
+          set -euo pipefail
+          BASE="https://chatly-ai-cloud.dimasitokhov.workers.dev/v1"
+          curl --fail --silent --show-error --max-time 20 "$BASE/health" | tee /tmp/health.json
+          node -e 'const x=require("/tmp/health.json"); if(x.status!=="ok" || !String(x.model||"").includes("gemma")) process.exit(1); console.log("Health OK:",x.model)'
+      - name: Send a real request to Google Gemma 4
+        run: |
+          set -euo pipefail
+          BASE="https://chatly-ai-cloud.dimasitokhov.workers.dev/v1"
+          curl --fail --silent --show-error --max-time 120 \
+            -H "Content-Type: application/json" \
+            -X POST "$BASE/chat/completions" \
+            --data-binary '{"model":"google-gemma-4","messages":[{"role":"system","content":"Отвечай кратко по-русски."},{"role":"user","content":"Ответь одной короткой фразой: проверка Chatly AI прошла?"}],"max_tokens":64,"temperature":0.4,"stream":false}' \
+            | tee /tmp/answer.json
+          node -e 'const x=require("/tmp/answer.json"); const t=x.choices?.[0]?.message?.content; if(typeof t!=="string" || !t.trim()) { console.error("No assistant text:",JSON.stringify(x)); process.exit(1); } console.log("Gemma response:",t)'
