@@ -2,7 +2,7 @@
   "name": "chatly-ai-app",
   "version": "1.0.0",
   "private": true,
-  "description": "Chatly AI desktop and mobile application shell",
+  "description": "Chatly AI desktop and mobile application",
   "main": "desktop/main.cjs",
   "scripts": {
     "desktop": "electron .",
@@ -29,12 +29,14 @@
     },
     "files": [
       "desktop/**/*",
+      "index.html",
+      "system-prompt.txt",
+      "manifest.webmanifest",
+      "app-icon.svg",
       "package.json"
     ],
     "win": {
-      "target": [
-        "nsis"
-      ]
+      "target": ["nsis"]
     },
     "nsis": {
       "oneClick": false,
