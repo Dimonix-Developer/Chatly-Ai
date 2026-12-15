@@ -348,13 +348,13 @@ document.addEventListener("DOMContentLoaded",function(){
    const probeController=new AbortController();
    const timer=setTimeout(()=>probeController.abort(),6000);
    try{
-    let response=await fetch(url+"/health",{cache:"no-store",headers:headersForModel(id),signal:probeController.signal});
+    let response=await fetch(url+"/health",{method:"GET",cache:"no-store",signal:probeController.signal});
     if(response.status===503){
      const data=await response.json().catch(()=>({}));
      return {online:false,loading:/loading model/i.test(String(data.error?.message||""))};
     }
     if(response.status===404||response.status===405){
-     response=await fetch(url+"/models",{cache:"no-store",headers:headersForModel(id),signal:probeController.signal});
+     response=await fetch(url+"/models",{method:"GET",cache:"no-store",signal:probeController.signal});
      if(!response.ok)return {online:false,loading:false};
      const data=await response.json();
      return {online:Array.isArray(data.data)&&data.data.length>0,loading:false};
