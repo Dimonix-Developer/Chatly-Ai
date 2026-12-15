@@ -301,7 +301,11 @@ document.addEventListener("DOMContentLoaded",function(){
   const localTimer=setTimeout(()=>localController.abort(),3500);
   try{
    const local=await fetch(primary+"/chat/completions",{...init,signal:localController.signal});
-   if(local.status===503||!local.ok){
+   if(local.status===503){
+    const loadingInfo=await local.clone().text().catch(()=>"");
+    if(/loading model/i.test(loadingInfo))return local;
+   }
+   if(!local.ok){
     console.info("Chatly local model unavailable; switching to Google Gemma 4:",id,local.status);
     return fetch(CLOUD_API+"/chat/completions",init);
    }
@@ -317,7 +321,7 @@ document.addEventListener("DOMContentLoaded",function(){
  };
  const headersForModel=()=>({"Content-Type":"application/json"});
  const queueHeadersForModel=id=>headersForModel(id);
- const modelNames={cloud:"☁️ Google Gemma 4 · облако",tiny:"🛟 TinyLlama 1.1B · временно",qwen:"⚡ Qwen 2.5 1.5B"};
+ const modelNames={cloud:"☁️ Google Gemma 4 · облако",tiny:"⚡ TinyLlama 1.1B · локально",qwen:"⚡ Qwen 2.5 1.5B"};
  let serverStates={cloud:false,tiny:false,qwen:false};let serverLoadingStates={cloud:false,tiny:false,qwen:false};let serverFallbackStates={cloud:false,tiny:false,qwen:false};
  if(localStorage.getItem("chatly_ai_defaults_v3")!=="1"){localStorage.setItem("chatly_ai_temperature","0.7");localStorage.setItem("chatly_ai_tokens","300");localStorage.setItem("chatly_ai_defaults_v3","1");}
   if(localStorage.getItem("chatly_ai_defaults_v6")!=="1"){localStorage.setItem("chatly_ai_tokens","200");localStorage.setItem("chatly_ai_defaults_v6","1");}
@@ -550,7 +554,7 @@ document.addEventListener("DOMContentLoaded",function(){
      if(modelId!=="cloud"){researchText.textContent="Локальная модель не загрузилась · переключаемся на Google Gemma 4";response=await fetch(CLOUD_API+"/chat/completions",{method:"POST",headers:queueHeadersForModel(modelId),signal:controller.signal,body:JSON.stringify({model:"google-gemma-4",messages:requestMessages,temperature,max_tokens:maxTokens,stream:false})});break;}
      throw Error("HTTP 503: "+loadingText.slice(0,500));
     }
-    researchText.textContent="Qwen загружает модель · Chatly повторит запрос автоматически";
+    researchText.textContent=(modelNames[modelId]||"Локальная модель")+" загружает модель · Chatly повторит запрос автоматически";
     await new Promise((resolve,reject)=>{
      const timer=setTimeout(done,1000);
      function done(){controller.signal.removeEventListener("abort",abort);resolve();}
