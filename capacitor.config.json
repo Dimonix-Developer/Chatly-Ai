@@ -4,14 +4,14 @@
   "webDir": "www",
   "server": {
     "url": "https://dimonix-developer.github.io/Chatly-Ai/",
-    "cleartext": false,
+    "cleartext": true,
     "allowNavigation": [
       "dimonix-developer.github.io",
       "github.io"
     ]
   },
   "android": {
-    "allowMixedContent": false
+    "allowMixedContent": true
   },
   "ios": {
     "contentInset": "automatic"
