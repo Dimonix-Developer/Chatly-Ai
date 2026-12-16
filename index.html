@@ -234,7 +234,7 @@ document.addEventListener("DOMContentLoaded",function(){
   <div class="admin-status" id="adminCurrentStatus"><strong>Загрузка статуса…</strong>Подключаемся к хранилищу состояния.</div>
   <label class="field"><span>Сообщение для пользователей</span><input id="adminMessage" maxlength="240" value="Chatly AI временно недоступен. Идут технические работы."></label>
   <label class="field"><span>Подробности / причина</span><input id="adminDetails" maxlength="500" placeholder="Например: обновление серверной части"></label>
-  <label class="field"><span>Расписание работы / время следующего запуска</span><input id="adminScheduleInput" maxlength="200" value="Ежедневно 07:00–21:00 (UTC+03:00)" placeholder="Например: Запуск 7 декабря в 09:00 (UTC+03:00)"></label>
+  <label class="field"><span>Расписание работы / время следующего запуска</span><input id="adminScheduleInput" maxlength="200" value="Круглосуточно 24/7 (UTC+03:00)" placeholder="Например: Запуск 7 декабря в 09:00 (UTC+03:00)"></label>
   <div class="admin-section-title">📣 Баннер объявления на странице статуса</div>
   <label class="field"><span>Заголовок баннера</span><input id="statusAnnouncementTitle" maxlength="100" placeholder="Например: Вышло обновление Chatly AI"></label>
   <label class="field"><span>Текст объявления</span><input id="statusAnnouncementText" maxlength="500" placeholder="Кратко расскажи об обновлении или событии"></label>
@@ -251,7 +251,7 @@ document.addEventListener("DOMContentLoaded",function(){
    <button class="success" id="adminOpenServers">✓ Возобновить работу</button>
    <button id="adminSchedule">🕒 Установить рабочее расписание</button>
   </div>
-  <p class="admin-note">Расписание по умолчанию: ежедневно 07:00–21:00 (UTC+03:00). Эти действия публикуют общий статус, но не выключают физически компьютер или процесс Qwen.</p>
+  <p class="admin-note">Режим работы: круглосуточно 24/7. Ручной режим технических работ остаётся доступен администратору.</p>
  </section>
 </div>
 <div class="overlay" id="settingsOverlay">
@@ -788,7 +788,7 @@ const CHATLY_ADMIN_UID = "71glZGFXSrYum2HdrgG7wOENrC72";
 const serverStatusRef = doc(db, "system", "serverStatus");
 let currentUser = null;
 let serverStatusUnsubscribe = null;
-let latestServerStatus = { closed:false, mode:"online", message:"", details:"", schedule:"Ежедневно 07:00–21:00 (UTC+03:00)", timezone:"UTC+03:00" };
+let latestServerStatus = { closed:false, mode:"online", message:"", details:"", schedule:"Круглосуточно 24/7 (UTC+03:00)", timezone:"UTC+03:00" };
 
 
 onSnapshot(doc(db,"system","statusAnnouncement"),snap=>{
@@ -803,6 +803,14 @@ onSnapshot(doc(db,"system","statusAnnouncement"),snap=>{
 },error=>console.error("Chatly AI announcement listener:",error));
 function renderServerStatus(data = {}) {
   latestServerStatus = { ...latestServerStatus, ...data };
+  // Устаревшее дневное расписание больше не закрывает Chatly AI.
+  if (latestServerStatus.mode === "closed" && latestServerStatus.schedule === "Ежедневно 07:00–21:00 (UTC+03:00)") {
+    latestServerStatus.closed = false;
+    latestServerStatus.mode = "online";
+    latestServerStatus.message = "Chatly AI работает круглосуточно 24/7.";
+    latestServerStatus.details = "";
+    latestServerStatus.schedule = "Круглосуточно 24/7 (UTC+03:00)";
+  }
   window.chatlyMaintenanceState = latestServerStatus;
   const banner = byId("serverBanner");
   if (latestServerStatus.closed) {
@@ -823,7 +831,7 @@ function renderServerStatus(data = {}) {
     const strong = document.createElement("strong");
     strong.textContent = latestServerStatus.closed ? (latestServerStatus.mode === "maintenance" ? "🔧 Технические работы" : "⛔ Серверы закрыты") : "✓ Серверы открыты";
     const text = document.createElement("span");
-    text.textContent = (latestServerStatus.message || (latestServerStatus.closed ? "Сервис временно недоступен." : "Плановая доступность: ежедневно 07:00–21:00.")) + (latestServerStatus.details ? " · " + latestServerStatus.details : "");
+    text.textContent = (latestServerStatus.message || (latestServerStatus.closed ? "Сервис временно недоступен." : "Chatly AI работает круглосуточно 24/7.")) + (latestServerStatus.details ? " · " + latestServerStatus.details : "");
     statusBox.append(strong,text);
   }
   if (byId("adminMessage") && latestServerStatus.message) byId("adminMessage").value = latestServerStatus.message;
