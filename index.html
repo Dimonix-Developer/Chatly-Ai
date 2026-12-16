@@ -595,23 +595,23 @@ document.addEventListener("DOMContentLoaded",function(){
 
  function parseMusicCommand(text){
   const raw=String(text||"").trim();
-  if(!/(?:включи|поставь|проиграй|запусти|найди)\\b/i.test(raw))return null;
+  if(!/(?:включи|поставь|проиграй|запусти|найди)\b/i.test(raw))return null;
   const platforms=[
-   {re:/youtube\\s*music|ютуб\\s*мьюзик|ютуб\\s*музыке?/i,url:q=>"https://music.youtube.com/search?q="+encodeURIComponent(q),name:"YouTube Music"},
+   {re:/youtube\s*music|ютуб\s*мьюзик|ютуб\s*музыке?/i,url:q=>"https://music.youtube.com/search?q="+encodeURIComponent(q),name:"YouTube Music"},
    {re:/spotify|спотифай/i,url:q=>"https://open.spotify.com/search/"+encodeURIComponent(q),name:"Spotify"},
    {re:/soundcloud|саундклауд/i,url:q=>"https://soundcloud.com/search?q="+encodeURIComponent(q),name:"SoundCloud"},
-   {re:/apple\\s*music|эпл\\s*мьюзик|эппл\\s*музыке?/i,url:q=>"https://music.apple.com/search?term="+encodeURIComponent(q),name:"Apple Music"},
+   {re:/apple\s*music|эпл\s*мьюзик|эппл\s*музыке?/i,url:q=>"https://music.apple.com/search?term="+encodeURIComponent(q),name:"Apple Music"},
    {re:/deezer|дизер/i,url:q=>"https://www.deezer.com/search/"+encodeURIComponent(q),name:"Deezer"}
   ];
   const platform=platforms.find(x=>x.re.test(raw));
   if(!platform)return null;
   const query=raw
-   .replace(/^(?:эй\\s*)?(?:chatly[,:]?\\s*)?(?:включи|поставь|проиграй|запусти|найди)\\s*/i,"")
+   .replace(/^(?:эй\s*)?(?:chatly[,:]?\s*)?(?:включи|поставь|проиграй|запусти|найди)\s*/i,"")
    .replace(platform.re," ")
-   .replace(/\\b(?:на|в|через)\\b/gi," ")
-   .replace(/\\b(?:трек|песню|композицию|музыку|пожалуйста)\\b/gi," ")
+   .replace(/\b(?:на|в|через)\b/gi," ")
+   .replace(/\b(?:трек|песню|композицию|музыку|пожалуйста)\b/gi," ")
    .replace(/[«»"']/g," ")
-   .replace(/\\s+/g," ").trim();
+   .replace(/\s+/g," ").trim();
   if(!query)return {platform:platform.name,missing:true};
   return {platform:platform.name,query,url:platform.url(query)};
  }
