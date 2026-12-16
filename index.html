@@ -510,7 +510,9 @@ document.addEventListener("DOMContentLoaded",function(){
    "торговые","торговый","центры","центр","около","возле","недалеко",
    "в","во","на","у","по","из","со","мной","от","для"
   ]);
-  const placeQuery=placeWords.filter(word=>word&&!ignoredPlaceWords.has(word)).join(" ").trim();
+  let placeQuery=placeWords.filter(word=>word&&!ignoredPlaceWords.has(word)).join(" ").trim();
+  // Надёжно распознаём Красково даже в длинных разговорных фразах.
+  if(/красково/i.test(rawQuery))placeQuery="Красково";
   let p=null;
   // Если пользователь назвал город или посёлок, сначала ищем его по названию.
   if(placeQuery.length>1){
@@ -643,8 +645,24 @@ document.addEventListener("DOMContentLoaded",function(){
        webSearchFailed=true;
       }
      }else{
-      researchText.textContent="Не удалось найти магазины";
-      searchContext="\n\nНе удалось получить список магазинов по карте: "+infoErrorMessage+". Не выдумывай названия и адреса. Попроси пользователя уточнить населённый пункт или район; геолокация телефона не обязательна, если место указано в запросе.";
+      // Если карта/геокодер недоступны, используем общий веб-поиск вместо отказа.
+      researchText.textContent="Chatly ищет магазины в интернете";
+      try{
+       const fallbackSearch=await searchWeb(value,controller.signal);
+       webResults=Array.isArray(fallbackSearch.results)?fallbackSearch.results:[];
+       if(webResults.length){
+        searchContext="\n\nРЕЗУЛЬТАТЫ ПОИСКА МАГАЗИНОВ В ИНТЕРНЕТЕ ("+String(fallbackSearch.provider||"веб-поиск")+"): "+webResults.slice(0,5).map((item,i)=>(i+1)+". "+String(item.title||"").slice(0,180)+"\nОписание: "+String(item.snippet||item.description||"нет описания").slice(0,450)+"\nСсылка: "+String(item.url||"")).join("\n\n")+"\n\nОтвечай по найденным результатам, указывай только реальные ссылки. Если результаты не подтверждают адреса магазинов, честно скажи об этом. Не утверждай, что GPS необходим.";
+        infoErrorMessage="";
+       }else{
+        infoErrorMessage="Карта магазинов и интернет-поиск временно не вернули результаты.";
+        searchContext="\n\nНе удалось получить список магазинов: "+infoErrorMessage+" Уточни, что поиск временно недоступен. Не говори, что Chatly вообще не умеет искать в интернете, и не проси включать GPS, если пользователь указал Красково.";
+       }
+      }catch(fallbackError){
+       if(fallbackError.name==="AbortError")throw fallbackError;
+       infoErrorMessage="Карта магазинов недоступна; веб-поиск завершился ошибкой: "+String(fallbackError?.message||fallbackError);
+       searchContext="\n\nНе удалось получить список магазинов: "+infoErrorMessage+". Кратко сообщи о временной технической ошибке. Не утверждай, что Chatly не умеет искать в интернете, и не требуй GPS при указанном населённом пункте.";
+       webSearchFailed=true;
+      }
      }
     }
    }
