@@ -330,7 +330,7 @@ document.addEventListener("DOMContentLoaded",function(){
  if(localStorage.getItem("chatly_ai_defaults_v3")!=="1"){localStorage.setItem("chatly_ai_temperature","0.7");localStorage.setItem("chatly_ai_tokens","300");localStorage.setItem("chatly_ai_defaults_v3","1");}
   if(localStorage.getItem("chatly_ai_defaults_v6")!=="1"){localStorage.setItem("chatly_ai_tokens","200");localStorage.setItem("chatly_ai_defaults_v6","1");}
  if(localStorage.getItem("chatly_ai_defaults_v8")!=="1"){localStorage.setItem("chatly_ai_tokens","128");localStorage.setItem("chatly_ai_defaults_v8","1");}
- if(localStorage.getItem("chatly_ai_defaults_v9")!=="1"){localStorage.setItem("chatly_ai_tokens","96");localStorage.setItem("chatly_ai_defaults_v9","1");}
+ if(localStorage.getItem("chatly_ai_defaults_v10")!=="1"){localStorage.setItem("chatly_ai_tokens","320");localStorage.setItem("chatly_ai_defaults_v10","1");}
  if(localStorage.getItem("chatly_ai_defaults_v5")!=="1"){localStorage.setItem("chatly_ai_temperature","0.7");localStorage.setItem("chatly_ai_defaults_v5","1");}
  let temperature=Number(localStorage.getItem("chatly_ai_temperature")||"0.7");
  let systemPrompt="Ты — Chatly AI. Отвечай по-русски и по существу. Отвечай только на вопрос, не меняй тему. Учитывай контекст, но не переноси старую тему в новый запрос. Не выдумывай факты, даты, версии, ссылки и результаты поиска. Если не уверен — скажи об этом. Если вопрос непонятен — задай один короткий вопрос. Не повторяйся. Для простого вопроса отвечай кратко, для сложного — подробно. В технических задачах сохраняй существующие функции. Не утверждай, что выполнил то, чего не делал.";
@@ -414,45 +414,32 @@ document.addEventListener("DOMContentLoaded",function(){
   }finally{replayingPending=false;}
  }
  async function searchWeb(query,signal){
-  const isNews=/(?:новост|событи|сегодня|последн|сейчас|свеж|что нового)/i.test(query);
   const searchController=new AbortController();
   let searchTimedOut=false;
   const abortSearch=()=>searchController.abort();
   if(signal?.aborted)searchController.abort();
   else signal?.addEventListener("abort",abortSearch,{once:true});
-  const searchTimer=setTimeout(()=>{searchTimedOut=true;searchController.abort();},7000);
+  const searchTimer=setTimeout(()=>{searchTimedOut=true;searchController.abort();},18000);
   try{
-   const response=await fetch("https://api.tavily.com/search",{
+   const response=await fetch(CLOUD_API+"/search",{
     method:"POST",
-    headers:{"Content-Type":"application/json","X-Tavily-Access-Mode":"keyless"},
+    headers:{"Content-Type":"application/json"},
     signal:searchController.signal,
-    body:JSON.stringify({
-     query,
-     topic:isNews?"news":"general",
-     ...(isNews?{time_range:"day"}:{}),
-     search_depth:"basic",
-     max_results:3,
-     include_answer:false,
-     include_raw_content:false
-    })
+    body:JSON.stringify({query})
    });
-   if(!response.ok){
-    let detail="";
-    try{detail=(await response.text()).slice(0,240);}catch{}
-    throw Error("Tavily Search HTTP "+response.status+(detail?": "+detail:""));
-   }
-   const data=await response.json();
-   const results=Array.isArray(data.results)?data.results.map(item=>({
+   const data=await response.json().catch(()=>({}));
+   if(!response.ok)throw Error(data.error?.message||data.message||("HTTP "+response.status)+(data.error?.detail?": "+data.error.detail:""));
+   const results=Array.isArray(data.items)?data.items.map(item=>({
     title:String(item.title||""),
-    snippet:String(item.content||"").slice(0,1200),
-    content:String(item.content||"").slice(0,800),
+    snippet:String(item.description||"").slice(0,1000),
+    content:String(item.description||"").slice(0,1000),
     url:String(item.url||""),
-    published:String(item.published_date||"")
-   })).filter(item=>item.title&&(item.url.startsWith("https://")||item.url.startsWith("http://"))):[];
-   if(!results.length)throw Error("Поиск не вернул подходящих результатов");
-   return {provider:isNews?"Tavily News":"Tavily Web Search",answer:String(data.answer||""),results};
+    published:String(item.lastModifiedDate||"")
+   })).filter(item=>item.title&&/^https?:\\/\\//i.test(item.url)):[];
+   if(!results.length)throw Error("Поиск не вернул подходящих источников");
+   return {provider:data.provider||"Cloudflare Web Search",answer:"",results};
   }catch(error){
-   if(searchTimedOut)throw Error("Интернет-поиск не ответил за 7 секунд");
+   if(searchTimedOut)throw Error("Интернет-поиск не ответил за 18 секунд");
    throw error;
   }finally{
    clearTimeout(searchTimer);
@@ -546,7 +533,7 @@ document.addEventListener("DOMContentLoaded",function(){
   $("stopBtn").classList.remove("hidden");
   selectedApi=apiForModel(modelId);
   const activeModelName=modelNames[modelId]||"Chatly AI";
-  const wantsWebSearchBase=/(?:найди|поищи|поищи в сети|поиск в интернете|в интернете|из интернета|источник|ссылк|последн(?:ие|яя|ий)?|сегодняшн(?:ие|яя|ий)? новости|новост(?:и|ях)|актуальн(?:ые|ая|ый) данные|что нового|где находится|сколько стоит|цена|курс валют|погода|расписание|сравни цены|сравнение актуальных|обзор новинок|релиз|обновлен(?:ие|ия)|вышел ли)/i.test(value);
+  const wantsWebSearchBase=/(?:найди|поищи|поиск в интернете|в интернете|из интернета|источник|ссылк|последн(?:ие|яя|ий)?|сегодняшн(?:ие|яя|ий)? новости|новост(?:и|ях)|актуальн(?:ые|ая|ый) данные|что нового|где находится|сколько стоит|цена|курс валют|погода|расписание|сравни цены|сравнение актуальных|обзор новинок|релиз|обновлен(?:ие|ия)|вышел ли|на данный момент|сейчас|в 2026|официальн(?:ый|ая|ые)|проверь|существует ли|дата выхода|когда выйдет|когда вышел|что произошло|кто такой|кто такая|последние данные)/i.test(value)||(/\?/.test(value)&&value.length>55&&/(?:кто|что|где|когда|сколько|какой|какая|какие|назови|расскажи о|объясни|сравни)/i.test(value));
   const wantsWeather=/(?:погод|температур|прогноз на неделю|будет ли дождь|будет ли снег)/i.test(value);
   const wantsPlaces=/(?:где (?:есть|находится|рядом)|ближайш(?:ий|ие|ая)|рядом со мной|поблизости).*(?:магазин|супермаркет|торгов|продукт)|(?:магазин|супермаркет|торговый центр).*(?:рядом|поблизости|ближайш)/i.test(value);
   const wantsWebSearch=wantsWebSearchBase&&!wantsWeather&&!wantsPlaces;
@@ -615,8 +602,8 @@ document.addEventListener("DOMContentLoaded",function(){
     ...(searchContext?[{role:"system",content:searchContext}]:[]),
     ...c.messages
       .filter(message=>message&&["user","assistant"].includes(message.role)&&String(message.content||"").trim())
-      .slice(-2)
-      .map(message=>({role:message.role,content:String(message.content||"").slice(-450)}))
+      .slice(-8)
+      .map(message=>({role:message.role,content:String(message.content||"").slice(-1200)}))
    ];
    generationStartedAt=Date.now();
    researchText.textContent="Chatly генерирует ответ";
