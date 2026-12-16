@@ -54,6 +54,10 @@ button,input,textarea{font:inherit}button{cursor:pointer;color:inherit;border:0}
 .image-result{margin-top:18px;text-align:center}.image-result img{display:block;max-width:100%;max-height:65vh;margin:0 auto;border-radius:14px;border:1px solid #393b49}.image-result a{display:inline-block;margin-top:12px;color:#c8c2ff;font-size:13px}
 .image-back{background:#30333d;border-radius:9px;padding:9px 12px;margin-bottom:16px}
 
+.info-card{margin:14px 0 4px 42px;padding:14px;border:1px solid #3b3e4a;border-radius:15px;background:linear-gradient(145deg,#222531,#191c24);max-width:680px;overflow:hidden}
+.info-card-title{font-weight:750;font-size:15px;margin-bottom:8px}.weather-now{display:flex;align-items:center;gap:14px;margin:10px 0 14px}.weather-temp{font-size:38px;font-weight:800;letter-spacing:-1.5px}.weather-details{font-size:12px;color:#b9bbc6;line-height:1.55}.forecast-grid{display:grid;grid-template-columns:repeat(7,minmax(62px,1fr));gap:6px;overflow-x:auto}.forecast-day{background:#2b2e39;border-radius:10px;padding:9px 6px;text-align:center;font-size:11px;min-width:62px}.forecast-day strong{display:block;font-size:13px;margin:5px 0}.forecast-day span{color:#b9bbc6}.place-list{display:grid;gap:8px;margin:10px 0}.place-item{background:#2b2e39;border-radius:10px;padding:9px 11px;font-size:12px}.place-item strong{display:block;font-size:13px;margin-bottom:3px}.place-item a,.info-card a{color:#c6beff}.info-map{width:100%;height:230px;border:0;border-radius:11px;margin-top:10px;background:#282b34}.info-foot{font-size:10px;color:#9296a3;margin-top:9px}
+@media(max-width:700px){.info-card{margin-left:0}.forecast-grid{grid-template-columns:repeat(7,70px)}}
+
 .hidden{display:none!important}
 @media(max-width:700px){
  .sidebar{position:fixed;z-index:20;inset:0 auto 0 0;width:min(310px,88vw);height:100dvh;height:100svh;transform:translateX(-105%);transition:transform .22s ease;box-shadow:15px 0 40px #0008;padding: max(12px,env(safe-area-inset-top)) 12px max(12px,env(safe-area-inset-bottom));overflow-y:auto;overscroll-behavior:contain}
@@ -455,6 +459,52 @@ document.addEventListener("DOMContentLoaded",function(){
    signal?.removeEventListener("abort",abortSearch);
   }
  }
+ async function getCurrentCoordinates(signal){
+  if(!navigator.geolocation)throw Error("Браузер не поддерживает определение местоположения.");
+  return await new Promise((resolve,reject)=>{
+   const abort=()=>reject(new DOMException("Aborted","AbortError"));
+   if(signal?.aborted)return abort();
+   signal?.addEventListener("abort",abort,{once:true});
+   navigator.geolocation.getCurrentPosition(pos=>{signal?.removeEventListener("abort",abort);resolve({lat:pos.coords.latitude,lon:pos.coords.longitude});},err=>{signal?.removeEventListener("abort",abort);reject(Error(err.code===1?"Разреши Chatly AI доступ к местоположению в браузере и повтори запрос.":"Не удалось определить местоположение. Проверь GPS и разрешения браузера."));},{enableHighAccuracy:false,timeout:12000,maximumAge:300000});
+  });
+ }
+ async function getWeatherCard(signal){
+  const p=await getCurrentCoordinates(signal);
+  const url="https://api.open-meteo.com/v1/forecast?latitude="+p.lat+"&longitude="+p.lon+"&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&forecast_days=7&timezone=auto";
+  const r=await fetch(url,{signal,cache:"no-store"});if(!r.ok)throw Error("Сервис погоды временно недоступен.");
+  const data=await r.json();if(!data.current||!data.daily)throw Error("Не удалось получить прогноз погоды.");
+  const labels={0:"Ясно",1:"Преимущественно ясно",2:"Переменная облачность",3:"Облачно",45:"Туман",48:"Изморозь",51:"Морось",53:"Морось",55:"Сильная морось",61:"Небольшой дождь",63:"Дождь",65:"Сильный дождь",71:"Небольшой снег",73:"Снег",75:"Сильный снег",80:"Ливень",81:"Ливень",82:"Сильный ливень",95:"Гроза"};
+  return {type:"weather",coords:p,current:data.current,daily:data.daily,description:labels[data.current.weather_code]||"Погодные условия"};
+ }
+ async function getPlacesCard(signal){
+  const p=await getCurrentCoordinates(signal);
+  const query='[out:json][timeout:15];(node["shop"](around:2500,'+p.lat+','+p.lon+');way["shop"](around:2500,'+p.lat+','+p.lon+'););out center tags 18;';
+  const r=await fetch("https://overpass-api.de/api/interpreter",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded;charset=UTF-8"},body:"data="+encodeURIComponent(query),signal});
+  if(!r.ok)throw Error("Карта магазинов временно недоступна.");
+  const data=await r.json();const items=(data.elements||[]).map(el=>({name:el.tags?.name||"Магазин без названия",kind:el.tags?.shop||"магазин",lat:el.lat??el.center?.lat,lon:el.lon??el.center?.lon,address:[el.tags?.["addr:street"],el.tags?.["addr:housenumber"]].filter(Boolean).join(", ")})).filter(x=>Number.isFinite(x.lat)&&Number.isFinite(x.lon)).slice(0,12);
+  return {type:"places",coords:p,items};
+ }
+ function renderInfoCard(parent,data){
+  const card=document.createElement("section");card.className="info-card";
+  const title=document.createElement("div");title.className="info-card-title";
+  if(data.type==="weather"){
+   title.textContent="🌤 Погода сейчас · рядом с вами";card.append(title);
+   const now=document.createElement("div");now.className="weather-now";
+   const temp=document.createElement("div");temp.className="weather-temp";temp.textContent=Math.round(data.current.temperature_2m)+"°";
+   const details=document.createElement("div");details.className="weather-details";details.textContent=data.description+"\nОщущается как "+Math.round(data.current.apparent_temperature)+"° · ветер "+Math.round(data.current.wind_speed_10m)+" км/ч\nВлажность "+Math.round(data.current.relative_humidity_2m)+"%";now.append(temp,details);card.append(now);
+   const grid=document.createElement("div");grid.className="forecast-grid";const days=["Вс","Пн","Вт","Ср","Чт","Пт","Сб"];const labels={0:"Ясно",1:"Ясно",2:"Облачно",3:"Облачно",45:"Туман",51:"Морось",61:"Дождь",63:"Дождь",65:"Ливень",71:"Снег",73:"Снег",75:"Снег",80:"Дождь",95:"Гроза"};
+   data.daily.time.forEach((date,i)=>{const d=new Date(date+"T12:00:00");const item=document.createElement("div");item.className="forecast-day";const day=document.createElement("span");day.textContent=i===0?"Сегодня":days[d.getDay()];const desc=document.createElement("span");desc.textContent=labels[data.daily.weather_code[i]]||"Погода";const strong=document.createElement("strong");strong.textContent=Math.round(data.daily.temperature_2m_max[i])+"° / "+Math.round(data.daily.temperature_2m_min[i])+"°";const rain=document.createElement("span");rain.textContent="Дождь: "+(data.daily.precipitation_probability_max?.[i]??0)+"%";item.append(day,desc,strong,rain);grid.append(item);});card.append(grid);
+   const foot=document.createElement("div");foot.className="info-foot";foot.textContent="Источник: Open-Meteo · прогноз может обновляться.";card.append(foot);
+  }else{
+   title.textContent="🛍 Магазины рядом · до 2,5 км";card.append(title);
+   if(!data.items.length){const empty=document.createElement("div");empty.textContent="На карте не найдено магазинов в ближайшем радиусе.";card.append(empty);}
+   const list=document.createElement("div");list.className="place-list";data.items.slice(0,8).forEach(item=>{const row=document.createElement("div");row.className="place-item";const name=document.createElement("strong");name.textContent=item.name;const meta=document.createElement("span");meta.textContent=item.kind+(item.address?" · "+item.address:"");const link=document.createElement("a");link.href="https://www.google.com/maps/search/?api=1&query="+encodeURIComponent(item.name+" "+item.lat+","+item.lon);link.target="_blank";link.rel="noopener noreferrer";link.textContent="Открыть в Google Maps";row.append(name,meta,document.createElement("br"),link);list.append(row);});card.append(list);
+   const delta=.025,bbox=[data.coords.lon-delta,data.coords.lat-delta,data.coords.lon+delta,data.coords.lat+delta].join("%2C");const map=document.createElement("iframe");map.className="info-map";map.loading="lazy";map.title="Карта магазинов поблизости";map.src="https://www.openstreetmap.org/export/embed.html?bbox="+bbox+"&layer=mapnik&marker="+data.coords.lat+"%2C"+data.coords.lon;card.append(map);
+   const foot=document.createElement("div");foot.className="info-foot";foot.textContent="Карта: OpenStreetMap. Список зависит от данных карты и может быть неполным.";card.append(foot);
+  }
+  parent.append(card);
+ }
+
  async function send(){
   if(window.chatlyMaintenanceState?.closed){alert(window.chatlyMaintenanceState.message||"Chatly AI временно недоступен.");return;}
   const value=$("prompt").value.trim();
@@ -472,12 +522,17 @@ document.addEventListener("DOMContentLoaded",function(){
   selectedApi=apiForModel(modelId);
   const activeModelName=modelNames[modelId]||"Chatly AI";
   const wantsWebSearch=/(?:найди|поищи|поищи в сети|поиск в интернете|в интернете|из интернета|источник|ссылк|последн(?:ие|яя|ий)?|сегодняшн(?:ие|яя|ий)? новости|новост(?:и|ях)|актуальн(?:ые|ая|ый) данные|что нового|где находится|сколько стоит|цена|курс валют|погода|расписание|сравни цены|сравнение актуальных|обзор новинок|релиз|обновлен(?:ие|ия)|вышел ли)/i.test(value);
+  const wantsWeather=/(?:погод|температур|прогноз на неделю|будет ли дождь|будет ли снег)/i.test(value);
+  const wantsPlaces=/(?:где (?:есть|находится|рядом)|ближайш(?:ий|ие|ая)|рядом со мной|поблизости).*(?:магазин|супермаркет|торгов|продукт)|(?:магазин|супермаркет|торговый центр).*(?:рядом|поблизости|ближайш)/i.test(value);
+  const wantsWebSearchBase=wantsWebSearch;
+  const wantsWebSearch=wantsWebSearchBase&&!wantsWeather&&!wantsPlaces;
   const assistantMessage={role:"assistant",content:"",status:activeModelName+" обрабатывает запрос…"};
   c.messages.push(assistantMessage);c.updated=Date.now();persist();
   const assistantIndex=c.messages.length-1;
   const node=addMessage("assistant","",assistantIndex,true,assistantMessage.status,c.id);
   let webResults=[];
   let webSearchFailed=false;
+  let infoCardData=null;
   const startedAt=Date.now();
   let generationStartedAt=0;
   let receivedText=false;
@@ -497,6 +552,15 @@ document.addEventListener("DOMContentLoaded",function(){
   let requestTimer=null;
   try{
    let searchContext="";
+   if(wantsWeather||wantsPlaces){
+    researchText.textContent=wantsWeather?"Chatly получает прогноз погоды":"Chatly ищет магазины поблизости";
+    try{
+     infoCardData=wantsWeather?await getWeatherCard(controller.signal):await getPlacesCard(controller.signal);
+     if(wantsWeather){const d=infoCardData;searchContext="\n\nПРОВЕРЕННЫЕ ДАННЫЕ ПОГОДЫ РЯДОМ С ПОЛЬЗОВАТЕЛЕМ: сейчас "+d.current.temperature_2m+"°C, "+d.description+", ощущается как "+d.current.apparent_temperature+"°C, ветер "+d.current.wind_speed_10m+" км/ч. Прогноз на 7 дней (дата: максимум/минимум): "+d.daily.time.map((x,i)=>x+": "+d.daily.temperature_2m_max[i]+"°/"+d.daily.temperature_2m_min[i]+"°, вероятность осадков "+(d.daily.precipitation_probability_max?.[i]??0)+"%").join("; ")+". Используй только эти свежие данные и не выдумывай другие значения.";
+     }else{searchContext="\n\nНАЙДЕННЫЕ МАГАЗИНЫ РЯДОМ С ПОЛЬЗОВАТЕЛЕМ (данные OpenStreetMap, координаты): "+infoCardData.items.map(x=>x.name+" ("+x.kind+") "+x.lat+","+x.lon+(x.address?", "+x.address:"")).join("; ")+". Не утверждай, что список полный; предложи открыть карту.";} 
+    }catch(infoError){if(infoError.name==="AbortError")throw infoError;researchText.textContent="Не удалось получить данные сервиса · Chatly отвечает";searchContext="\n\nПользователь запросил живые данные, но сервис не ответил. Не выдумывай температуру, прогноз или адреса; объясни, что не удалось получить данные и попроси разрешение на геолокацию или уточнение места.";
+    }
+   }
    if(wantsWebSearch){
     researchText.textContent="Chatly ищет в интернете";
     setStatus("Chatly");
@@ -638,7 +702,7 @@ document.addEventListener("DOMContentLoaded",function(){
    assistantMessage.content=answer;
    c.updated=Date.now();
    persist();
-   if(activeId===c.id){render();$("messages").scrollTop=$("messages").scrollHeight;}
+   if(activeId===c.id){render();if(infoCardData){const visibleMessage=[...$("messages").querySelectorAll(".message")].find(el=>el.dataset.chatId===c.id&&el.dataset.messageIndex===String(assistantIndex));if(visibleMessage)renderInfoCard(visibleMessage.querySelector(".message-body"),infoCardData);} $("messages").scrollTop=$("messages").scrollHeight;}
    setStatus((modelNames[modelId]||"Модель")+" ответила","ok");
   }catch(e){
    const isMixedContent=window.location.protocol==="https:"&&/^http:\/\//i.test(apiForModel(modelId));
