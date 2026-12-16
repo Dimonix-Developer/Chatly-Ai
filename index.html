@@ -728,7 +728,7 @@ document.addEventListener("DOMContentLoaded",function(){
    assistantMessage.content=answer;
    c.updated=Date.now();
    persist();
-   if(activeId===c.id){render();if(infoCardData){const visibleMessage=[...$("messages").querySelectorAll(".message")].find(el=>el.dataset.chatId===c.id&&el.dataset.messageIndex===String(assistantIndex));if(visibleMessage)renderInfoCard(visibleMessage.querySelector(".message-body"),infoCardData);} $("messages").scrollTop=$("messages").scrollHeight;}
+   if(activeId===c.id){render();if(infoCardData){const visibleMessage=$("messages").lastElementChild;const messageBody=visibleMessage?.querySelector(".message-body");if(messageBody){const oldCard=messageBody.querySelector(".info-card");if(oldCard)oldCard.remove();const cardHost=document.createElement("div");renderInfoCard(cardHost,infoCardData);const infoCard=cardHost.firstElementChild;const messageText=messageBody.querySelector(".message-text");if(infoCard&&messageText)messageBody.insertBefore(infoCard,messageText);else if(infoCard)messageBody.append(infoCard);}} $("messages").scrollTop=$("messages").scrollHeight;}
    setStatus((modelNames[modelId]||"Модель")+" ответила","ok");
   }catch(e){
    const isMixedContent=window.location.protocol==="https:"&&/^http:\/\//i.test(apiForModel(modelId));
