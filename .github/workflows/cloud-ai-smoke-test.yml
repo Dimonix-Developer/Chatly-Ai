@@ -16,13 +16,33 @@ jobs:
           BASE="https://chatly-ai-cloud.dimasitokhov.workers.dev/v1"
           curl --fail --silent --show-error --max-time 20 "$BASE/health" | tee /tmp/health.json
           node -e 'const x=require("/tmp/health.json"); if(x.status!=="ok" || !String(x.model||"").includes("gemma")) process.exit(1); console.log("Health OK:",x.model)'
-      - name: Send a real request to Google Gemma 4
+      - name: Test Google Gemma 4
         run: |
           set -euo pipefail
           BASE="https://chatly-ai-cloud.dimasitokhov.workers.dev/v1"
           curl --fail --silent --show-error --max-time 120 \
             -H "Content-Type: application/json" \
             -X POST "$BASE/chat/completions" \
-            --data-binary '{"model":"google-gemma-4","messages":[{"role":"system","content":"Отвечай кратко по-русски."},{"role":"user","content":"Ответь одной короткой фразой: проверка Chatly AI прошла?"}],"max_tokens":64,"temperature":0.4,"stream":false}' \
-            | tee /tmp/answer.json
-          node -e 'const x=require("/tmp/answer.json"); const t=x.choices?.[0]?.message?.content; if(typeof t!=="string" || !t.trim()) { console.error("No assistant text:",JSON.stringify(x)); process.exit(1); } console.log("Gemma response:",t)'
+            --data-binary '{"model":"google-gemma-4","messages":[{"role":"system","content":"Отвечай кратко по-русски."},{"role":"user","content":"Ответь одной короткой фразой: проверка Chatly AI прошла?"}],"max_tokens":96,"temperature":0.4,"stream":false}' \
+            | tee /tmp/gemma.json
+          node -e 'const x=require("/tmp/gemma.json"); const t=x.choices?.[0]?.message?.content; if(typeof t!=="string" || !t.trim()) { console.error("Gemma returned no assistant text:",JSON.stringify(x)); process.exit(1); } console.log("Gemma OK:",t)'
+      - name: Test GLM-4.7 Flash
+        run: |
+          set -euo pipefail
+          BASE="https://chatly-ai-cloud.dimasitokhov.workers.dev/v1"
+          curl --fail --silent --show-error --max-time 120 \
+            -H "Content-Type: application/json" \
+            -X POST "$BASE/chat/completions" \
+            --data-binary '{"model":"glm-4.7-flash","messages":[{"role":"system","content":"Отвечай кратко по-русски."},{"role":"user","content":"Ответь одной короткой фразой: проверка Chatly AI прошла?"}],"max_tokens":96,"temperature":0.4,"stream":false}' \
+            | tee /tmp/glm.json
+          node -e 'const x=require("/tmp/glm.json"); const t=x.choices?.[0]?.message?.content; if(typeof t!=="string" || !t.trim()) { console.error("GLM returned no assistant text:",JSON.stringify(x)); process.exit(1); } console.log("GLM OK:",t)'
+      - name: Test web search endpoint
+        run: |
+          set -euo pipefail
+          BASE="https://chatly-ai-cloud.dimasitokhov.workers.dev/v1"
+          curl --fail --silent --show-error --max-time 40 \
+            -H "Content-Type: application/json" \
+            -X POST "$BASE/search" \
+            --data-binary '{"query":"Android latest news"}' \
+            | tee /tmp/search.json
+          node -e 'const x=require("/tmp/search.json"); if(!Array.isArray(x.items) || !x.items.length || !x.provider) { console.error("Search returned no sources:",JSON.stringify(x)); process.exit(1); } console.log("Search OK:",x.provider,"—",x.items.length,"sources")'
