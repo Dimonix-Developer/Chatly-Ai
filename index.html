@@ -282,12 +282,18 @@ document.addEventListener("DOMContentLoaded",function(){
 <script>
 (() => {
  const $=id=>document.getElementById(id);
- const DEFAULT_API="http://192.168.0.136:8080/v1";
+ const DEFAULT_API="http://127.0.0.1:8080/v1";
  const oldApi=localStorage.getItem("chatly_ai_api")||DEFAULT_API;
  const normalizeDirectApi=(value,port)=>{
   const raw=String(value||"").trim();
-  try{const url=new URL(raw);if(/\.loca\.lt$/i.test(url.hostname)||["localhost","127.0.0.1"].includes(url.hostname))return "http://192.168.0.136:"+port+"/v1";if(url.pathname==="/tiny/v1"||url.pathname==="/qwen/v1")url.pathname="/v1";return url.toString().replace(/\/$/,"");}
-  catch{return "http://192.168.0.136:"+port+"/v1";}
+  try{
+   const url=new URL(raw);
+   if(url.protocol!=="http:"&&url.protocol!=="https:")throw new Error("Unsupported API protocol");
+   if(url.pathname==="/tiny/v1"||url.pathname==="/qwen/v1")url.pathname="/v1";
+   if(!url.port)url.port=String(port);
+   if(url.pathname==="/")url.pathname="/v1";
+   return url.toString().replace(/\/$/,"");
+  }catch{return "http://127.0.0.1:"+port+"/v1";}
  };
  let apiTiny=normalizeDirectApi(localStorage.getItem("chatly_ai_api_tiny")||oldApi,8080);
  let apiQwen=normalizeDirectApi(localStorage.getItem("chatly_ai_api_qwen")||oldApi.replace(/:8080(?=\/v1$)/,":8081"),8081);
