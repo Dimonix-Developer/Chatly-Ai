@@ -238,8 +238,8 @@ document.addEventListener("DOMContentLoaded",function(){
       <div class="music-card">
         <h1 class="music-title">♫ Chatly Music</h1>
         <p class="music-subtitle">Открой официальный плеер любимого сервиса прямо здесь. Вставь ссылку на трек, альбом или плейлист — Chatly Music встроит его без скачивания и обхода ограничений платформы.</p>
-        <div class="music-row"><input id="musicUrl" type="url" inputmode="url" placeholder="Вставь ссылку YouTube Music, Spotify, SoundCloud или Apple Music"><button id="musicPlay" type="button">▶ Открыть</button></div>
-        <div class="music-search-buttons"><button type="button" data-music-search="youtube">YouTube Music</button><button type="button" data-music-search="spotify">Spotify</button><button type="button" data-music-search="soundcloud">SoundCloud</button><button type="button" data-music-search="apple">Apple Music</button></div>
+        <div class="music-row"><input id="musicUrl" type="url" inputmode="url" placeholder="Вставь ссылку на YouTube Music, Spotify, SoundCloud, Apple Music или Яндекс Музыку"><button id="musicPlay" type="button">▶ Открыть</button></div>
+        <div class="music-search-buttons"><button type="button" data-music-search="youtube">YouTube Music</button><button type="button" data-music-search="spotify">Spotify</button><button type="button" data-music-search="soundcloud">SoundCloud</button><button type="button" data-music-search="apple">Apple Music</button><button type="button" data-music-search="yandex">Яндекс Музыка</button><button type="button" data-music-search="vk">VK Музыка</button><button type="button" data-music-search="zvuk">Звук</button></div>
         <div class="music-player-wrap" id="musicPlayerWrap"><div class="music-hint" style="padding:18px">Здесь появятся найденные песни и плеер.</div></div><div id="musicSearchResults" class="music-search-results"></div>
         <p class="music-hint" id="musicStatus">Полное воспроизведение зависит от правил сервиса, региона, аккаунта и доступности встроенного плеера. Chatly не скачивает и не хранит музыку.</p>
       </div>
@@ -602,7 +602,10 @@ document.addEventListener("DOMContentLoaded",function(){
    {re:/spotify|спотифай/i,url:q=>"https://open.spotify.com/search/"+encodeURIComponent(q),name:"Spotify"},
    {re:/soundcloud|саундклауд/i,url:q=>"https://soundcloud.com/search?q="+encodeURIComponent(q),name:"SoundCloud"},
    {re:/apple\s*music|эпл\s*мьюзик|эппл\s*музыке?/i,url:q=>"https://music.apple.com/search?term="+encodeURIComponent(q),name:"Apple Music"},
-   {re:/deezer|дизер/i,url:q=>"https://www.deezer.com/search/"+encodeURIComponent(q),name:"Deezer"}
+   {re:/deezer|дизер/i,url:q=>"https://www.deezer.com/search/"+encodeURIComponent(q),name:"Deezer"},
+   {re:/яндекс\s*музык[аеуы]?|yandex\s*music/i,url:q=>"https://music.yandex.ru/search?text="+encodeURIComponent(q),name:"Яндекс Музыка"},
+   {re:/вк\s*музык[аеуы]?|vk\s*music|вконтакте/i,url:q=>"https://vk.com/audio?q="+encodeURIComponent(q),name:"VK Музыка"},
+   {re:/звук(?:е|а)?/i,url:q=>"https://zvuk.com/search?query="+encodeURIComponent(q),name:"Звук"}
   ];
   const platform=platforms.find(x=>x.re.test(raw));
   if(!platform)return null;
@@ -616,6 +619,7 @@ document.addEventListener("DOMContentLoaded",function(){
   if(!query)return {platform:platform.name,missing:true};
   return {platform:platform.name,query,url:platform.url(query)};
  }
+ const platformsForMusic={"YouTube Music":"https://music.youtube.com/search?q=","Spotify":"https://open.spotify.com/search/","SoundCloud":"https://soundcloud.com/search?q=","Apple Music":"https://music.apple.com/search?term=","Deezer":"https://www.deezer.com/search/","Яндекс Музыка":"https://music.yandex.ru/search?text=","VK Музыка":"https://vk.com/audio?q=","Звук":"https://zvuk.com/search?query="};
  async function searchChatlyMusic(query,platform){
   const results=$("musicSearchResults"),wrap=$("musicPlayerWrap"),status=$("musicStatus");
   results.replaceChildren();wrap.innerHTML='<div class="music-hint" style="padding:18px">Ищем песню…</div>';
@@ -639,7 +643,8 @@ document.addEventListener("DOMContentLoaded",function(){
      wrap.replaceChildren();const now=document.createElement("div");now.className="music-now-playing";now.append(img.cloneNode(),info.cloneNode(true),audio);wrap.append(now);
      status.textContent="Сейчас играет настоящий аудиофрагмент песни. Полную версию можно открыть на площадке.";
     });
-    const full=document.createElement("a");full.href=track.trackViewUrl||"https://music.apple.com/search?term="+encodeURIComponent(query);full.target="_blank";full.rel="noopener noreferrer";full.textContent="Полная версия ↗";
+    const target=(platformsForMusic[platform]||"https://music.apple.com/search?term=")+encodeURIComponent(query);
+    const full=document.createElement("a");full.href=target;full.target="_blank";full.rel="noopener noreferrer";full.textContent="Открыть в "+(platform||"музыкальном сервисе")+" ↗";
     info.append(title,artist,play,full);card.append(img,info);results.append(card);
    });
   }catch(error){wrap.innerHTML='<div class="music-hint" style="padding:18px">Не удалось выполнить поиск музыки. Проверь подключение и попробуй ещё раз.</div>';status.textContent="Ошибка музыкального поиска: "+error.message;}
@@ -959,6 +964,12 @@ document.addEventListener("DOMContentLoaded",function(){
   }
   if(host==="soundcloud.com"||host==="m.soundcloud.com")return "https://w.soundcloud.com/player/?url="+encodeURIComponent(u.origin+u.pathname+u.search)+"&auto_play=false";
   if(host==="music.apple.com"||host==="embed.music.apple.com")return "https://embed.music.apple.com"+u.pathname+u.search;
+  if(host==="music.yandex.ru"||host==="music.yandex.com"){
+   const m=u.pathname.match(/\/album\/(\d+)\/track\/(\d+)/);
+   if(m)return "https://music.yandex.ru/iframe/#track/"+m[2]+"/"+m[1];
+   if(u.pathname.includes("/iframe/"))return u.href;
+   return null;
+  }
   if(host==="deezer.com"||host==="www.deezer.com"){
    const m=u.pathname.match(/^\/(track|album|playlist)\/(\d+)/);return m?"https://widget.deezer.com/widget/dark/"+m[1]+"/"+m[2]:null;
   }
@@ -966,7 +977,7 @@ document.addEventListener("DOMContentLoaded",function(){
  }
  function playMusicLink(){
   const raw=$("musicUrl").value.trim(),src=musicEmbedUrl(raw),wrap=$("musicPlayerWrap");
-  if(!src){$("musicStatus").textContent="Не удалось распознать ссылку. Поддерживаются ссылки на YouTube / YouTube Music, Spotify, SoundCloud, Apple Music и Deezer.";return;}
+  if(!src){$("musicStatus").textContent="Не удалось распознать ссылку. Поддерживаются ссылки на YouTube / YouTube Music, Spotify, SoundCloud, Apple Music, Яндекс Музыку и Deezer.";return;}
   const frame=document.createElement("iframe");frame.src=src;frame.title="Официальный музыкальный плеер";frame.loading="lazy";frame.allow="autoplay; encrypted-media; picture-in-picture; clipboard-write";frame.allowFullscreen=true;frame.referrerPolicy="strict-origin-when-cross-origin";wrap.replaceChildren(frame);
   $("musicStatus").textContent="Плеер загружен. Нажми Play внутри официального плеера. Возможность полного воспроизведения определяет сам сервис.";
  }
@@ -1025,7 +1036,7 @@ document.addEventListener("DOMContentLoaded",function(){
  }
  $("imageGeneratorOpen").onclick=()=>{showImageMode();$("sidebar").classList.remove("open");};
  $("musicOpen").onclick=showMusicMode;$("musicBack").onclick=showChatMode;$("musicPlay").onclick=playMusicLink;$("musicUrl").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();playMusicLink();}});
- document.querySelectorAll("[data-music-search]").forEach(button=>button.addEventListener("click",()=>{const q=$("musicUrl").value.trim();if(!q){$("musicStatus").textContent="Сначала введи название песни или исполнителя в поле выше.";return;}const encoded=encodeURIComponent(q);const urls={youtube:"https://music.youtube.com/search?q="+encoded,spotify:"https://open.spotify.com/search/"+encoded,soundcloud:"https://soundcloud.com/search?q="+encoded,apple:"https://music.apple.com/search?term="+encoded};window.open(urls[button.dataset.musicSearch],"_blank","noopener");}));
+ document.querySelectorAll("[data-music-search]").forEach(button=>button.addEventListener("click",()=>{const q=$("musicUrl").value.trim();if(!q){$("musicStatus").textContent="Сначала введи название песни или исполнителя в поле выше.";return;}const encoded=encodeURIComponent(q);const urls={youtube:"https://music.youtube.com/search?q="+encoded,spotify:"https://open.spotify.com/search/"+encoded,soundcloud:"https://soundcloud.com/search?q="+encoded,apple:"https://music.apple.com/search?term="+encoded,yandex:"https://music.yandex.ru/search?text="+encoded,vk:"https://vk.com/audio?q="+encoded,zvuk:"https://zvuk.com/search?query="+encoded};window.open(urls[button.dataset.musicSearch],"_blank","noopener");}));
 
  $("imageGeneratorTop").onclick=showImageMode;
  $("imageBack").onclick=showChatMode;
