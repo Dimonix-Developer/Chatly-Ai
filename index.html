@@ -419,7 +419,7 @@ document.addEventListener("DOMContentLoaded",function(){
   const abortSearch=()=>searchController.abort();
   if(signal?.aborted)searchController.abort();
   else signal?.addEventListener("abort",abortSearch,{once:true});
-  const searchTimer=setTimeout(()=>{searchTimedOut=true;searchController.abort();},18000);
+  const searchTimer=setTimeout(()=>{searchTimedOut=true;searchController.abort();},25000);
   try{
    const response=await fetch(CLOUD_API+"/search",{
     method:"POST",
