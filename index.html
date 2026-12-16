@@ -191,7 +191,7 @@ document.addEventListener("DOMContentLoaded",function(){
       <button class="image-back" id="imageBack" type="button">← Вернуться в чат</button>
       <div class="image-card">
         <h1 class="image-title">🎨 Chatly Image</h1>
-        <p class="image-subtitle">Создавай изображения прямо в Chatly AI. Генерация выполняется в облаке AI Horde — установка моделей не нужна.</p>
+        <p class="image-subtitle">Опиши идею — Chatly сама создаст изображение с помощью облачной модели FLUX. Устанавливать модели на компьютер не нужно.</p>
         <textarea class="image-prompt" id="imagePrompt" placeholder="Например: уютный футуристический город на берегу моря на закате, цифровая иллюстрация…"></textarea>
         <div class="image-options">
           <label>Стиль
@@ -204,10 +204,10 @@ document.addEventListener("DOMContentLoaded",function(){
               <option value="watercolor painting, artistic">Акварель</option>
             </select>
           </label>
-          <label>Формат
-            <select id="imageSize">
-              <option value="512">Квадрат 512 × 512</option>
-              <option value="768">Большой квадрат 768 × 768</option>
+          <label>Качество
+            <select id="imageQuality">
+              <option value="fast">Быстрая генерация</option>
+              <option value="detail">Больше деталей</option>
             </select>
           </label>
         </div>
@@ -215,7 +215,7 @@ document.addEventListener("DOMContentLoaded",function(){
         <div class="image-progress hidden" id="imageProgress" role="status" aria-live="polite"></div>
         <div class="image-result" id="imageResult"></div>
       </div>
-      <p class="disclaimer">AI Horde использует добровольные серверы. Время ожидания зависит от очереди. Анонимные запросы имеют низкий приоритет; изображения могут передаваться для улучшения моделей.</p>
+      <p class="disclaimer">Изображения создаются в Cloudflare Workers AI. Доступность зависит от лимитов и состояния облачной модели.</p>
     </section>
     <div class="composer-wrap" id="composerWrap">
       <div class="composer">
@@ -706,45 +706,36 @@ document.addEventListener("DOMContentLoaded",function(){
  async function generateImage(){
   const prompt=$("imagePrompt").value.trim();
   if(!prompt){alert("Сначала напиши, какое изображение создать.");return;}
+  if(prompt.length>1800){alert("Описание должно быть не длиннее 1800 символов.");return;}
   const button=$("imageGenerate"),progress=$("imageProgress"),result=$("imageResult");
   button.disabled=true;imageAbort=false;result.replaceChildren();progress.classList.remove("hidden");
   const started=Date.now();const setProgress=t=>{progress.textContent=t;};
   const style=$("imageStyle").value;const fullPrompt=style?prompt+", "+style:prompt;
-  const clientHeaders={"Content-Type":"application/json","apikey":"0000000000","Client-Agent":"ChatlyAI:1.0:github.com/Dimonix-Developer/Chatly-Ai"};
+  const controller=new AbortController();
+  const timeout=setTimeout(()=>controller.abort(),150000);
   try{
-   setProgress("Подключаемся к AI Horde и отправляем запрос…");
-   const submit=await fetch("https://aihorde.net/api/v2/generate/async",{method:"POST",headers:clientHeaders,body:JSON.stringify({prompt:fullPrompt,params:{width:Number($("imageSize").value),height:Number($("imageSize").value),steps:25,n:1},nsfw:false,censor_nsfw:true,shared:true,r2:true,slow_workers:true,extra_slow_workers:true})});
-   const submitData=await submit.json().catch(()=>({}));
-   if(!submit.ok)throw Error(submitData.message||submitData.errors?.[0]?.message||("AI Horde HTTP "+submit.status));
-   if(!submitData.id)throw Error("AI Horde не вернул ID задания.");
-   const requestId=submitData.id;
-   let done=false;let lastQueue=null;
-   while(!done){
-    if(imageAbort)throw Error("Генерация остановлена.");
-    await new Promise(resolve=>setTimeout(resolve,3500));
-    const check=await fetch("https://aihorde.net/api/v2/generate/check/"+encodeURIComponent(requestId),{headers:{"Client-Agent":clientHeaders["Client-Agent"]},cache:"no-store"});
-    const state=await check.json().catch(()=>({}));
-    if(!check.ok)throw Error(state.message||("Проверка задания: HTTP "+check.status));
-    done=!!state.done;
-    const elapsed=Math.round((Date.now()-started)/1000);
-    const queue=state.queue_position;
-    setProgress(done?"Изображение готово! Загружаем результат…":(queue!==undefined?"В очереди: позиция "+queue+" · прошло "+elapsed+" сек":"AI Horde создаёт изображение… · "+elapsed+" сек"));
-    if(state.faulted)throw Error(state.fault_reason||"AI Horde не смог выполнить запрос.");
-    
-   }
-   const finalResponse=await fetch("https://aihorde.net/api/v2/generate/status/"+encodeURIComponent(requestId),{headers:{"Client-Agent":clientHeaders["Client-Agent"]},cache:"no-store"});
-   const finalData=await finalResponse.json().catch(()=>({}));
-   if(!finalResponse.ok)throw Error(finalData.message||("Получение изображения: HTTP "+finalResponse.status));
-   const generation=finalData.generations?.[0];
-   if(!generation?.img)throw Error("Задание завершено, но изображение не вернулось.");
-   const img=document.createElement("img");img.alt="Изображение, созданное Chatly Image";img.loading="lazy";
-   img.src=generation.img.startsWith("data:")||/^https?:\/\//i.test(generation.img)?generation.img:"data:image/webp;base64,"+generation.img;
-   img.onerror=()=>setProgress("Изображение создано, но не удалось его отобразить. Попробуй ещё раз.");
-   const link=document.createElement("a");link.href=img.src;link.target="_blank";link.rel="noopener";link.textContent="Открыть изображение в полном размере";
+   setProgress("Chatly подключается к собственной модели генерации изображений…");
+   const response=await fetch(CLOUD_API+"/images/generations",{
+    method:"POST",
+    headers:{"Content-Type":"application/json"},
+    signal:controller.signal,
+    body:JSON.stringify({prompt:fullPrompt,quality:$("imageQuality").value})
+   });
+   const data=await response.json().catch(()=>({}));
+   if(!response.ok)throw Error(data.error?.message||data.message||("Сервер изображений: HTTP "+response.status)+(data.error?.detail?" · "+data.error.detail:""));
+   const imageUrl=data.data?.[0]?.url;
+   if(!imageUrl||!imageUrl.startsWith("data:image/"))throw Error("Сервер не вернул готовое изображение.");
+   const img=document.createElement("img");img.alt="Изображение, созданное Chatly Image";img.loading="lazy";img.src=imageUrl;
+   const link=document.createElement("a");link.href=imageUrl;link.download="chatly-image.jpg";link.textContent="Скачать изображение";
    result.append(img,link);
-   setProgress("Готово · "+Math.round((Date.now()-started)/1000)+" сек · AI Horde");
-  }catch(error){setProgress("Не удалось создать изображение: "+(error.message||String(error)));}
-  finally{button.disabled=false;}
+   setProgress("Готово · "+Math.round((Date.now()-started)/1000)+" сек · Chatly Image / FLUX.1 schnell");
+  }catch(error){
+   const message=error.name==="AbortError"?"Генерация заняла слишком много времени. Попробуй ещё раз.":(error.message||String(error));
+   setProgress("Не удалось создать изображение: "+message);
+  }finally{
+   clearTimeout(timeout);
+   button.disabled=false;
+  }
  }
  $("imageGeneratorOpen").onclick=()=>{showImageMode();$("sidebar").classList.remove("open");};
  $("imageGeneratorTop").onclick=showImageMode;
