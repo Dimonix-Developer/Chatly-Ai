@@ -58,6 +58,16 @@ button,input,textarea{font:inherit}button{cursor:pointer;color:inherit;border:0}
 .info-card-title{font-weight:750;font-size:15px;margin-bottom:8px}.weather-now{display:flex;align-items:center;gap:14px;margin:10px 0 14px}.weather-temp{font-size:38px;font-weight:800;letter-spacing:-1.5px}.weather-details{font-size:12px;color:#b9bbc6;line-height:1.55}.forecast-grid{display:grid;grid-template-columns:repeat(7,minmax(62px,1fr));gap:6px;overflow-x:auto}.forecast-day{background:#2b2e39;border-radius:10px;padding:9px 6px;text-align:center;font-size:11px;min-width:62px}.forecast-day strong{display:block;font-size:13px;margin:5px 0}.forecast-day span{color:#b9bbc6}.place-list{display:grid;gap:8px;margin:10px 0}.place-item{background:#2b2e39;border-radius:10px;padding:9px 11px;font-size:12px}.place-item strong{display:block;font-size:13px;margin-bottom:3px}.place-item a,.info-card a{color:#c6beff}.info-map{width:100%;height:230px;border:0;border-radius:11px;margin-top:10px;background:#282b34}.info-foot{font-size:10px;color:#9296a3;margin-top:9px}
 @media(max-width:700px){.info-card{margin-left:0}.forecast-grid{grid-template-columns:repeat(7,70px)}}
 
+.music-panel{width:min(760px,100%);margin:0 auto;flex:1;min-height:0;overflow:auto;padding:28px 0 24px}
+.music-card{background:linear-gradient(145deg,#222431,#1a1c24);border:1px solid #393b49;border-radius:20px;padding:20px}
+.music-title{font-size:25px;font-weight:750;margin:0 0 7px}.music-subtitle{color:var(--muted);font-size:13px;line-height:1.5;margin:0 0 18px}
+.music-row{display:flex;gap:8px;flex-wrap:wrap}.music-row input,.music-row select{min-width:0;flex:1;background:#14161c;border:1px solid #41434e;border-radius:10px;padding:12px;color:var(--text);outline:none}
+.music-row button,.music-search-buttons button{border-radius:10px;padding:11px 13px;background:var(--accent);color:#171522;font-weight:700}
+.music-search-buttons{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.music-search-buttons button{background:#30333d;color:#eee;font-size:12px}
+.music-player-wrap{margin-top:18px;border:1px solid #393b49;border-radius:14px;overflow:hidden;background:#14161c;min-height:100px}.music-player-wrap iframe{display:block;width:100%;height:380px;border:0;background:#14161c}
+.music-hint{font-size:11px;color:#a3a6b0;line-height:1.5;margin:12px 0 0}.music-back{background:#30333d;border-radius:9px;padding:9px 12px;margin-bottom:16px}
+@media(max-width:700px){.music-panel{padding:16px 0}.music-card{padding:15px}.music-player-wrap iframe{height:320px}.music-row button{width:100%}}
+
 .hidden{display:none!important}
 @media(max-width:700px){
  .sidebar{position:fixed;z-index:20;inset:0 auto 0 0;width:min(310px,88vw);height:100dvh;height:100svh;transform:translateX(-105%);transition:transform .22s ease;box-shadow:15px 0 40px #0008;padding: max(12px,env(safe-area-inset-top)) 12px max(12px,env(safe-area-inset-bottom));overflow-y:auto;overscroll-behavior:contain}
@@ -177,7 +187,7 @@ document.addEventListener("DOMContentLoaded",function(){
   <div class="section-label">Недавние</div>
   <div class="chat-list" id="chatList"></div>
   <div class="account-card hidden" id="accountCard"><div class="account-avatar" id="accountAvatar">C</div><div class="account-info"><div class="account-name" id="accountName">Chatly ID</div><div class="account-id" id="accountUsername">Аккаунт не подключён</div></div><button class="account-logout" id="accountLogout" type="button">Выйти</button></div>
-  <div class="side-bottom"><button class="side-action" id="chatlyLogin">🔐 Войти через Chatly ID</button><button class="side-action" id="settingsOpen">⚙ Настройки</button><button class="side-action" id="connectionCheck">◉ Проверить подключение</button><a class="side-action status-link" href="status.html" target="_blank" rel="noopener">📡 Статус серверов Chatly AI</a><button class="admin-button" id="adminOpen" type="button">🛠 Администратор</button><button class="side-action" id="imageGeneratorOpen">🎨 Генератор изображений</button></div>
+  <div class="side-bottom"><button class="side-action" id="chatlyLogin">🔐 Войти через Chatly ID</button><button class="side-action" id="settingsOpen">⚙ Настройки</button><button class="side-action" id="connectionCheck">◉ Проверить подключение</button><a class="side-action status-link" href="status.html" target="_blank" rel="noopener">📡 Статус серверов Chatly AI</a><button class="admin-button" id="adminOpen" type="button">🛠 Администратор</button><button class="side-action" id="imageGeneratorOpen">🎨 Генератор изображений</button><button class="side-action" id="musicOpen">♫ Chatly Music</button></div>
 </aside>
 <main class="main">
   <header class="topbar">
@@ -220,6 +230,18 @@ document.addEventListener("DOMContentLoaded",function(){
         <div class="image-result" id="imageResult"></div>
       </div>
       <p class="disclaimer">Изображения создаются в Cloudflare Workers AI. Доступность зависит от лимитов и состояния облачной модели.</p>
+    </section>
+
+    <section class="music-panel hidden" id="musicPanel">
+      <button class="music-back" id="musicBack" type="button">← Вернуться в чат</button>
+      <div class="music-card">
+        <h1 class="music-title">♫ Chatly Music</h1>
+        <p class="music-subtitle">Открой официальный плеер любимого сервиса прямо здесь. Вставь ссылку на трек, альбом или плейлист — Chatly Music встроит его без скачивания и обхода ограничений платформы.</p>
+        <div class="music-row"><input id="musicUrl" type="url" inputmode="url" placeholder="Вставь ссылку YouTube Music, Spotify, SoundCloud или Apple Music"><button id="musicPlay" type="button">▶ Открыть</button></div>
+        <div class="music-search-buttons"><button type="button" data-music-search="youtube">YouTube Music</button><button type="button" data-music-search="spotify">Spotify</button><button type="button" data-music-search="soundcloud">SoundCloud</button><button type="button" data-music-search="apple">Apple Music</button></div>
+        <div class="music-player-wrap" id="musicPlayerWrap"><div class="music-hint" style="padding:18px">Плеер появится здесь после добавления ссылки.</div></div>
+        <p class="music-hint" id="musicStatus">Полное воспроизведение зависит от правил сервиса, региона, аккаунта и доступности встроенного плеера. Chatly не скачивает и не хранит музыку.</p>
+      </div>
     </section>
     <div class="composer-wrap" id="composerWrap">
       <div class="composer">
@@ -860,8 +882,40 @@ document.addEventListener("DOMContentLoaded",function(){
  }
 
  let imageAbort=false;
+
+ function musicEmbedUrl(raw){
+  let u;try{u=new URL(String(raw||"").trim());}catch{return null;}
+  const host=u.hostname.toLowerCase().replace(/^www\\./,"");
+  if(["youtube.com","m.youtube.com","music.youtube.com","youtu.be"].includes(host)){
+   let id=u.searchParams.get("v");if(host==="youtu.be")id=u.pathname.split("/").filter(Boolean)[0];
+   const list=u.searchParams.get("list");
+   if(list&&(!id||u.pathname.includes("playlist")))return "https://www.youtube.com/embed/videoseries?list="+encodeURIComponent(list);
+   if(id&&/^[A-Za-z0-9_-]{6,20}$/.test(id))return "https://www.youtube.com/embed/"+encodeURIComponent(id);
+   return null;
+  }
+  if(host==="open.spotify.com"||host==="spotify.com"){
+   const m=u.pathname.match(/^\\/(track|album|playlist|episode|show)\\/([A-Za-z0-9]+)\\/?/);
+   return m?"https://open.spotify.com/embed/"+m[1]+"/"+m[2]:null;
+  }
+  if(host==="soundcloud.com"||host==="m.soundcloud.com")return "https://w.soundcloud.com/player/?url="+encodeURIComponent(u.origin+u.pathname+u.search)+"&auto_play=false";
+  if(host==="music.apple.com"||host==="embed.music.apple.com")return "https://embed.music.apple.com"+u.pathname+u.search;
+  if(host==="deezer.com"||host==="www.deezer.com"){
+   const m=u.pathname.match(/^\\/(track|album|playlist)\\/(\\d+)/);return m?"https://widget.deezer.com/widget/dark/"+m[1]+"/"+m[2]:null;
+  }
+  return null;
+ }
+ function playMusicLink(){
+  const raw=$("musicUrl").value.trim(),src=musicEmbedUrl(raw),wrap=$("musicPlayerWrap");
+  if(!src){$("musicStatus").textContent="Не удалось распознать ссылку. Поддерживаются ссылки на YouTube / YouTube Music, Spotify, SoundCloud, Apple Music и Deezer.";return;}
+  const frame=document.createElement("iframe");frame.src=src;frame.title="Официальный музыкальный плеер";frame.loading="lazy";frame.allow="autoplay; encrypted-media; picture-in-picture; clipboard-write";frame.allowFullscreen=true;frame.referrerPolicy="strict-origin-when-cross-origin";wrap.replaceChildren(frame);
+  $("musicStatus").textContent="Плеер загружен. Нажми Play внутри официального плеера. Возможность полного воспроизведения определяет сам сервис.";
+ }
+ function showMusicMode(){
+  $("welcome").classList.add("hidden");$("messages").classList.add("hidden");$("imageGenerator").classList.add("hidden");$("composerWrap").classList.add("hidden");$("musicPanel").classList.remove("hidden");
+  document.querySelector(".model-name").textContent="Chatly Music";$("modelSelect").hidden=true;$("sidebar").classList.remove("open");
+ }
  function showChatMode(){
-  $("imageGenerator").classList.add("hidden");
+  $("imageGenerator").classList.add("hidden");$("musicPanel").classList.add("hidden");
   $("welcome").classList.toggle("hidden",!!(active()&&active().messages.length));
   $("messages").classList.toggle("hidden",!(active()&&active().messages.length));
   $("composerWrap")?.classList.remove("hidden");
@@ -870,7 +924,7 @@ document.addEventListener("DOMContentLoaded",function(){
   $("modelSelect").hidden=false;
  }
  function showImageMode(){
-  $("welcome").classList.add("hidden");$("messages").classList.add("hidden");
+  $("musicPanel").classList.add("hidden");$("welcome").classList.add("hidden");$("messages").classList.add("hidden");
   $("composerWrap")?.classList.add("hidden");$("imageGenerator").classList.remove("hidden");
   document.querySelector(".model-name").textContent="Chatly Image";$("modelSelect").hidden=true;
   $("sidebar").classList.remove("open");
@@ -910,6 +964,9 @@ document.addEventListener("DOMContentLoaded",function(){
   }
  }
  $("imageGeneratorOpen").onclick=()=>{showImageMode();$("sidebar").classList.remove("open");};
+ $("musicOpen").onclick=showMusicMode;$("musicBack").onclick=showChatMode;$("musicPlay").onclick=playMusicLink;$("musicUrl").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();playMusicLink();}});
+ document.querySelectorAll("[data-music-search]").forEach(button=>button.addEventListener("click",()=>{const q=$("musicUrl").value.trim();if(!q){$("musicStatus").textContent="Сначала введи название песни или исполнителя в поле выше.";return;}const encoded=encodeURIComponent(q);const urls={youtube:"https://music.youtube.com/search?q="+encoded,spotify:"https://open.spotify.com/search/"+encoded,soundcloud:"https://soundcloud.com/search?q="+encoded,apple:"https://music.apple.com/search?term="+encoded};window.open(urls[button.dataset.musicSearch],"_blank","noopener");}));
+
  $("imageGeneratorTop").onclick=showImageMode;
  $("imageBack").onclick=showChatMode;
  $("imageGenerate").onclick=generateImage;
