@@ -576,7 +576,30 @@ document.addEventListener("DOMContentLoaded",function(){
      infoCardData=wantsWeather?await getWeatherCard(controller.signal):await getPlacesCard(controller.signal);
      if(wantsWeather){const d=infoCardData;searchContext="\n\nПРОВЕРЕННЫЕ ДАННЫЕ ПОГОДЫ РЯДОМ С ПОЛЬЗОВАТЕЛЕМ: сейчас "+d.current.temperature_2m+"°C, "+d.description+", ощущается как "+d.current.apparent_temperature+"°C, ветер "+d.current.wind_speed_10m+" км/ч. Прогноз на 7 дней (дата: максимум/минимум): "+d.daily.time.map((x,i)=>x+": "+d.daily.temperature_2m_max[i]+"°/"+d.daily.temperature_2m_min[i]+"°, вероятность осадков "+(d.daily.precipitation_probability_max?.[i]??0)+"%").join("; ")+". Используй только эти свежие данные и не выдумывай другие значения.";
      }else{searchContext="\n\nНАЙДЕННЫЕ МАГАЗИНЫ РЯДОМ С ПОЛЬЗОВАТЕЛЕМ (данные OpenStreetMap, координаты): "+infoCardData.items.map(x=>x.name+" ("+x.kind+") "+x.lat+","+x.lon+(x.address?", "+x.address:"")).join("; ")+". Не утверждай, что список полный; предложи открыть карту.";} 
-    }catch(infoError){if(infoError.name==="AbortError")throw infoError;infoErrorMessage=String(infoError?.message||"Неизвестная ошибка получения местоположения");researchText.textContent="Не удалось получить данные сервиса";searchContext="\n\nПользователь запросил живые данные, но сервис не ответил. Не выдумывай температуру, прогноз или адреса; объясни, что не удалось получить данные и попроси разрешение на геолокацию или уточнение места.";
+    }catch(infoError){
+     if(infoError.name==="AbortError")throw infoError;
+     infoErrorMessage=String(infoError?.message||"Неизвестная ошибка получения местоположения");
+     if(wantsWeather){
+      researchText.textContent="Chatly ищет прогноз без доступа к GPS";
+      try{
+       const fallbackSearch=await searchWeb(value,controller.signal);
+       webResults=Array.isArray(fallbackSearch.results)?fallbackSearch.results:[];
+       if(webResults.length){
+        const compactResults=webResults.slice(0,3);
+        searchContext="\\n\\nПОИСК ПРОГНОЗА ПОГОДЫ ("+String(fallbackSearch.provider||"интернет-поиск")+"): "+compactResults.map((item,i)=>(i+1)+". "+String(item.title||"").slice(0,180)+"\\nОписание: "+String(item.snippet||"нет описания").slice(0,400)+"\\nИсточник: "+item.url).join("\\n\\n")+"\\n\\nИспользуй только найденные данные. Если в запросе не указан город или регион, не угадывай местоположение — сначала уточни у пользователя город. Не утверждай, что GPS необходим для интернет-поиска.";
+        infoErrorMessage="";
+       }else{
+        infoErrorMessage="Поиск не вернул прогноз. Укажи город или регион.";
+       }
+      }catch(fallbackError){
+       if(fallbackError.name==="AbortError")throw fallbackError;
+       infoErrorMessage="Геолокация недоступна, а интернет-поиск погоды завершился ошибкой: "+String(fallbackError?.message||fallbackError);
+       webSearchFailed=true;
+      }
+     }else{
+      researchText.textContent="Не удалось получить данные сервиса";
+      searchContext="\\n\\nПользователь запросил поиск объектов рядом, но доступ к местоположению недоступен. Не выдумывай адреса или координаты; попроси указать город или район вручную. Не утверждай, что для обычного интернет-поиска нужна геолокация.";
+     }
     }
    }
    if(wantsWebSearch){
@@ -696,7 +719,9 @@ document.addEventListener("DOMContentLoaded",function(){
     answer=String(result);
    }
    answer=answer.trim();
-   if((wantsWeather||wantsPlaces)&&!infoCardData&&infoErrorMessage){answer+="\n\n⚠️ Не удалось получить данные: "+infoErrorMessage+"\nОткрой Chatly AI напрямую в Chrome, разреши доступ к местоположению для сайта и включи системную геолокацию телефона.";} 
+   if((wantsWeather||wantsPlaces)&&!infoCardData&&infoErrorMessage){
+     answer+="\\n\\n⚠️ "+(wantsWeather?"Не удалось получить актуальный прогноз: "+infoErrorMessage+"\\nМожешь указать город или регион — геолокация телефона для обычного интернет-поиска не обязательна.":"Не удалось найти места рядом: "+infoErrorMessage+"\\nМожешь указать город или район вручную.");
+    }
    if(!answer)throw Error("Сервер завершил запрос, но не прислал текст ответа.");
    receivedText=true;
    clearInterval(progressTimer);
@@ -711,8 +736,8 @@ document.addEventListener("DOMContentLoaded",function(){
     answer+="\n\nИсточники для проверки:\n"+used.map((item,i)=>(i+1)+". "+item.title+" — "+item.url).join("\n");
     researchText.textContent="Поиск завершён · источников: "+webResults.length+" · генерация: "+generationSeconds+" сек";
    
-   }else if(wantsWebSearch){
-    researchText.textContent=(webSearchFailed?"Поиск недоступен · ответ без источников · генерация: ":"Поиск завершён · источники не найдены · генерация: ")+generationSeconds+" сек";
+   }else if(wantsWebSearch||wantsWeather){
+    researchText.textContent=(webSearchFailed?"Поиск недоступен · ответ без источников · генерация: ":"Поиск завершён · источников: "+webResults.length+" · генерация: ")+generationSeconds+" сек";
    }else{
     researchText.textContent="Ответ получен за "+generationSeconds+" сек";
    }
