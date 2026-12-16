@@ -68,6 +68,7 @@ button,input,textarea{font:inherit}button{cursor:pointer;color:inherit;border:0}
 .music-hint{font-size:11px;color:#a3a6b0;line-height:1.5;margin:12px 0 0}.music-back{background:#30333d;border-radius:9px;padding:9px 12px;margin-bottom:16px}
 @media(max-width:700px){.music-panel{padding:16px 0}.music-card{padding:15px}.music-player-wrap iframe{height:320px}.music-row button{width:100%}}
 
+.music-search-results{display:grid;gap:10px;margin-top:14px}.music-result{display:flex;align-items:center;gap:12px;padding:10px;border:1px solid var(--border);border-radius:14px;background:var(--surface)}.music-result img,.music-now-playing img{width:64px;height:64px;object-fit:cover;border-radius:10px}.music-result-info{display:flex;flex-direction:column;gap:5px;min-width:0}.music-result-info strong{font-size:14px}.music-result-info span,.music-hint{font-size:12px;color:var(--muted)}.music-result-info button,.music-result-info a{width:max-content;border:0;border-radius:9px;padding:7px 10px;background:var(--accent);color:white;text-decoration:none;font-size:12px}.music-now-playing{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:14px}.music-now-playing audio{width:100%;max-width:520px}
 .hidden{display:none!important}
 @media(max-width:700px){
  .sidebar{position:fixed;z-index:20;inset:0 auto 0 0;width:min(310px,88vw);height:100dvh;height:100svh;transform:translateX(-105%);transition:transform .22s ease;box-shadow:15px 0 40px #0008;padding: max(12px,env(safe-area-inset-top)) 12px max(12px,env(safe-area-inset-bottom));overflow-y:auto;overscroll-behavior:contain}
@@ -239,7 +240,7 @@ document.addEventListener("DOMContentLoaded",function(){
         <p class="music-subtitle">Открой официальный плеер любимого сервиса прямо здесь. Вставь ссылку на трек, альбом или плейлист — Chatly Music встроит его без скачивания и обхода ограничений платформы.</p>
         <div class="music-row"><input id="musicUrl" type="url" inputmode="url" placeholder="Вставь ссылку YouTube Music, Spotify, SoundCloud или Apple Music"><button id="musicPlay" type="button">▶ Открыть</button></div>
         <div class="music-search-buttons"><button type="button" data-music-search="youtube">YouTube Music</button><button type="button" data-music-search="spotify">Spotify</button><button type="button" data-music-search="soundcloud">SoundCloud</button><button type="button" data-music-search="apple">Apple Music</button></div>
-        <div class="music-player-wrap" id="musicPlayerWrap"><div class="music-hint" style="padding:18px">Плеер появится здесь после добавления ссылки.</div></div>
+        <div class="music-player-wrap" id="musicPlayerWrap"><div class="music-hint" style="padding:18px">Здесь появятся найденные песни и плеер.</div></div><div id="musicSearchResults" class="music-search-results"></div>
         <p class="music-hint" id="musicStatus">Полное воспроизведение зависит от правил сервиса, региона, аккаунта и доступности встроенного плеера. Chatly не скачивает и не хранит музыку.</p>
       </div>
     </section>
@@ -615,16 +616,39 @@ document.addEventListener("DOMContentLoaded",function(){
   if(!query)return {platform:platform.name,missing:true};
   return {platform:platform.name,query,url:platform.url(query)};
  }
+ async function searchChatlyMusic(query,platform){
+  const results=$("musicSearchResults"),wrap=$("musicPlayerWrap"),status=$("musicStatus");
+  results.replaceChildren();wrap.innerHTML='<div class="music-hint" style="padding:18px">Ищем песню…</div>';
+  status.textContent="Chatly ищет композицию в музыкальном каталоге. Полная версия зависит от выбранной площадки.";
+  try{
+   const response=await fetch("https://itunes.apple.com/search?term="+encodeURIComponent(query)+"&entity=song&limit=8&country=US");
+   if(!response.ok)throw Error("HTTP "+response.status);
+   const data=await response.json(),tracks=(data.results||[]).filter(x=>x.kind==="song");
+   if(!tracks.length){wrap.innerHTML='<div class="music-hint" style="padding:18px">Ничего не найдено. Попробуй уточнить название или исполнителя.</div>';return;}
+   wrap.innerHTML='<div class="music-hint" style="padding:12px 16px">Найденные песни · нажми «Слушать», чтобы включить аудиофрагмент.</div>';
+   tracks.forEach(track=>{
+    const card=document.createElement("div");card.className="music-result";
+    const img=document.createElement("img");img.src=track.artworkUrl100||"";img.alt="Обложка";img.loading="lazy";
+    const info=document.createElement("div");info.className="music-result-info";
+    const title=document.createElement("strong");title.textContent=track.trackName||"Без названия";
+    const artist=document.createElement("span");artist.textContent=(track.artistName||"Неизвестный исполнитель")+" · "+(track.collectionName||"");
+    const play=document.createElement("button");play.type="button";play.textContent="▶ Слушать";
+    play.addEventListener("click",()=>{
+     if(!track.previewUrl){status.textContent="Для этой песни нет доступного аудиофрагмента.";return;}
+     const audio=document.createElement("audio");audio.controls=true;audio.autoplay=true;audio.src=track.previewUrl;audio.preload="auto";
+     wrap.replaceChildren();const now=document.createElement("div");now.className="music-now-playing";now.append(img.cloneNode(),info.cloneNode(true),audio);wrap.append(now);
+     status.textContent="Сейчас играет настоящий аудиофрагмент песни. Полную версию можно открыть на площадке.";
+    });
+    const full=document.createElement("a");full.href=track.trackViewUrl||"https://music.apple.com/search?term="+encodeURIComponent(query);full.target="_blank";full.rel="noopener noreferrer";full.textContent="Полная версия ↗";
+    info.append(title,artist,play,full);card.append(img,info);results.append(card);
+   });
+  }catch(error){wrap.innerHTML='<div class="music-hint" style="padding:18px">Не удалось выполнить поиск музыки. Проверь подключение и попробуй ещё раз.</div>';status.textContent="Ошибка музыкального поиска: "+error.message;}
+ }
  function handleMusicCommand(command,chat){
   if(!command)return false;
-  let reply;
-  if(command.missing)reply="Укажи название песни или исполнителя для поиска на "+command.platform+".";
-  else{
-   window.open(command.url,"_blank");
-   reply="Открыл поиск «"+command.query+"» на "+command.platform+". Выбери нужную версию и нажми Play на площадке. Чтобы встроить трек в Chatly Music, скопируй ссылку на него и вставь в музыкальный раздел. Автоматический запуск чужого плеера без выбора трека или разрешения площадки недоступен.";
-  }
-  chat.messages.push({role:"assistant",content:reply});
-  chat.updated=Date.now();persist();render();
+  const reply=command.missing?"Укажи название песни или исполнителя для поиска на "+command.platform+".":"Ищу «"+command.query+"» для "+command.platform+"… Открыл Chatly Music с результатами.";
+  chat.messages.push({role:"assistant",content:reply});chat.updated=Date.now();persist();render();
+  if(!command.missing){showMusicMode();$("musicUrl").value=command.query;searchChatlyMusic(command.query,command.platform);}
   return true;
  }
  async function send(){
