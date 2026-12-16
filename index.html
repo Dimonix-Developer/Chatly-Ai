@@ -498,8 +498,8 @@ document.addEventListener("DOMContentLoaded",function(){
   }else{
    title.textContent="🛍 Магазины рядом · до 2,5 км";card.append(title);
    if(!data.items.length){const empty=document.createElement("div");empty.textContent="На карте не найдено магазинов в ближайшем радиусе.";card.append(empty);}
-   const list=document.createElement("div");list.className="place-list";data.items.slice(0,8).forEach(item=>{const row=document.createElement("div");row.className="place-item";const name=document.createElement("strong");name.textContent=item.name;const meta=document.createElement("span");meta.textContent=item.kind+(item.address?" · "+item.address:"");const link=document.createElement("a");link.href="https://www.google.com/maps/search/?api=1&query="+encodeURIComponent(item.name+" "+item.lat+","+item.lon);link.target="_blank";link.rel="noopener noreferrer";link.textContent="Открыть в Google Maps";row.append(name,meta,document.createElement("br"),link);list.append(row);});card.append(list);
-   const delta=.025,bbox=[data.coords.lon-delta,data.coords.lat-delta,data.coords.lon+delta,data.coords.lat+delta].join("%2C");const map=document.createElement("iframe");map.className="info-map";map.loading="lazy";map.title="Карта магазинов поблизости";map.src="https://www.openstreetmap.org/export/embed.html?bbox="+bbox+"&layer=mapnik&marker="+data.coords.lat+"%2C"+data.coords.lon;card.append(map);
+   const list=document.createElement("div");list.className="place-list";data.items.slice(0,8).forEach(item=>{const row=document.createElement("div");row.className="place-item";const name=document.createElement("strong");name.textContent=item.name;const meta=document.createElement("span");const rad=(v)=>v*Math.PI/180;const dLat=rad(item.lat-data.coords.lat),dLon=rad(item.lon-data.coords.lon);const a=Math.sin(dLat/2)**2+Math.cos(rad(data.coords.lat))*Math.cos(rad(item.lat))*Math.sin(dLon/2)**2;const distance=Math.round(6371000*2*Math.atan2(Math.sqrt(a),Math.sqrt(1-a)));meta.textContent=item.kind+" · около "+(distance>=1000?(distance/1000).toFixed(1)+" км":distance+" м")+(item.address?" · "+item.address:"");const link=document.createElement("a");link.href="https://www.google.com/maps/search/?api=1&query="+encodeURIComponent(item.name+" "+item.lat+","+item.lon);link.target="_blank";link.rel="noopener noreferrer";link.textContent="Открыть в Google Maps";row.append(name,meta,document.createElement("br"),link);list.append(row);});card.append(list);
+   const delta=.025,bbox=[data.coords.lon-delta,data.coords.lat-delta,data.coords.lon+delta,data.coords.lat+delta].join("%2C");const map=document.createElement("iframe");map.className="info-map";map.loading="lazy";map.title="Карта магазинов поблизости";map.src="https://maps.google.com/maps?q="+encodeURIComponent("shops near "+data.coords.lat+","+data.coords.lon)+"&output=embed";card.append(map);
    const foot=document.createElement("div");foot.className="info-foot";foot.textContent="Карта: OpenStreetMap. Список зависит от данных карты и может быть неполным.";card.append(foot);
   }
   parent.append(card);
@@ -773,7 +773,7 @@ document.addEventListener("DOMContentLoaded",function(){
   const button=$("imageGenerate"),progress=$("imageProgress"),result=$("imageResult");
   button.disabled=true;imageAbort=false;result.replaceChildren();progress.classList.remove("hidden");
   const started=Date.now();const setProgress=t=>{progress.textContent=t;};
-  const style=$("imageStyle").value;const fullPrompt=style?prompt+", "+style:prompt;
+  const style=$("imageStyle").value;const fullPrompt="Create an image whose main subject is: "+prompt+". Clearly show this exact subject; do not replace it with an unrelated scene or object."+(style?", "+style:"");
   const controller=new AbortController();
   const timeout=setTimeout(()=>controller.abort(),150000);
   try{
