@@ -435,7 +435,7 @@ document.addEventListener("DOMContentLoaded",function(){
     content:String(item.description||"").slice(0,1000),
     url:String(item.url||""),
     published:String(item.lastModifiedDate||"")
-   })).filter(item=>item.title&&/^https?:\\/\\//i.test(item.url)):[];
+   })).filter(item=>{try{const u=new URL(item.url);return !!item.title&&(u.protocol==="https:"||u.protocol==="http:");}catch{return false;}}):[];
    if(!results.length)throw Error("Поиск не вернул подходящих источников");
    return {provider:data.provider||"Cloudflare Web Search",answer:"",results};
   }catch(error){
