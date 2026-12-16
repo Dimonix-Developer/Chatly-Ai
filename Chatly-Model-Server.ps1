@@ -99,8 +99,8 @@ try {
     Write-Host "Qwen API:      http://127.0.0.1:8081/v1"
     Write-Host "TinyLlama API: http://127.0.0.1:8080/v1"
     try {
-        $lan = Get-NetIPAddress -AddressFamily IPv4 -InterfaceOperationalStatus Up |
-            Where-Object { $_.IPAddress -notmatch "^(127|169\.254)\." } |
+        $lan = Get-NetIPAddress -AddressFamily IPv4 |
+            Where-Object { $_.IPAddress -notmatch "^(127|169\.254)\." -and $_.AddressState -eq "Preferred" } |
             Select-Object -First 1 -ExpandProperty IPAddress
         if ($lan) { Write-Host ("IP компьютера в локальной сети: " + $lan) }
     } catch {}
