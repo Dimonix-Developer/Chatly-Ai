@@ -460,13 +460,38 @@ document.addEventListener("DOMContentLoaded",function(){
   }
  }
  async function getCurrentCoordinates(signal){
-  if(!navigator.geolocation)throw Error("Браузер не поддерживает определение местоположения.");
-  return await new Promise((resolve,reject)=>{
-   const abort=()=>reject(new DOMException("Aborted","AbortError"));
-   if(signal?.aborted)return abort();
-   signal?.addEventListener("abort",abort,{once:true});
-   navigator.geolocation.getCurrentPosition(pos=>{signal?.removeEventListener("abort",abort);resolve({lat:pos.coords.latitude,lon:pos.coords.longitude});},err=>{signal?.removeEventListener("abort",abort);reject(Error(err.code===1?"Разреши Chatly AI доступ к местоположению в браузере и повтори запрос.":"Не удалось определить местоположение. Проверь GPS и разрешения браузера."));},{enableHighAccuracy:false,timeout:12000,maximumAge:300000});
+  if(!window.isSecureContext)throw Error("Для GPS требуется защищённое HTTPS-подключение. Открой Chatly AI по адресу https://dimonix-developer.github.io/Chatly-Ai/.");
+  if(!("geolocation" in navigator))throw Error("Этот браузер не предоставляет GPS. Открой Chatly AI в Chrome или другом современном браузере.");
+  const locate=(options)=>new Promise((resolve,reject)=>{
+   let settled=false;
+   const finish=(fn,value)=>{if(settled)return;settled=true;signal?.removeEventListener("abort",onAbort);fn(value);};
+   const onAbort=()=>finish(reject,new DOMException("Запрос геолокации отменён","AbortError"));
+   if(signal?.aborted)return onAbort();
+   signal?.addEventListener("abort",onAbort,{once:true});
+   navigator.geolocation.getCurrentPosition(
+    pos=>finish(resolve,{lat:pos.coords.latitude,lon:pos.coords.longitude,accuracy:pos.coords.accuracy}),
+    err=>finish(reject,err),
+    options
+   );
   });
+  let firstError=null;
+  try{
+   return await locate({enableHighAccuracy:true,timeout:25000,maximumAge:60000});
+  }catch(err){
+   if(err?.name==="AbortError")throw err;
+   firstError=err;
+  }
+  if(signal?.aborted)throw new DOMException("Запрос геолокации отменён","AbortError");
+  try{
+   return await locate({enableHighAccuracy:false,timeout:20000,maximumAge:300000});
+  }catch(err){
+   if(err?.name==="AbortError")throw err;
+   const code=err?.code??firstError?.code;
+   if(code===1)throw Error("Доступ к местоположению запрещён. Разреши геолокацию для Chatly AI в настройках сайта и включи системную геолокацию телефона.");
+   if(code===2)throw Error("Телефон не смог определить местоположение. Включи GPS/геолокацию, отключи режим полёта и попробуй у окна или на улице.");
+   if(code===3)throw Error("GPS не ответил вовремя. Включи геолокацию телефона и повтори запрос через несколько секунд.");
+   throw Error("Не удалось получить координаты. Проверь разрешение на геолокацию для браузера и включи GPS на телефоне.");
+  }
  }
  async function getWeatherCard(signal){
   const p=await getCurrentCoordinates(signal);
