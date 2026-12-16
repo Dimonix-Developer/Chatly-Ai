@@ -622,32 +622,85 @@ document.addEventListener("DOMContentLoaded",function(){
  const platformsForMusic={"YouTube Music":"https://music.youtube.com/search?q=","Spotify":"https://open.spotify.com/search/","SoundCloud":"https://soundcloud.com/search?q=","Apple Music":"https://music.apple.com/search?term=","Deezer":"https://www.deezer.com/search/","Яндекс Музыка":"https://music.yandex.ru/search?text=","VK Музыка":"https://vk.com/audio?q=","Звук":"https://zvuk.com/search?query="};
  async function searchChatlyMusic(query,platform){
   const results=$("musicSearchResults"),wrap=$("musicPlayerWrap"),status=$("musicStatus");
-  results.replaceChildren();wrap.innerHTML='<div class="music-hint" style="padding:18px">Ищем песню…</div>';
-  status.textContent="Chatly ищет композицию в музыкальном каталоге. Полная версия зависит от выбранной площадки.";
+  results.replaceChildren();
+  wrap.innerHTML='<div class="music-hint" style="padding:18px">Ищем песню…</div>';
+  status.textContent="Chatly ищет композицию в каталоге выбранного сервиса.";
+  const showEmbed=(src,title)=>{
+   wrap.replaceChildren();
+   const frame=document.createElement("iframe");
+   frame.src=src;frame.title=title||"Музыкальный плеер";
+   frame.loading="lazy";frame.allow="autoplay; encrypted-media; fullscreen; picture-in-picture";
+   frame.allowFullscreen=true;
+   frame.style.cssText="display:block;width:100%;height:190px;border:0;border-radius:14px;background:var(--surface)";
+   wrap.append(frame);
+   status.textContent="Плеер сервиса открыт внутри Chatly. Воспроизведение зависит от доступности трека и правил сервиса.";
+  };
+  const addCard=({title,artist,cover,play,openUrl,openLabel})=>{
+   const card=document.createElement("div");card.className="music-result";
+   const img=document.createElement("img");img.src=cover||"";img.alt="Обложка";img.loading="lazy";
+   const info=document.createElement("div");info.className="music-result-info";
+   const name=document.createElement("strong");name.textContent=title||"Без названия";
+   const by=document.createElement("span");by.textContent=artist||"Исполнитель не указан";
+   const button=document.createElement("button");button.type="button";button.textContent="▶ Воспроизвести";button.addEventListener("click",play);
+   info.append(name,by,button);
+   if(openUrl){const link=document.createElement("a");link.href=openUrl;link.target="_blank";link.rel="noopener noreferrer";link.textContent=openLabel||"Открыть сервис ↗";info.append(link);}
+   card.append(img,info);results.append(card);
+  };
   try{
+   if(platform==="Яндекс Музыка"){
+    const url="https://music.yandex.ru/handlers/music-search.jsx?text="+encodeURIComponent(query)+"&page=0";
+    const response=await fetch(url,{headers:{"Accept":"application/json"}});
+    if(!response.ok)throw Error("Яндекс Музыка: HTTP "+response.status);
+    const data=await response.json();
+    const tracks=(data.tracks?.items||[]).filter(x=>x&&x.id&&x.albums?.[0]?.id);
+    if(!tracks.length)throw Error("Яндекс Музыка не вернула подходящие треки.");
+    wrap.innerHTML='<div class="music-hint" style="padding:12px 16px">Найдено в Яндекс Музыке. Нажми «Воспроизвести».</div>';
+    tracks.slice(0,8).forEach(track=>{
+     const album=track.albums[0],trackId=String(track.id),albumId=String(album.id);
+     const artists=(track.artists||[]).map(a=>a.name).filter(Boolean).join(", ");
+     let cover=track.coverUri||album.coverUri||"";
+     if(cover){if(cover.startsWith("//"))cover="https:"+cover;else if(!cover.startsWith("http"))cover="https://"+cover;cover=cover.replace("%%","300x300");}
+     const trackUrl="https://music.yandex.ru/album/"+encodeURIComponent(albumId)+"/track/"+encodeURIComponent(trackId);
+     const embed="https://music.yandex.ru/iframe/#track/"+encodeURIComponent(trackId)+"/"+encodeURIComponent(albumId);
+     addCard({title:track.title,artist:artists,cover,play:()=>showEmbed(embed,track.title+" — Яндекс Музыка"),openUrl:trackUrl,openLabel:"Открыть трек ↗"});
+    });
+    return;
+   }
    const response=await fetch("https://itunes.apple.com/search?term="+encodeURIComponent(query)+"&entity=song&limit=8&country=US");
-   if(!response.ok)throw Error("HTTP "+response.status);
+   if(!response.ok)throw Error("Каталог музыки: HTTP "+response.status);
    const data=await response.json(),tracks=(data.results||[]).filter(x=>x.kind==="song");
    if(!tracks.length){wrap.innerHTML='<div class="music-hint" style="padding:18px">Ничего не найдено. Попробуй уточнить название или исполнителя.</div>';return;}
-   wrap.innerHTML='<div class="music-hint" style="padding:12px 16px">Найденные песни · нажми «Слушать», чтобы включить аудиофрагмент.</div>';
+   wrap.innerHTML='<div class="music-hint" style="padding:12px 16px">Найденные композиции. Полный плеер зависит от выбранной площадки.</div>';
    tracks.forEach(track=>{
-    const card=document.createElement("div");card.className="music-result";
-    const img=document.createElement("img");img.src=track.artworkUrl100||"";img.alt="Обложка";img.loading="lazy";
-    const info=document.createElement("div");info.className="music-result-info";
-    const title=document.createElement("strong");title.textContent=track.trackName||"Без названия";
-    const artist=document.createElement("span");artist.textContent=(track.artistName||"Неизвестный исполнитель")+" · "+(track.collectionName||"");
-    const play=document.createElement("button");play.type="button";play.textContent="▶ Слушать";
-    play.addEventListener("click",()=>{
-     if(!track.previewUrl){status.textContent="Для этой песни нет доступного аудиофрагмента.";return;}
-     const audio=document.createElement("audio");audio.controls=true;audio.autoplay=true;audio.src=track.previewUrl;audio.preload="auto";
-     wrap.replaceChildren();const now=document.createElement("div");now.className="music-now-playing";now.append(img.cloneNode(),info.cloneNode(true),audio);wrap.append(now);
-     status.textContent="Сейчас играет настоящий аудиофрагмент песни. Полную версию можно открыть на площадке.";
-    });
+    const appleUrl=track.trackViewUrl||"";
+    const appleEmbed=appleUrl.replace("https://music.apple.com/","https://embed.music.apple.com/");
     const target=(platformsForMusic[platform]||"https://music.apple.com/search?term=")+encodeURIComponent(query);
-    const full=document.createElement("a");full.href=target;full.target="_blank";full.rel="noopener noreferrer";full.textContent="Открыть в "+(platform||"музыкальном сервисе")+" ↗";
-    info.append(title,artist,play,full);card.append(img,info);results.append(card);
+    addCard({
+     title:track.trackName,
+     artist:(track.artistName||"Неизвестный исполнитель")+" · "+(track.collectionName||""),
+     cover:track.artworkUrl100||"",
+     play:()=>{
+      if(platform==="Apple Music"&&appleEmbed.startsWith("https://embed.music.apple.com/"))showEmbed(appleEmbed,track.trackName+" — Apple Music");
+      else if(track.previewUrl){
+       const audio=document.createElement("audio");audio.controls=true;audio.autoplay=true;audio.src=track.previewUrl;audio.preload="auto";audio.style.width="100%";
+       wrap.replaceChildren(audio);
+       status.textContent="Сейчас играет доступный аудиофрагмент. Полная версия открывается на выбранной площадке.";
+      }else{
+       status.textContent="Для этой композиции нет доступного превью. Открой её на выбранной площадке.";
+       window.open(target,"_blank","noopener");
+      }
+     },
+     openUrl:target,
+     openLabel:"Открыть в "+(platform||"сервисе")+" ↗"
+    });
    });
-  }catch(error){wrap.innerHTML='<div class="music-hint" style="padding:18px">Не удалось выполнить поиск музыки. Проверь подключение и попробуй ещё раз.</div>';status.textContent="Ошибка музыкального поиска: "+error.message;}
+  }catch(error){
+   wrap.innerHTML='<div class="music-hint" style="padding:18px">Автоматический поиск на этой площадке сейчас не сработал. Можно открыть поиск сервиса по этой песне.</div>';
+   const target=(platformsForMusic[platform]||"https://music.apple.com/search?term=")+encodeURIComponent(query);
+   const link=document.createElement("a");link.href=target;link.target="_blank";link.rel="noopener noreferrer";link.textContent="Искать «"+query+"» в "+platform+" ↗";link.style.cssText="display:inline-block;margin:12px;padding:10px 14px;border-radius:10px;background:var(--accent);color:white;text-decoration:none";
+   wrap.append(link);
+   status.textContent="Поиск: "+String(error.message||error);
+  }
  }
  function handleMusicCommand(command,chat){
   if(!command)return false;
