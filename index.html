@@ -596,7 +596,7 @@ document.addEventListener("DOMContentLoaded",function(){
 
  function parseMusicCommand(text){
   const raw=String(text||"").trim();
-  if(!/(?:включи|поставь|проиграй|запусти|найди)\b/i.test(raw))return null;
+  if(!/^(?:эй\s*)?(?:chatly[,:]?\s*)?(?:включи|поставь|проиграй|запусти|найди)(?=\s|$)/i.test(raw))return null;
   const platforms=[
    {re:/youtube\s*music|ютуб\s*мьюзик|ютуб\s*музыке?/i,url:q=>"https://music.youtube.com/search?q="+encodeURIComponent(q),name:"YouTube Music"},
    {re:/spotify|спотифай/i,url:q=>"https://open.spotify.com/search/"+encodeURIComponent(q),name:"Spotify"},
