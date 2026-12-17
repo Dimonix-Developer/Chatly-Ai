@@ -892,7 +892,7 @@ document.addEventListener("DOMContentLoaded",function(){
      let chunk;
      try{chunk=JSON.parse(payload);}catch{return;}
      if(chunk.error){streamError=chunk.error.message||String(chunk.error);return;}
-     let delta=chunk.choices?.[0]?.delta?.content??chunk.choices?.[0]?.text??"";
+     let delta=chunk.choices?.[0]?.delta?.content??chunk.choices?.[0]?.text??chunk.response??"";
      if(Array.isArray(delta))delta=delta.map(part=>part.text||"").join("");
      if(typeof delta==="string"&&delta){
       answer+=delta;
