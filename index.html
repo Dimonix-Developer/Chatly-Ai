@@ -1442,7 +1442,7 @@ byId("accountLogout").addEventListener("click", async () => {
  const continueBrowser=byId("codeStudioContinueBrowser");
  if(choice&&continueBrowser){
   const closeChoice=()=>{choice.classList.remove("open");document.body.style.overflow="";};
-  continueBrowser.addEventListener("click",()=>{closeChoice();overlay.classList.add("open");document.body.style.overflow="hidden";prompt.focus();});
+  continueBrowser.addEventListener("click",()=>{closeChoice();location.assign("./chatly-studio-code.html");});
   choice.addEventListener("click",e=>{if(e.target===choice)closeChoice();});
   document.addEventListener("keydown",e=>{if(e.key==="Escape"&&choice.classList.contains("open"))closeChoice();});
  }
