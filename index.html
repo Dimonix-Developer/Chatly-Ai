@@ -206,7 +206,7 @@ html.native-app .sidebar{padding-left:max(12px,env(safe-area-inset-left));paddin
 .code-studio-actions button{background:#303440;color:#eee;border:1px solid #444958;border-radius:9px;padding:9px 11px;font-size:12px}
 .code-studio-actions button.primary{background:#a99fff;color:#171522;border-color:transparent;font-weight:800}
 .code-studio-actions button:disabled{opacity:.5;cursor:wait}
-.code-studio-status{font-size:12px;color:#b8b2ff;min-height:18px;line-height:1.4}
+.code-studio-status{font-size:12px;color:#b8b2ff;min-height:18px;line-height:1.4}.code-studio-activity{border:1px solid #343847;border-radius:11px;background:#141720;padding:9px 11px;max-height:142px;overflow:auto}.code-studio-activity-title{font-size:11px;font-weight:750;color:#c9c5ff;margin-bottom:6px}.code-studio-activity-list{display:grid;gap:5px}.code-studio-activity-item{font-size:11px;line-height:1.4;color:#aeb1bd}.code-studio-activity-item.active{color:#d5d0ff}.code-studio-activity-item.done{color:#83d9ad}.code-studio-activity-item.error{color:#ff9299}
 .code-studio-preview{width:100%;flex:1;min-height:180px;border:1px solid #3b3e4b;border-radius:12px;background:#fff}
 .code-studio-foot{padding:10px 16px;border-top:1px solid #343744;color:#9295a2;font-size:10px;line-height:1.45}
 @media(max-width:760px){.code-studio{height:96dvh;border-radius:14px}.code-studio-body{grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr);overflow:auto}.code-studio-left{min-height:0}.code-studio-prompt{min-height:76px}.code-studio-editor{min-height:220px;flex:none}.code-studio-right{min-height:400px}.code-studio-preview{min-height:300px}.code-studio-head{padding:12px}.code-studio-sub{max-width:260px}}
@@ -766,8 +766,8 @@ document.addEventListener("DOMContentLoaded",function(){
   const value=$("prompt").value.trim();
   if(!value||busy)return;
   // Send explicit creation requests to Code Studio, not a tutorial-style chat reply.
-  const buildIntent=/(?:создай|сделай|построй|сгенерируй|напиши|разработай|собери)\b/i.test(value);
-  const buildTarget=/(?:3d|3д|игр|пещер|сайт|приложен|проект|html|javascript|three\.js|код|сцен|модел)/i.test(value);
+  const buildIntent=/(?:создай|сделай|построй|сгенерируй|напиши|разработай|собери|измени|исправь|добавь|удали|переделай|обнови|поменяй|перепиши)\b/i.test(value);
+  const buildTarget=/(?:3d|3д|игр|пещер|сайт|приложен|проект|html|javascript|three\.js|код|сцен|модел|файл|страниц|интерфейс|кнопк)/i.test(value);
   if(buildIntent&&buildTarget&&document.getElementById("codeStudioOverlay")&&document.getElementById("codeStudioPrompt")){
     document.getElementById("codeStudioPrompt").value=value;
     document.getElementById("codeStudioOverlay").classList.add("open");
@@ -1418,7 +1418,7 @@ byId("accountLogout").addEventListener("click", async () => {
     <label class="code-studio-label" for="codeStudioPrompt">Что нужно создать?</label>
     <textarea class="code-studio-prompt" id="codeStudioPrompt" placeholder="Например: создай интерактивную 3D-пещеру с каменными стенами, кристаллами, туманом и управлением от первого лица…"></textarea>
     <div class="code-studio-actions"><button class="primary" id="codeStudioGenerate" type="button">✨ Сгенерировать код</button><button id="codeStudioClear" type="button">Очистить</button></div>
-    <div class="code-studio-status" id="codeStudioStatus" role="status" aria-live="polite">Генерация выполняется облачной моделью Chatly AI.</div>
+    <div class="code-studio-status" id="codeStudioStatus" role="status" aria-live="polite">Chatly AI готова работать с кодом.</div><div class="code-studio-activity" id="codeStudioActivity" aria-live="polite"><div class="code-studio-activity-title">Что делает Chatly AI</div><div class="code-studio-activity-list" id="codeStudioActivityList"><div class="code-studio-activity-item">Ожидает задачу…</div></div></div>
     <label class="code-studio-label" for="codeStudioEditor">Код (полный HTML-файл)</label>
     <textarea class="code-studio-editor" id="codeStudioEditor" spellcheck="false" placeholder="Здесь появится готовый HTML, CSS и JavaScript…"></textarea>
     <div class="code-studio-actions"><button id="codeStudioRun" type="button">▶ Запустить</button><button id="codeStudioOpenResult" type="button">↗ Открыть результат отдельно</button><button id="codeStudioCopy" type="button">Скопировать</button><button id="codeStudioDownload" type="button">↓ Скачать HTML</button></div>
@@ -1459,40 +1459,52 @@ byId("accountLogout").addEventListener("click", async () => {
  byId("codeStudioClear").addEventListener("click",()=>{prompt.value="";editor.value="";preview.removeAttribute("srcdoc");setStatus("Поле очищено.");});
  byId("codeStudioCopy").addEventListener("click",async()=>{if(!editor.value.trim())return setStatus("Пока нечего копировать.",true);try{await navigator.clipboard.writeText(editor.value);setStatus("Код скопирован.");}catch{editor.focus();editor.select();setStatus("Выделил код — скопируй его вручную.");}});
  byId("codeStudioDownload").addEventListener("click",()=>{if(!editor.value.trim())return setStatus("Сначала создай код.",true);const blob=new Blob([editor.value],{type:"text/html;charset=utf-8"});const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download="chatly-project.html";a.click();setTimeout(()=>URL.revokeObjectURL(url),1500);setStatus("HTML-файл подготовлен.");});
+ function logActivity(message,state="active"){
+  const list=byId("codeStudioActivityList");if(!list)return;
+  const item=document.createElement("div");item.className="code-studio-activity-item "+state;item.textContent=(state==="done"?"✓ ":state==="error"?"! ":"• ")+message;
+  list.append(item);list.scrollTop=list.scrollHeight;
+ }
+ function resetActivity(){const list=byId("codeStudioActivityList");if(list)list.innerHTML="";}
  generate.addEventListener("click",async()=>{
-  const idea=prompt.value.trim();if(!idea)return setStatus("Опиши, что нужно создать.",true);
-  generate.disabled=true;setStatus("Chatly проектирует структуру и генерирует код…");
+  const idea=prompt.value.trim();if(!idea)return setStatus("Опиши, что нужно создать или изменить.",true);
+  const existing=editor.value.trim();generate.disabled=true;resetActivity();
+  logActivity(existing?"Читаю текущий код и задачу на изменение…":"Разбираю задачу и планирую структуру…");
+  setStatus(existing?"Chatly изучает существующий код…":"Chatly проектирует проект…");
   try{
-   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),210000);
+   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),115000);
    try{
     const messages=[
-     {role:"system",content:"Ты — Chatly Code Studio, опытный инженер-разработчик. Создавай законченные работающие проекты, не учебные объяснения и не заглушки. Верни полный HTML-документ с CSS и JS внутри. Реализуй запрошенные функции, кнопки и управление. Для 3D нужны настоящая сцена, камера, освещение, анимация и управление. Не выдумывай серверные возможности. Не добавляй TODO и пустые обработчики. Проверь структуру и завершённость HTML."},
-     {role:"user",content:"Создай полноценный проект по заданию. Верни полный HTML. Задание: "+idea}
+     {role:"system",content:"Ты — Chatly AI, автономный помощник-разработчик внутри основного приложения. Создавай новые проекты и изменяй существующий код. При изменении сохраняй все не затронутые задачей функции и оформление. Верни полный законченный HTML-документ с CSS и JS внутри, без Markdown и пояснений. Не добавляй TODO, заглушки и пустые обработчики. Проверь документ: он начинается с <!doctype html или <html и заканчивается </html>."},
+     {role:"user",content:(existing?"ИЗМЕНИ СУЩЕСТВУЮЩИЙ ПРОЕКТ, СОХРАНИВ ЕГО ФУНКЦИИ:\n"+existing+"\n\n":"СОЗДАЙ НОВЫЙ ПРОЕКТ.\n\n")+"ЗАДАЧА:\n"+idea+"\n\nВерни полный итоговый HTML."}
     ];
-    let assembled="",finishReason="",round=0;
-    while(round<7){
-     const response=await fetch(API,{method:"POST",headers:{"Content-Type":"application/json"},signal:controller.signal,body:JSON.stringify({model:"glm-4.7-flash",messages,temperature:0.2,max_tokens:8192,stream:false})});
-     if(!response.ok){const detail=await response.text().catch(()=>"");throw new Error("Сервер ответил HTTP "+response.status+(detail?" · "+detail.slice(0,180):""));}
-     const data=await response.json();
-     let part=data.choices?.[0]?.message?.content??data.choices?.[0]?.text??data.response??"";
+    logActivity("Отправляю задачу модели GLM…");
+    const response=await fetch(API,{method:"POST",headers:{"Content-Type":"application/json"},signal:controller.signal,body:JSON.stringify({model:"glm-4.7-flash",messages,temperature:0.15,max_tokens:8192,stream:false})});
+    if(!response.ok){const detail=await response.text().catch(()=>"");throw new Error("Сервер ответил HTTP "+response.status+(detail?" · "+detail.slice(0,180):""));}
+    logActivity("Получен ответ модели. Проверяю код…");
+    const data=await response.json();let part=data.choices?.[0]?.message?.content??data.choices?.[0]?.text??data.response??"";
+    if(Array.isArray(part))part=part.map(x=>typeof x==="string"?x:(x.text||"")).join("");
+    if(typeof part!=="string"||!part.trim())throw new Error("Модель вернула пустой ответ.");
+    let assembled=part,finishReason=data.choices?.[0]?.finish_reason||"",round=0;
+    while(round<5){
+     const check=cleanCode(assembled),pos=check.search(/<!doctype html|<html[\s>]/i);
+     if(pos>=0&&/<\/html\s*>\s*$/i.test(check.slice(pos))&&finishReason!=="length")break;
+     logActivity("Дописываю незавершённый HTML ("+(round+1)+"/5)…");
+     messages.push({role:"assistant",content:part},{role:"user",content:"Продолжи строго с места остановки. Не повторяй код. Верни только недостающий фрагмент и заверши HTML тегом </body></html>."});
+     const next=await fetch(API,{method:"POST",headers:{"Content-Type":"application/json"},signal:controller.signal,body:JSON.stringify({model:"glm-4.7-flash",messages,temperature:0.1,max_tokens:8192,stream:false})});
+     if(!next.ok)throw new Error("Ошибка продолжения: HTTP "+next.status);
+     const nd=await next.json();part=nd.choices?.[0]?.message?.content??nd.choices?.[0]?.text??nd.response??"";
      if(Array.isArray(part))part=part.map(x=>typeof x==="string"?x:(x.text||"")).join("");
-     if(typeof part!=="string"||!part.trim())throw new Error("Модель вернула пустой фрагмент.");
-     finishReason=data.choices?.[0]?.finish_reason||"";
-     assembled+=part;
-     const check=cleanCode(assembled),htmlStart=check.search(/<!doctype html|<html[\s>]/i);
-     const complete=htmlStart>=0&&/<\/html\s*>\s*$/i.test(check.slice(htmlStart));
-     if(complete&&finishReason!=="length")break;
-     if(round>=6)break;
-     messages.push({role:"assistant",content:part},{role:"user",content:"Предыдущий ответ не завершил HTML-документ. Продолжи строго с места остановки, не повторяй предыдущий код и не начинай новый документ. Верни только недостающий фрагмент, закрой все незавершённые конструкции и закончи документ тегом </body></html>."});
-     round++;setStatus("HTML ещё не завершён — Chatly дописывает код ("+(round+1)+"/7)…");
+     if(typeof part!=="string"||!part.trim())throw new Error("Модель не смогла продолжить код.");
+     assembled+=part;finishReason=nd.choices?.[0]?.finish_reason||"";round++;
     }
-    const code=cleanCode(assembled),start=code.search(/<!doctype html|<html[\s>]/i);
-    if(start<0)throw new Error("Модель вернула не HTML-код. Попробуй уточнить запрос.");
-    const finalCode=code.slice(start);
-    if(!/<\/html\s*>\s*$/i.test(finalCode))throw new Error("Модель не завершила HTML после семи частей. Попробуй сократить описание проекта.");
-    editor.value=finalCode;runPreview();setStatus("Готово! Полный HTML создан и проверен.");
+    const code=cleanCode(assembled),pos=code.search(/<!doctype html|<html[\s>]/i);
+    if(pos<0)throw new Error("Ответ не содержит HTML-документ.");
+    const finalCode=code.slice(pos);if(!/<\/html\s*>\s*$/i.test(finalCode))throw new Error("Код не завершён. Раздели задачу на более мелкие изменения.");
+    logActivity("HTML-документ получен и проверен.", "done");logActivity("Обновляю редактор и предпросмотр…");
+    editor.value=finalCode;runPreview();logActivity("Предпросмотр обновлён. Изменения пока не отправлены в GitHub.", "done");
+    setStatus(existing?"Готово! Chatly изменила текущий проект.":"Готово! Chatly создала проект.");
    }finally{clearTimeout(timer);}
-  }catch(error){console.error("Chatly Code Studio:",error);setStatus(error.name==="AbortError"?"Генерация заняла слишком много времени. Попробуй более короткое задание.":("Не удалось создать проект: "+error.message),true);}
+  }catch(error){console.error("Chatly integrated coding:",error);logActivity(error.name==="AbortError"?"Превышено время ожидания ответа сервера.":"Ошибка: "+error.message,"error");setStatus(error.name==="AbortError"?"Сервер не ответил за 115 секунд. Попробуй позже.":("Не удалось обработать код: "+error.message),true);}
   finally{generate.disabled=false;}
  });
 })();
