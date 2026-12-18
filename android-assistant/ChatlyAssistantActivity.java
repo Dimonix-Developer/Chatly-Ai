@@ -122,7 +122,8 @@ public class ChatlyAssistantActivity extends Activity {
         panel.setElevation(dp(28));
 
         LinearLayout header = new LinearLayout(this);
-        header.setGravity(Gravity.CENTER_VERTICAL);\n        header.setMinimumHeight(dp(44));
+        header.setGravity(Gravity.CENTER_VERTICAL);
+        header.setMinimumHeight(dp(44));
         wave = new SiriWave(this);
         header.addView(wave, new LinearLayout.LayoutParams(dp(48), dp(40)));
 
