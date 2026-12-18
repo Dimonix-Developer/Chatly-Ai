@@ -47,17 +47,24 @@ public class ChatlyAssistantActivity extends Activity {
     private SpeechRecognizer recognizer;
     private TextToSpeech tts;
     private boolean ttsReady = false;
+    private LinearLayout details;
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
         getWindow().requestFeature(Window.FEATURE_NO_TITLE);
         getWindow().setBackgroundDrawableResource(android.R.color.transparent);
-        getWindow().addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);
+        getWindow().clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN);
+        getWindow().getDecorView().setSystemUiVisibility(
+            View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+        );
         WindowManager.LayoutParams lp = getWindow().getAttributes();
-        lp.dimAmount = 0.28f;
-        lp.gravity = Gravity.BOTTOM;
+        lp.gravity = Gravity.TOP | Gravity.CENTER_HORIZONTAL;
+        lp.y = dp(8);
+        lp.width = dp(360);
+        lp.height = WindowManager.LayoutParams.WRAP_CONTENT;
+        lp.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS;
         getWindow().setAttributes(lp);
-        getWindow().setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.WRAP_CONTENT);
         getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
         buildUi();
         tts = new TextToSpeech(this, result -> {
@@ -95,9 +102,10 @@ public class ChatlyAssistantActivity extends Activity {
         panel.setPadding(dp(22), dp(18), dp(22), dp(22));
         GradientDrawable bg = new GradientDrawable();
         bg.setColor(Color.rgb(20, 25, 37));
-        bg.setCornerRadii(new float[]{dp(28),dp(28),dp(28),dp(28),dp(0),dp(0),dp(0),dp(0)});
-        bg.setStroke(dp(1), Color.argb(55,255,255,255));
+        bg.setCornerRadius(dp(30));
+        bg.setStroke(dp(1), Color.argb(75,255,255,255));
         panel.setBackground(bg);
+        panel.setElevation(dp(18));
 
         LinearLayout top = new LinearLayout(this);
         top.setGravity(Gravity.CENTER_VERTICAL);
@@ -107,17 +115,25 @@ public class ChatlyAssistantActivity extends Activity {
         title.setTextSize(20);
         title.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
         top.addView(title, new LinearLayout.LayoutParams(0, dp(42), 1));
-        Button close = button("Закрыть");
+        Button close = button("×");
         close.setOnClickListener(v -> finish());
         top.addView(close);
         panel.addView(top);
+
+        details = new LinearLayout(this);
+        details.setOrientation(LinearLayout.VERTICAL);
+        title.setOnClickListener(v -> {
+            boolean show = details.getVisibility() != View.VISIBLE;
+            details.setVisibility(show ? View.VISIBLE : View.GONE);
+            title.setText(show ? "✦  Chatly Assistant" : "✦  Chatly");
+        });
 
         status = new TextView(this);
         status.setText("Готов помочь");
         status.setTextColor(Color.rgb(157, 177, 205));
         status.setTextSize(13);
         status.setPadding(0, dp(2), 0, dp(12));
-        panel.addView(status);
+        details.addView(status);
 
         ScrollView scroll = new ScrollView(this);
         answer = new TextView(this);
@@ -131,7 +147,7 @@ public class ChatlyAssistantActivity extends Activity {
         bubble.setCornerRadius(dp(18));
         answer.setBackground(bubble);
         scroll.addView(answer);
-        panel.addView(scroll, new LinearLayout.LayoutParams(-1, dp(150)));
+        details.addView(scroll, new LinearLayout.LayoutParams(-1, dp(150)));
 
         input = new EditText(this);
         input.setSingleLine(false);
@@ -149,7 +165,7 @@ public class ChatlyAssistantActivity extends Activity {
         input.setBackground(field);
         LinearLayout.LayoutParams ip = new LinearLayout.LayoutParams(-1, -2);
         ip.topMargin = dp(12);
-        panel.addView(input, ip);
+        details.addView(input, ip);
 
         LinearLayout actions = new LinearLayout(this);
         actions.setGravity(Gravity.CENTER_VERTICAL);
@@ -164,10 +180,11 @@ public class ChatlyAssistantActivity extends Activity {
         sp.leftMargin = dp(8);
         actions.addView(send, sp);
         send.setOnClickListener(v -> sendMessage());
-        panel.addView(actions);
+        details.addView(actions);
+        panel.addView(details);
 
         setContentView(panel);
-        getWindow().setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.WRAP_CONTENT);
+        getWindow().setLayout(dp(360), WindowManager.LayoutParams.WRAP_CONTENT);
     }
 
     private Button button(String text) {
