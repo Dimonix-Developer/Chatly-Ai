@@ -462,7 +462,7 @@ document.addEventListener("DOMContentLoaded",function(){
   const actions=document.createElement("div");actions.className="message-actions";
   if(role==="assistant"||role==="user"){
    if(role==="assistant"){const copy=document.createElement("button");copy.type="button";copy.textContent="Копировать";copy.onclick=async()=>{try{await navigator.clipboard.writeText(String(text));copy.textContent="Скопировано ✓";}catch{copy.textContent="Не удалось скопировать";}setTimeout(()=>{if(copy.isConnected)copy.textContent="Копировать";},1800);};actions.append(copy);
-    const retry=document.createElement("button");retry.type="button";retry.textContent="↻ Повторить";retry.title="Сгенерировать ответ ещё раз";retry.onclick=()=>{const chat=chats.find(x=>x.id===chatId);if(!chat||busy)return;let userIndex=index-1;while(userIndex>=0&&chat.messages[userIndex].role!=="user")userIndex--;if(userIndex<0)return;const previous=chat.messages[userIndex];chat.messages=chat.messages.slice(0,userIndex+1);activeId=chatId;persist();render();$("prompt").value=previous.content;send();};actions.append(retry);
+    const retry=document.createElement("button");retry.type="button";retry.textContent="↻ Повторить";retry.title="Сгенерировать ответ ещё раз";retry.onclick=()=>{const chat=chats.find(x=>x.id===chatId);if(!chat||busy)return;let userIndex=index-1;while(userIndex>=0&&chat.messages[userIndex].role!=="user")userIndex--;if(userIndex<0)return;const previous=chat.messages[userIndex];const savedImages=previous.requestId?attachmentImages.get(previous.requestId)||[]:[];chat.messages=chat.messages.slice(0,userIndex);activeId=chatId;queuedFiles=savedImages.map(image=>({name:image.name,text:"",image:image.data}));renderAttachments();persist();render();$("prompt").value=previous.content.replace(/\\n\\n\\[Пользователь прикрепил \\d+ изображени\\(е/я\\)\\. Проанализируй их содержимое\\.\\]/g,"");send();};actions.append(retry);
    }else{const edit=document.createElement("button");edit.type="button";edit.textContent="✎ Изменить";edit.title="Изменить это сообщение";edit.onclick=()=>{const chat=chats.find(x=>x.id===chatId);if(!chat||busy)return;const message=chat.messages[index];if(!message)return;activeId=chatId;chat.messages=chat.messages.slice(0,index);persist();render();$("prompt").value=message.content;$("prompt").focus();$("prompt").dispatchEvent(new Event("input",{bubbles:true}));};actions.append(edit);}
    body.append(actions);
   }
@@ -811,7 +811,7 @@ document.addEventListener("DOMContentLoaded",function(){
   // Send explicit creation requests to Code Studio, not a tutorial-style chat reply.
   const buildIntent=/(?:создай|сделай|построй|сгенерируй|напиши|разработай|собери|измени|исправь|добавь|удали|переделай|обнови|поменяй|перепиши)\b/i.test(value);
   const buildTarget=/(?:3d|3д|игр|пещер|сайт|приложен|проект|html|javascript|three\.js|код|сцен|модел|файл|страниц|интерфейс|кнопк)/i.test(value);
-  if(buildIntent&&buildTarget&&document.getElementById("codeStudioOverlay")&&document.getElementById("codeStudioPrompt")){
+  if(buildIntent&&buildTarget&&!outgoingImages.length&&!fileContext&&document.getElementById("codeStudioOverlay")&&document.getElementById("codeStudioPrompt")){
     document.getElementById("codeStudioPrompt").value=value;
     document.getElementById("codeStudioOverlay").classList.add("open");
     document.body.style.overflow="hidden";
