@@ -1448,7 +1448,7 @@ byId("accountLogout").addEventListener("click", async () => {
      {role:"user",content:"Создай полноценный проект по заданию. Верни полный HTML. Задание: "+idea}
     ];
     let assembled="",finishReason="",round=0;
-    while(round<4){
+    while(round<7){
      const response=await fetch(API,{method:"POST",headers:{"Content-Type":"application/json"},signal:controller.signal,body:JSON.stringify({model:"google-gemma-4",messages,temperature:0.2,max_tokens:9000,stream:false})});
      if(!response.ok){const detail=await response.text().catch(()=>"");throw new Error("Сервер ответил HTTP "+response.status+(detail?" · "+detail.slice(0,180):""));}
      const data=await response.json();
@@ -1460,14 +1460,14 @@ byId("accountLogout").addEventListener("click", async () => {
      const check=cleanCode(assembled),htmlStart=check.search(/<!doctype html|<html[\s>]/i);
      const complete=htmlStart>=0&&/<\/html\s*>\s*$/i.test(check.slice(htmlStart));
      if(complete&&finishReason!=="length")break;
-     if(round>=3)break;
+     if(round>=6)break;
      messages.push({role:"assistant",content:part},{role:"user",content:"Предыдущий ответ не завершил HTML-документ. Продолжи строго с места остановки, не повторяй предыдущий код и не начинай новый документ. Верни только недостающий фрагмент, закрой все незавершённые конструкции и закончи документ тегом </body></html>."});
-     round++;setStatus("HTML ещё не завершён — Chatly дописывает код ("+(round+1)+"/4)…");
+     round++;setStatus("HTML ещё не завершён — Chatly дописывает код ("+(round+1)+"/7)…");
     }
     const code=cleanCode(assembled),start=code.search(/<!doctype html|<html[\s>]/i);
     if(start<0)throw new Error("Модель вернула не HTML-код. Попробуй уточнить запрос.");
     const finalCode=code.slice(start);
-    if(!/<\/html\s*>\s*$/i.test(finalCode))throw new Error("Модель не завершила HTML после четырёх частей. Попробуй создать проект меньшего размера.");
+    if(!/<\/html\s*>\s*$/i.test(finalCode))throw new Error("Модель не завершила HTML после семи частей. Попробуй сократить описание проекта.");
     editor.value=finalCode;runPreview();setStatus("Готово! Полный HTML создан и проверен.");
    }finally{clearTimeout(timer);}
   }catch(error){console.error("Chatly Code Studio:",error);setStatus(error.name==="AbortError"?"Генерация заняла слишком много времени. Попробуй более короткое задание.":("Не удалось создать проект: "+error.message),true);}
