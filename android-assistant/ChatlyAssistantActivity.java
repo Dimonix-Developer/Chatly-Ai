@@ -96,43 +96,54 @@ public class ChatlyAssistantActivity extends Activity {
 
     private int dp(float v) { return (int)(v * getResources().getDisplayMetrics().density + 0.5f); }
 
-    private void buildUi() {
-        LinearLayout panel = new LinearLayout(this);
-        panel.setOrientation(LinearLayout.VERTICAL);
-        panel.setPadding(dp(22), dp(18), dp(22), dp(22));
-        GradientDrawable bg = new GradientDrawable();
-        bg.setColor(Color.rgb(20, 25, 37));
-        bg.setCornerRadius(dp(30));
-        bg.setStroke(dp(1), Color.argb(75,255,255,255));
-        panel.setBackground(bg);
-        panel.setElevation(dp(18));
+    private LinearLayout panel;
+    private TextView islandTitle;
+    private SiriWave wave;
+    private boolean expanded = false;
 
-        LinearLayout top = new LinearLayout(this);
-        top.setGravity(Gravity.CENTER_VERTICAL);
-        TextView title = new TextView(this);
-        title.setText("✦  Chatly Assistant");
-        title.setTextColor(Color.WHITE);
-        title.setTextSize(20);
-        title.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
-        top.addView(title, new LinearLayout.LayoutParams(0, dp(42), 1));
+    private void buildUi() {
+        panel = new LinearLayout(this);
+        panel.setOrientation(LinearLayout.VERTICAL);
+        panel.setGravity(Gravity.CENTER_VERTICAL);
+        panel.setPadding(dp(13), dp(9), dp(13), dp(10));
+        GradientDrawable bg = new GradientDrawable();
+        bg.setColor(Color.BLACK);
+        bg.setCornerRadius(dp(30));
+        bg.setStroke(dp(1), Color.argb(35,255,255,255));
+        panel.setBackground(bg);
+        panel.setElevation(dp(22));
+
+        LinearLayout header = new LinearLayout(this);
+        header.setGravity(Gravity.CENTER_VERTICAL);
+        wave = new SiriWave(this);
+        header.addView(wave, new LinearLayout.LayoutParams(dp(42), dp(34)));
+
+        islandTitle = new TextView(this);
+        islandTitle.setText("Chatly");
+        islandTitle.setTextColor(Color.WHITE);
+        islandTitle.setTextSize(15);
+        islandTitle.setTypeface(Typeface.DEFAULT, Typeface.SEMI_BOLD);
+        LinearLayout.LayoutParams titleParams = new LinearLayout.LayoutParams(0, dp(40), 1);
+        titleParams.leftMargin = dp(7);
+        header.addView(islandTitle, titleParams);
+
         Button close = button("×");
-        close.setOnClickListener(v -> finish());
-        top.addView(close);
-        panel.addView(top);
+        close.setTextSize(19);
+        close.setVisibility(View.GONE);
+        close.setOnClickListener(v -> setExpanded(false));
+        header.addView(close);
+        panel.addView(header);
 
         details = new LinearLayout(this);
         details.setOrientation(LinearLayout.VERTICAL);
-        title.setOnClickListener(v -> {
-            boolean show = details.getVisibility() != View.VISIBLE;
-            details.setVisibility(show ? View.VISIBLE : View.GONE);
-            title.setText(show ? "✦  Chatly Assistant" : "✦  Chatly");
-        });
+        details.setVisibility(View.GONE);
+        details.setPadding(0, dp(8), 0, 0);
 
         status = new TextView(this);
         status.setText("Готов помочь");
-        status.setTextColor(Color.rgb(157, 177, 205));
-        status.setTextSize(13);
-        status.setPadding(0, dp(2), 0, dp(12));
+        status.setTextColor(Color.rgb(160,160,170));
+        status.setTextSize(12);
+        status.setPadding(dp(2), 0, 0, dp(10));
         details.addView(status);
 
         ScrollView scroll = new ScrollView(this);
@@ -141,50 +152,112 @@ public class ChatlyAssistantActivity extends Activity {
         answer.setTextColor(Color.WHITE);
         answer.setTextSize(16);
         answer.setLineSpacing(dp(3), 1f);
-        answer.setPadding(dp(15), dp(14), dp(15), dp(14));
+        answer.setPadding(dp(14), dp(13), dp(14), dp(13));
         GradientDrawable bubble = new GradientDrawable();
-        bubble.setColor(Color.rgb(34, 43, 60));
-        bubble.setCornerRadius(dp(18));
+        bubble.setColor(Color.rgb(28, 29, 34));
+        bubble.setCornerRadius(dp(17));
         answer.setBackground(bubble);
         scroll.addView(answer);
-        details.addView(scroll, new LinearLayout.LayoutParams(-1, dp(150)));
+        details.addView(scroll, new LinearLayout.LayoutParams(-1, dp(145)));
 
         input = new EditText(this);
         input.setSingleLine(false);
         input.setMinLines(1);
         input.setMaxLines(3);
         input.setTextColor(Color.WHITE);
-        input.setHintTextColor(Color.rgb(145,155,172));
-        input.setHint("Спроси Chatly…");
-        input.setTextSize(16);
-        input.setPadding(dp(14), dp(10), dp(14), dp(10));
+        input.setHintTextColor(Color.rgb(145,145,153));
+        input.setHint("Спросить Siri…");
+        input.setTextSize(15);
+        input.setPadding(dp(13), dp(10), dp(13), dp(10));
         GradientDrawable field = new GradientDrawable();
-        field.setColor(Color.rgb(31, 38, 53));
-        field.setCornerRadius(dp(16));
-        field.setStroke(dp(1), Color.rgb(66, 79, 103));
+        field.setColor(Color.rgb(30,30,34));
+        field.setCornerRadius(dp(15));
+        field.setStroke(dp(1), Color.rgb(65,65,72));
         input.setBackground(field);
         LinearLayout.LayoutParams ip = new LinearLayout.LayoutParams(-1, -2);
-        ip.topMargin = dp(12);
+        ip.topMargin = dp(10);
         details.addView(input, ip);
 
         LinearLayout actions = new LinearLayout(this);
         actions.setGravity(Gravity.CENTER_VERTICAL);
-        actions.setPadding(0, dp(10), 0, 0);
-        Button mic = button("🎙 Голос");
+        actions.setPadding(0, dp(9), 0, 0);
+        Button mic = button("Голос");
         mic.setOnClickListener(v -> startListening());
-        actions.addView(mic, new LinearLayout.LayoutParams(0, dp(48), 1));
+        actions.addView(mic, new LinearLayout.LayoutParams(0, dp(43), 1));
         send = button("Отправить");
         send.setTextColor(Color.WHITE);
         send.setBackground(tintButton());
-        LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(0, dp(48), 1);
+        LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(0, dp(43), 1);
         sp.leftMargin = dp(8);
         actions.addView(send, sp);
         send.setOnClickListener(v -> sendMessage());
         details.addView(actions);
         panel.addView(details);
 
+        header.setOnClickListener(v -> setExpanded(!expanded));
         setContentView(panel);
-        getWindow().setLayout(dp(360), WindowManager.LayoutParams.WRAP_CONTENT);
+        getWindow().setLayout(dp(190), dp(58));
+    }
+
+    private void setExpanded(boolean value) {
+        if (expanded == value) return;
+        expanded = value;
+        final int fromW = getWindow().getAttributes().width;
+        final int fromH = getWindow().getAttributes().height;
+        final int toW = dp(value ? 350 : 190);
+        final int toH = dp(value ? 330 : 58);
+        if (value) {
+            details.setVisibility(View.VISIBLE);
+            islandTitle.setText("Chatly Assistant");
+        } else {
+            details.setVisibility(View.GONE);
+            islandTitle.setText("Chatly");
+            if (input != null) {
+                android.view.inputmethod.InputMethodManager imm =
+                    (android.view.inputmethod.InputMethodManager)getSystemService(INPUT_METHOD_SERVICE);
+                if (imm != null) imm.hideSoftInputFromWindow(input.getWindowToken(), 0);
+            }
+        }
+        android.animation.ValueAnimator animator = android.animation.ValueAnimator.ofFloat(0f, 1f);
+        animator.setDuration(280);
+        animator.setInterpolator(new android.view.animation.DecelerateInterpolator());
+        animator.addUpdateListener(a -> {
+            float f = (Float)a.getAnimatedValue();
+            WindowManager.LayoutParams p = getWindow().getAttributes();
+            p.width = (int)(fromW + (toW - fromW) * f);
+            p.height = (int)(fromH + (toH - fromH) * f);
+            getWindow().setAttributes(p);
+            GradientDrawable d = (GradientDrawable)panel.getBackground();
+            d.setCornerRadius(dp(30));
+            panel.setPadding(dp(13), dp(9), dp(13), dp(value ? 14 : 10));
+        });
+        animator.start();
+    }
+
+    private static class SiriWave extends View {
+        private final android.graphics.Paint paint = new android.graphics.Paint(3);
+        private final android.graphics.RectF rect = new android.graphics.RectF();
+        private final long started = android.os.SystemClock.uptimeMillis();
+        SiriWave(android.content.Context context) { super(context); setLayerType(View.LAYER_TYPE_SOFTWARE, null); }
+        @Override protected void onDraw(android.graphics.Canvas canvas) {
+            super.onDraw(canvas);
+            float t = (android.os.SystemClock.uptimeMillis() - started) / 260f;
+            float cx = getWidth() / 2f, cy = getHeight() / 2f;
+            float[] heights = {7, 13, 19, 12, 8};
+            int[] colors = {0xFF53C8FF,0xFF8875FF,0xFFFF72C6,0xFF8C7BFF,0xFF58D7FF};
+            float gap = dp(3), barW = dp(3);
+            float total = 5 * barW + 4 * gap;
+            float x = cx - total / 2f;
+            for (int i = 0; i < 5; i++) {
+                float h = dp(heights[i] * (0.55f + 0.45f * Math.abs((float)Math.sin(t + i * 0.8f))));
+                paint.setColor(colors[i]);
+                paint.setStyle(android.graphics.Paint.Style.FILL);
+                rect.set(x, cy - h/2f, x + barW, cy + h/2f);
+                canvas.drawRoundRect(rect, barW, barW, paint);
+                x += barW + gap;
+            }
+            postInvalidateDelayed(45);
+        }
     }
 
     private Button button(String text) {
