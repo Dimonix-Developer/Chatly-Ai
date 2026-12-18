@@ -62,9 +62,9 @@ public class ChatlyAssistantActivity extends Activity {
         );
         WindowManager.LayoutParams lp = getWindow().getAttributes();
         lp.gravity = Gravity.TOP | Gravity.CENTER_HORIZONTAL;
-        lp.y = dp(8);
-        lp.width = dp(360);
-        lp.height = WindowManager.LayoutParams.WRAP_CONTENT;
+        lp.y = dp(4);
+        lp.width = dp(232);
+        lp.height = dp(66);
         lp.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS;
         getWindow().setAttributes(lp);
         getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
@@ -73,7 +73,7 @@ public class ChatlyAssistantActivity extends Activity {
         expanded = false;
         details.setVisibility(View.GONE);
         islandTitle.setText("Chatly");
-        getWindow().setLayout(dp(190), dp(58));
+        getWindow().setLayout(dp(232), dp(66));
         panel.post(this::startListening);
         tts = new TextToSpeech(this, result -> {
             if (result == TextToSpeech.SUCCESS) {
@@ -113,26 +113,26 @@ public class ChatlyAssistantActivity extends Activity {
         panel = new LinearLayout(this);
         panel.setOrientation(LinearLayout.VERTICAL);
         panel.setGravity(Gravity.CENTER_VERTICAL);
-        panel.setPadding(dp(13), dp(9), dp(13), dp(10));
+        panel.setPadding(dp(15), dp(10), dp(15), dp(10));
         GradientDrawable bg = new GradientDrawable();
-        bg.setColor(Color.BLACK);
-        bg.setCornerRadius(dp(30));
-        bg.setStroke(dp(1), Color.argb(35,255,255,255));
+        bg.setColor(Color.rgb(8, 10, 17));
+        bg.setCornerRadius(dp(34));
+        bg.setStroke(dp(1), Color.argb(78,145,166,255));
         panel.setBackground(bg);
-        panel.setElevation(dp(22));
+        panel.setElevation(dp(28));
 
         LinearLayout header = new LinearLayout(this);
-        header.setGravity(Gravity.CENTER_VERTICAL);
+        header.setGravity(Gravity.CENTER_VERTICAL);\n        header.setMinimumHeight(dp(44));
         wave = new SiriWave(this);
-        header.addView(wave, new LinearLayout.LayoutParams(dp(42), dp(34)));
+        header.addView(wave, new LinearLayout.LayoutParams(dp(48), dp(40)));
 
         islandTitle = new TextView(this);
         islandTitle.setText("Chatly");
         islandTitle.setTextColor(Color.WHITE);
-        islandTitle.setTextSize(15);
+        islandTitle.setTextSize(14);
         islandTitle.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
         LinearLayout.LayoutParams titleParams = new LinearLayout.LayoutParams(0, dp(40), 1);
-        titleParams.leftMargin = dp(7);
+        titleParams.leftMargin = dp(9);
         header.addView(islandTitle, titleParams);
 
         Button close = button("×");
@@ -204,7 +204,7 @@ public class ChatlyAssistantActivity extends Activity {
 
         // The capsule is intentionally non-expanding.
         setContentView(panel);
-        getWindow().setLayout(dp(190), dp(58));
+        getWindow().setLayout(dp(232), dp(66));
     }
 
     private void setExpanded(boolean value) {
@@ -212,8 +212,8 @@ public class ChatlyAssistantActivity extends Activity {
         expanded = value;
         final int fromW = getWindow().getAttributes().width;
         final int fromH = getWindow().getAttributes().height;
-        final int toW = dp(value ? 350 : 190);
-        final int toH = dp(value ? 330 : 58);
+        final int toW = dp(value ? 350 : 232);
+        final int toH = dp(value ? 330 : 66);
         if (value) {
             details.setVisibility(View.VISIBLE);
             islandTitle.setText("Chatly Assistant");
@@ -236,8 +236,8 @@ public class ChatlyAssistantActivity extends Activity {
             p.height = (int)(fromH + (toH - fromH) * f);
             getWindow().setAttributes(p);
             GradientDrawable d = (GradientDrawable)panel.getBackground();
-            d.setCornerRadius(dp(30));
-            panel.setPadding(dp(13), dp(9), dp(13), dp(value ? 14 : 10));
+            d.setCornerRadius(dp(34));
+            panel.setPadding(dp(15), dp(10), dp(15), dp(value ? 14 : 10));
         });
         animator.start();
     }
@@ -258,9 +258,9 @@ public class ChatlyAssistantActivity extends Activity {
             super.onDraw(canvas);
             float t = (android.os.SystemClock.uptimeMillis() - started) / 210f;
             float cx = getWidth() / 2f, cy = getHeight() / 2f;
-            float[] heights = {6, 10, 15, 20, 17, 12, 7};
+            float[] heights = {7, 11, 16, 21, 19, 14, 9};
             int[] colors = {0xFF53C8FF,0xFF6DAAFF,0xFF8875FF,0xFFFF72C6,0xFFB477FF,0xFF8C7BFF,0xFF58D7FF};
-            float gap = px(2.4f), barW = px(2.6f);
+            float gap = px(2.8f), barW = px(3.0f);
             float total = 7 * barW + 6 * gap;
             float x = cx - total / 2f;
             for (int i = 0; i < 7; i++) {
@@ -272,7 +272,7 @@ public class ChatlyAssistantActivity extends Activity {
                 canvas.drawRoundRect(rect, barW, barW, paint);
                 x += barW + gap;
             }
-            postInvalidateDelayed(45);
+            postInvalidateDelayed(32);
         }
     }
 
