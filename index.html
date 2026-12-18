@@ -746,6 +746,18 @@ document.addEventListener("DOMContentLoaded",function(){
   if(window.chatlyMaintenanceState?.closed){alert(window.chatlyMaintenanceState.message||"Chatly AI временно недоступен.");return;}
   const value=$("prompt").value.trim();
   if(!value||busy)return;
+  // Send explicit creation requests to Code Studio, not a tutorial-style chat reply.
+  const buildIntent=/(?:создай|сделай|построй|сгенерируй|напиши|разработай|собери)\\b/i.test(value);
+  const buildTarget=/(?:3d|3д|игр|пещер|сайт|приложен|проект|html|javascript|three\\.js|код|сцен|модел)/i.test(value);
+  if(buildIntent&&buildTarget&&document.getElementById("codeStudioOverlay")&&document.getElementById("codeStudioPrompt")){
+    document.getElementById("codeStudioPrompt").value=value;
+    document.getElementById("codeStudioOverlay").classList.add("open");
+    document.body.style.overflow="hidden";
+    const generateButton=document.getElementById("codeStudioGenerate");
+    if(generateButton&&!generateButton.disabled)generateButton.click();
+    $("prompt").value="";
+    return;
+  }
   if(!active())newChat();
   const c=active();
   $("prompt").value="";
@@ -1403,14 +1415,19 @@ byId("accountLogout").addEventListener("click", async () => {
    try{response=await fetch(API,{method:"POST",headers:{"Content-Type":"application/json"},signal:controller.signal,body:JSON.stringify({model:"google-gemma-4",messages:[
     {role:"system",content:"Ты — Chatly Code Studio, опытный разработчик интерактивных веб-проектов. Создавай законченные, запускаемые проекты. Верни ТОЛЬКО полный самодостаточный HTML-документ без Markdown и пояснений. Включай CSS и JavaScript внутрь HTML. Если нужна 3D-графика, используй Three.js через CDN ES modules, добавь fallback и понятное управление. Делай адаптивный интерфейс, обработку ошибок, аккуратный дизайн и реальные интерактивные функции. Не вставляй секреты, токены или внешние ключи. Не используй опасные действия и не выдавай макет за работающий backend."},
     {role:"user",content:"Создай проект по заданию. Нужен полноценный результат, не описание и не заглушка. Задание: "+idea}
-   ],temperature:0.35,max_tokens:4500,stream:false})});
+   ],temperature:0.25,max_tokens:9000,stream:false})});
    }finally{clearTimeout(timer);}
    if(!response.ok){const detail=await response.text().catch(()=>"");throw new Error("Сервер ответил HTTP "+response.status+(detail?" · "+detail.slice(0,180):""));}
-   const data=await response.json(),content=data.choices?.[0]?.message?.content;
+   const data=await response.json();
+   let content=data.choices?.[0]?.message?.content??data.choices?.[0]?.text??data.response??"";
+   if(Array.isArray(content))content=content.map(part=>typeof part==="string"?part:(part.text||"")).join("");
    if(typeof content!=="string"||!content.trim())throw new Error("Модель вернула пустой ответ.");
    const code=cleanCode(content);
-   if(!/<html[\s>]|<!doctype html/i.test(code))throw new Error("Модель не вернула полный HTML. Уточни запрос и попробуй ещё раз.");
-   editor.value=code;runPreview();setStatus("Готово! Код создан. Можно редактировать, запускать и скачивать.");
+   const start=code.search(/<!doctype html|<html[\s>]/i);
+   if(start<0)throw new Error("Модель вернула не HTML-код. Попробуй уточнить запрос.");
+   const finalCode=code.slice(start);
+   if(data.choices?.[0]?.finish_reason==="length")setStatus("Ответ достиг лимита длины. Проверь код: возможно, он обрезан.",true);
+   editor.value=finalCode;runPreview();if(data.choices?.[0]?.finish_reason!=="length")setStatus("Готово! HTML создан. Можно редактировать, запускать и скачивать.");
   }catch(error){console.error("Chatly Code Studio:",error);setStatus(error.name==="AbortError"?"Генерация заняла слишком много времени. Попробуй более короткое задание.":("Не удалось создать проект: "+error.message),true);}
   finally{generate.disabled=false;}
  });
