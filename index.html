@@ -1457,15 +1457,17 @@ byId("accountLogout").addEventListener("click", async () => {
      if(typeof part!=="string"||!part.trim())throw new Error("Модель вернула пустой фрагмент.");
      finishReason=data.choices?.[0]?.finish_reason||"";
      assembled+=part;
-     if(finishReason!=="length")break;
-     messages.push({role:"assistant",content:part},{role:"user",content:"Продолжи с точного места остановки. Не повторяй уже выданный код и не начинай новый HTML. Заверши все блоки и обязательно закончи тегом </body></html>. Верни только продолжение."});
-     round++;setStatus("Ответ длинный — Chatly дописывает недостающую часть ("+(round+1)+"/4)…");
+     const check=cleanCode(assembled),htmlStart=check.search(/<!doctype html|<html[\s>]/i);
+     const complete=htmlStart>=0&&/<\/html\s*>\s*$/i.test(check.slice(htmlStart));
+     if(complete&&finishReason!=="length")break;
+     if(round>=3)break;
+     messages.push({role:"assistant",content:part},{role:"user",content:"Предыдущий ответ не завершил HTML-документ. Продолжи строго с места остановки, не повторяй предыдущий код и не начинай новый документ. Верни только недостающий фрагмент, закрой все незавершённые конструкции и закончи документ тегом </body></html>."});
+     round++;setStatus("HTML ещё не завершён — Chatly дописывает код ("+(round+1)+"/4)…");
     }
-    if(finishReason==="length")throw new Error("Ответ всё ещё обрезан после нескольких продолжений. Уменьши масштаб проекта и попробуй снова.");
     const code=cleanCode(assembled),start=code.search(/<!doctype html|<html[\s>]/i);
     if(start<0)throw new Error("Модель вернула не HTML-код. Попробуй уточнить запрос.");
     const finalCode=code.slice(start);
-    if(!/<\/html\s*>\s*$/i.test(finalCode))throw new Error("HTML не завершён: не найден закрывающий тег </html>. Неполный код не будет показан как готовый проект.");
+    if(!/<\/html\s*>\s*$/i.test(finalCode))throw new Error("Модель не завершила HTML после четырёх частей. Попробуй создать проект меньшего размера.");
     editor.value=finalCode;runPreview();setStatus("Готово! Полный HTML создан и проверен.");
    }finally{clearTimeout(timer);}
   }catch(error){console.error("Chatly Code Studio:",error);setStatus(error.name==="AbortError"?"Генерация заняла слишком много времени. Попробуй более короткое задание.":("Не удалось создать проект: "+error.message),true);}
