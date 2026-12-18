@@ -122,7 +122,7 @@ public class ChatlyAssistantActivity extends Activity {
         islandTitle.setText("Chatly");
         islandTitle.setTextColor(Color.WHITE);
         islandTitle.setTextSize(15);
-        islandTitle.setTypeface(Typeface.DEFAULT, Typeface.SEMI_BOLD);
+        islandTitle.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
         LinearLayout.LayoutParams titleParams = new LinearLayout.LayoutParams(0, dp(40), 1);
         titleParams.leftMargin = dp(7);
         header.addView(islandTitle, titleParams);
@@ -235,21 +235,23 @@ public class ChatlyAssistantActivity extends Activity {
     }
 
     private static class SiriWave extends View {
+        private final float density;
+        private int px(float value) { return (int)(value * density + 0.5f); }
         private final android.graphics.Paint paint = new android.graphics.Paint(3);
         private final android.graphics.RectF rect = new android.graphics.RectF();
         private final long started = android.os.SystemClock.uptimeMillis();
-        SiriWave(android.content.Context context) { super(context); setLayerType(View.LAYER_TYPE_SOFTWARE, null); }
+        SiriWave(android.content.Context context) { super(context); density = context.getResources().getDisplayMetrics().density; setLayerType(View.LAYER_TYPE_SOFTWARE, null); }
         @Override protected void onDraw(android.graphics.Canvas canvas) {
             super.onDraw(canvas);
             float t = (android.os.SystemClock.uptimeMillis() - started) / 260f;
             float cx = getWidth() / 2f, cy = getHeight() / 2f;
             float[] heights = {7, 13, 19, 12, 8};
             int[] colors = {0xFF53C8FF,0xFF8875FF,0xFFFF72C6,0xFF8C7BFF,0xFF58D7FF};
-            float gap = dp(3), barW = dp(3);
+            float gap = px(3), barW = px(3);
             float total = 5 * barW + 4 * gap;
             float x = cx - total / 2f;
             for (int i = 0; i < 5; i++) {
-                float h = dp(heights[i] * (0.55f + 0.45f * Math.abs((float)Math.sin(t + i * 0.8f))));
+                float h = px(heights[i] * (0.55f + 0.45f * Math.abs((float)Math.sin(t + i * 0.8f))));
                 paint.setColor(colors[i]);
                 paint.setStyle(android.graphics.Paint.Style.FILL);
                 rect.set(x, cy - h/2f, x + barW, cy + h/2f);
