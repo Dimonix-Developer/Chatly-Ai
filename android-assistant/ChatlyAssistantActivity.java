@@ -166,7 +166,7 @@ public class ChatlyAssistantActivity extends Activity {
         input.setMaxLines(3);
         input.setTextColor(Color.WHITE);
         input.setHintTextColor(Color.rgb(145,145,153));
-        input.setHint("Спросить Siri…");
+        input.setHint("Спросить Chatly…");
         input.setTextSize(15);
         input.setPadding(dp(13), dp(10), dp(13), dp(10));
         GradientDrawable field = new GradientDrawable();
