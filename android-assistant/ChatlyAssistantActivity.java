@@ -148,6 +148,7 @@ public class ChatlyAssistantActivity extends Activity {
         panel.addView(actions);
 
         setContentView(panel);
+        getWindow().setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.WRAP_CONTENT);
     }
 
     private Button button(String text) {
