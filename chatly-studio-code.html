@@ -5,7 +5,55 @@
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:14px Inter,Arial,sans-serif;height:100dvh;overflow:hidden}.app{height:100%;display:flex;flex-direction:column}.top{height:58px;flex-shrink:0;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;padding:0 16px;gap:12px}.brand{font-weight:800;font-size:17px}.brand small{font-weight:500;color:var(--muted);font-size:11px;margin-left:8px}.actions{display:flex;gap:7px;flex-wrap:wrap}.actions input{width:190px;max-width:35vw;background:#111319;color:var(--text);border:1px solid var(--line);border-radius:9px;padding:8px;font-size:11px}button,.btn{border:1px solid var(--line);background:var(--panel2);color:var(--text);padding:9px 12px;border-radius:9px;font-weight:650;cursor:pointer;text-decoration:none;font-size:12px}button:hover,.btn:hover{border-color:#7771b4}button.primary{background:var(--accent);color:#171522;border-color:transparent}button:disabled{opacity:.5;cursor:wait}.layout{flex:1;min-height:0;display:grid;grid-template-columns:230px minmax(0,1fr) minmax(280px,38%)}.files{background:#15171e;border-right:1px solid var(--line);display:flex;flex-direction:column;min-height:0}.panehead{padding:13px 12px 9px;color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.08em;display:flex;align-items:center;justify-content:space-between}.filelist{overflow:auto;flex:1;padding:5px 8px}.file{display:flex;align-items:center;gap:8px;padding:9px;border-radius:8px;cursor:pointer;color:#d9dae1;min-width:0}.file.active{background:#30313f;color:white}.file span:nth-child(2){overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.file .del{margin-left:auto;color:var(--muted);padding:2px 5px;background:transparent;border:0}.filefoot{padding:10px;border-top:1px solid var(--line);display:flex;gap:6px;flex-wrap:wrap}.editorpane{min-width:0;min-height:0;display:flex;flex-direction:column}.filebar{height:42px;border-bottom:1px solid var(--line);display:flex;align-items:center;padding:0 13px;color:var(--muted);font:12px ui-monospace,monospace}.editorwrap{flex:1;min-height:0;padding:10px}#editor{width:100%;height:100%;resize:none;background:#111319;color:#e5e5ed;border:1px solid #2e303b;border-radius:10px;padding:14px;font:13px/1.6 ui-monospace,Consolas,monospace;tab-size:2;outline:none;white-space:pre;overflow:auto}#editor:focus{border-color:#7771b4}.right{border-left:1px solid var(--line);display:flex;flex-direction:column;min-width:0;min-height:0;background:#15171e}.agent{padding:12px;border-bottom:1px solid var(--line)}.agenthead{font-weight:750;margin-bottom:8px}.agent textarea{width:100%;height:105px;resize:vertical;background:#101218;color:var(--text);border:1px solid var(--line);border-radius:10px;padding:11px;font:13px/1.5 Arial;outline:none}.agentbuttons{display:flex;gap:7px;margin-top:8px}.agentbuttons button{flex:1}.status{font-size:11px;color:var(--accent);line-height:1.45;min-height:17px;margin-top:8px}.change-log{display:flex;flex-direction:column;gap:4px;max-height:105px;overflow:auto;margin-top:7px}.change-log button{display:flex;justify-content:space-between;gap:8px;text-align:left;padding:6px 8px;font:11px ui-monospace,monospace;background:#20232d}.change-log button span:last-child{color:#aaa1ff;white-space:nowrap}.previewhead{padding:11px 12px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;font-size:12px;color:var(--muted)}iframe{width:100%;flex:1;min-height:0;border:0;background:white}.footnote{padding:7px 12px;color:#777b88;font-size:10px;border-top:1px solid var(--line)}
 @media(max-width:900px){.layout{grid-template-columns:175px minmax(0,1fr);overflow:auto}.right{grid-column:1/-1;border-left:0;border-top:1px solid var(--line);height:55vh}.files,.editorpane{min-height:50vh}.app{height:auto;min-height:100dvh;overflow:auto}.editorpane{height:58vh}.top{height:auto;min-height:58px;flex-wrap:wrap;padding:10px}.brand small{display:block;margin:3px 0 0}}
 @media(max-width:560px){.layout{grid-template-columns:115px minmax(0,1fr)}.filefoot{padding:6px}.filefoot button{padding:7px 6px;font-size:10px}.actions button,.actions .btn{padding:7px 8px}.agent textarea{height:82px}}
-.dialog{display:none;position:fixed;inset:0;z-index:99;background:#000b;align-items:center;justify-content:center;padding:16px}.dialog.open{display:flex}.dialog-card{width:min(560px,100%);max-height:85vh;overflow:auto;background:#1a1c25;border:1px solid #3b3e4b;border-radius:16px;padding:18px;display:flex;flex-direction:column;gap:10px}.dialog-head,.dialog-actions{display:flex;align-items:center;justify-content:space-between;gap:8px}.dialog-card input{width:100%;padding:11px;border:1px solid var(--line);border-radius:9px;background:#101218;color:var(--text)}.repo-results{overflow:auto;display:flex;flex-direction:column;gap:6px;min-height:80px}.repo-choice{display:flex;justify-content:space-between;align-items:center;text-align:left;padding:12px;border:1px solid var(--line);border-radius:9px;background:#222530;color:var(--text);cursor:pointer}.repo-choice small{display:block;color:var(--muted);margin-top:4px}.dialog-note{color:var(--muted);font-size:12px;line-height:1.5}@media(max-width:600px){.dialog-actions{flex-wrap:wrap}.dialog-actions button{flex:1}}\n</style></head><body><main class="app">
+.dialog{display:none;position:fixed;inset:0;z-index:99;background:#000b;align-items:center;justify-content:center;padding:16px}.dialog.open{display:flex}.dialog-card{width:min(560px,100%);max-height:85vh;overflow:auto;background:#1a1c25;border:1px solid #3b3e4b;border-radius:16px;padding:18px;display:flex;flex-direction:column;gap:10px}.dialog-head,.dialog-actions{display:flex;align-items:center;justify-content:space-between;gap:8px}.dialog-card input{width:100%;padding:11px;border:1px solid var(--line);border-radius:9px;background:#101218;color:var(--text)}.repo-results{overflow:auto;display:flex;flex-direction:column;gap:6px;min-height:80px}.repo-choice{display:flex;justify-content:space-between;align-items:center;text-align:left;padding:12px;border:1px solid var(--line);border-radius:9px;background:#222530;color:var(--text);cursor:pointer}.repo-choice small{display:block;color:var(--muted);margin-top:4px}.dialog-note{color:var(--muted);font-size:12px;line-height:1.5}@media(max-width:600px){.dialog-actions{flex-wrap:wrap}.dialog-actions button{flex:1}}\n
+/* Mobile-first workspace layout */
+@media(max-width:700px){
+ html,body{height:auto;min-height:100%;overflow-x:hidden;overflow-y:auto}
+ body{min-height:100dvh}
+ .app{height:auto;min-height:100dvh;overflow:visible}
+ .top{height:auto;min-height:0;align-items:flex-start;flex-direction:column;padding:12px;gap:10px}
+ .brand{font-size:16px}
+ .brand small{display:inline;margin:0 0 0 6px;font-size:10px}
+ .actions{width:100%;display:flex;flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;padding:2px 0 7px;gap:7px;scrollbar-width:thin;-webkit-overflow-scrolling:touch}
+ .actions>*{flex:0 0 auto;white-space:nowrap}
+ .actions input{width:180px;max-width:52vw;min-width:140px}
+ .actions button,.actions .btn{min-height:40px;padding:9px 11px}
+ .layout{display:flex;flex-direction:column;overflow:visible;min-height:0;gap:0}
+ .files{order:0;min-height:0;height:auto;max-height:190px;border-right:0;border-bottom:1px solid var(--line)}
+ .panehead{padding:10px 12px 7px}
+ .filelist{display:flex;flex-direction:row;align-items:center;gap:6px;overflow-x:auto;overflow-y:hidden;min-height:54px;padding:6px 10px 10px;-webkit-overflow-scrolling:touch}
+ .file{flex:0 0 auto;max-width:190px;min-height:40px;padding:8px 10px;background:#20232d}
+ .file.active{background:#39364f}
+ .filefoot{padding:8px 10px;flex-wrap:nowrap}
+ .filefoot button{flex:1;min-height:40px;font-size:12px}
+ .editorpane{order:1;height:52svh;min-height:330px;max-height:620px}
+ .filebar{height:40px;flex-shrink:0}
+ .editorwrap{padding:8px}
+ #editor{font-size:12px;padding:11px;min-height:0}
+ .right{order:2;display:flex;grid-column:auto;height:auto;min-height:0;border:0;border-top:1px solid var(--line)}
+ .agent{padding:12px}
+ .agent textarea{height:112px;min-height:96px;resize:vertical;font-size:14px}
+ .agentbuttons{gap:8px}
+ .agentbuttons button{min-height:44px;font-size:13px}
+ .status{font-size:12px;overflow-wrap:anywhere}
+ .change-log{max-height:150px}
+ .previewhead{min-height:46px}
+ #preview{display:block;width:100%;height:52svh;min-height:320px;flex:none}
+ .footnote{line-height:1.5;padding:10px 12px}
+ .dialog{padding:10px;align-items:flex-end}
+ .dialog-card{width:100%;max-height:88dvh;border-radius:18px 18px 12px 12px;padding:16px}
+ .dialog-card input{min-height:44px;font-size:16px}
+ .repo-choice{min-height:54px}
+}
+@media(max-width:380px){
+ .brand small{display:block;margin:3px 0 0}
+ .editorpane{height:48svh;min-height:300px}
+ .agentbuttons{flex-direction:column}
+ .agentbuttons button{width:100%}
+ .file{max-width:155px}
+}
+
+</style></head><body><main class="app">
 <header class="top"><div class="brand">⚡ Chatly Agent <small>Редактирование проекта</small></div><div class="actions"><input id="repoName" value="Dimonix-Developer/Chatly-Ai" aria-label="GitHub репозиторий" title="Владелец/репозиторий"><button id="githubConnect">Подключить GitHub</button><button id="viewGithub">Посмотреть GitHub</button><button id="githubLoad">Загрузить проект</button><button id="githubPush">Сохранить в GitHub вручную</button><button id="newProject">Создать новый проект</button><button id="importBtn">Импорт</button><button id="exportBtn">Экспорт проекта</button><a class="btn" href="https://dimonix-developer.github.io/Chatly-Ai/">← Chatly AI</a></div></header>
 <div class="layout"><aside class="files"><div class="panehead">Файлы проекта <button id="addFile">＋</button></div><div class="filelist" id="filelist"></div><div class="filefoot"><button id="downloadFile">Скачать файл</button><button id="previewBtn">▶ Запустить</button></div></aside>
 <section class="editorpane"><div class="filebar"><span id="currentPath">index.html</span><span style="margin-left:auto" id="dirty"></span></div><div class="editorwrap"><textarea id="editor" spellcheck="false" autocapitalize="off" autocomplete="off" placeholder="Выбери файл проекта"></textarea></div></section>
