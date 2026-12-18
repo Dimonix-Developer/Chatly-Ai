@@ -52,6 +52,8 @@ public class ChatlyAssistantActivity extends Activity {
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
         getWindow().requestFeature(Window.FEATURE_NO_TITLE);
+        overridePendingTransition(0, 0);
+        getWindow().setWindowAnimations(0);
         getWindow().setBackgroundDrawableResource(android.R.color.transparent);
         getWindow().clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN);
@@ -67,6 +69,16 @@ public class ChatlyAssistantActivity extends Activity {
         getWindow().setAttributes(lp);
         getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
         buildUi();
+        // Open directly in listening mode: no separate app-entry animation.
+        expanded = true;
+        details.setVisibility(View.VISIBLE);
+        islandTitle.setText("Chatly Assistant");
+        getWindow().setLayout(dp(350), dp(330));
+        panel.setAlpha(1f);
+        panel.setTranslationY(0f);
+        panel.setScaleX(1f);
+        panel.setScaleY(1f);
+        panel.post(this::startListening);
         tts = new TextToSpeech(this, result -> {
             if (result == TextToSpeech.SUCCESS) {
                 Locale russian = new Locale("ru", "RU");
