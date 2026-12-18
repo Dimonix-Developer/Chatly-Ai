@@ -747,8 +747,8 @@ document.addEventListener("DOMContentLoaded",function(){
   const value=$("prompt").value.trim();
   if(!value||busy)return;
   // Send explicit creation requests to Code Studio, not a tutorial-style chat reply.
-  const buildIntent=/(?:создай|сделай|построй|сгенерируй|напиши|разработай|собери)\\b/i.test(value);
-  const buildTarget=/(?:3d|3д|игр|пещер|сайт|приложен|проект|html|javascript|three\\.js|код|сцен|модел)/i.test(value);
+  const buildIntent=/(?:создай|сделай|построй|сгенерируй|напиши|разработай|собери)\b/i.test(value);
+  const buildTarget=/(?:3d|3д|игр|пещер|сайт|приложен|проект|html|javascript|three\.js|код|сцен|модел)/i.test(value);
   if(buildIntent&&buildTarget&&document.getElementById("codeStudioOverlay")&&document.getElementById("codeStudioPrompt")){
     document.getElementById("codeStudioPrompt").value=value;
     document.getElementById("codeStudioOverlay").classList.add("open");
