@@ -411,11 +411,12 @@ document.addEventListener("DOMContentLoaded",function(){
   if(localStorage.getItem("chatly_ai_defaults_v6")!=="1"){localStorage.setItem("chatly_ai_tokens","200");localStorage.setItem("chatly_ai_defaults_v6","1");}
  if(localStorage.getItem("chatly_ai_defaults_v8")!=="1"){localStorage.setItem("chatly_ai_tokens","128");localStorage.setItem("chatly_ai_defaults_v8","1");}
  if(localStorage.getItem("chatly_ai_defaults_v10")!=="1"){localStorage.setItem("chatly_ai_tokens","320");localStorage.setItem("chatly_ai_defaults_v10","1");}
+ if(localStorage.getItem("chatly_ai_defaults_v11")!=="1"){localStorage.setItem("chatly_ai_tokens","1024");localStorage.setItem("chatly_ai_defaults_v11","1");}
  if(localStorage.getItem("chatly_ai_defaults_v5")!=="1"){localStorage.setItem("chatly_ai_temperature","0.7");localStorage.setItem("chatly_ai_defaults_v5","1");}
  let temperature=Number(localStorage.getItem("chatly_ai_temperature")||"0.7");
  let systemPrompt="Ты — Chatly AI. Отвечай по-русски и по существу. Отвечай только на вопрос, не меняй тему. Учитывай контекст, но не переноси старую тему в новый запрос. Не выдумывай факты, даты, версии, ссылки и результаты поиска. Если не уверен — скажи об этом. Если вопрос непонятен — задай один короткий вопрос. Не повторяйся. Для простого вопроса отвечай кратко, для сложного — подробно. В технических задачах сохраняй существующие функции. Не утверждай, что выполнил то, чего не делал.";
  const systemPromptReady=(async()=>{try{const r=await fetch(new URL("system-prompt.txt",location.href),{cache:"no-store"});if(!r.ok)throw Error("HTTP "+r.status);const text=await r.text();if(text.trim())systemPrompt=text.trim();}catch(e){console.warn("Не удалось загрузить system-prompt.txt, используется встроенная инструкция:",e);}})();
- let maxTokens=Number(localStorage.getItem("chatly_ai_tokens")||"96");
+ let maxTokens=Number(localStorage.getItem("chatly_ai_tokens")||"1024");
  if(localStorage.getItem("chatly_ai_cloud_default_v1")!=="1"){localStorage.setItem("chatly_ai_model","cloud");localStorage.setItem("chatly_ai_cloud_default_v1","1");}
  let chats=[];let activeId=null;const savedModel=localStorage.getItem("chatly_ai_model");let modelId=savedModel==="tiny"?"tiny":savedModel==="qwen"?"qwen":savedModel==="glm"?"glm":"cloud";let availableModels=[];let controller=null;let busy=false;let replayingPending=false;let pendingRequests=[];try{const savedPending=JSON.parse(localStorage.getItem("chatly_ai_pending")||"[]");if(Array.isArray(savedPending))pendingRequests=savedPending.filter(x=>x&&typeof x.id==="string"&&typeof x.chatId==="string"&&typeof x.text==="string");}catch{pendingRequests=[];}
  let selectedApi=apiForModel(modelId);
