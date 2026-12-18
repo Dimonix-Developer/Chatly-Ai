@@ -172,6 +172,28 @@ html.native-app .sidebar{padding-left:max(12px,env(safe-area-inset-left));paddin
   .content{padding-left:max(12px,env(safe-area-inset-left));padding-right:max(12px,env(safe-area-inset-right))}
 }
 
+
+/* Chatly Code Studio */
+.code-studio-overlay{position:fixed;inset:0;z-index:30;background:#080910eF;display:none;align-items:center;justify-content:center;padding:clamp(8px,2vw,24px)}
+.code-studio-overlay.open{display:flex}
+.code-studio{width:min(1180px,100%);height:min(900px,96dvh);min-height:0;display:flex;flex-direction:column;background:#171922;border:1px solid #424556;border-radius:20px;box-shadow:0 28px 100px #000b;overflow:hidden}
+.code-studio-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:15px 18px;border-bottom:1px solid #343744}
+.code-studio-title{font-size:18px;font-weight:800}.code-studio-sub{font-size:11px;color:#a6a8b4;margin-top:3px}
+.code-studio-close{width:34px;height:34px;border-radius:10px;background:#30333e;font-size:23px}
+.code-studio-body{display:grid;grid-template-columns:minmax(260px,.8fr) minmax(0,1.2fr);gap:14px;padding:14px;min-height:0;flex:1}
+.code-studio-left,.code-studio-right{display:flex;flex-direction:column;min-height:0;gap:9px}
+.code-studio-label{font-size:12px;color:#c5c6d0;font-weight:700}
+.code-studio-prompt,.code-studio-editor{width:100%;resize:vertical;background:#10121a;color:#f0f0f5;border:1px solid #383c4a;border-radius:12px;padding:12px;outline:none;line-height:1.5}
+.code-studio-prompt{min-height:110px}.code-studio-editor{flex:1;min-height:180px;resize:none;font:12px/1.55 ui-monospace,SFMono-Regular,Consolas,monospace;tab-size:2}
+.code-studio-actions{display:flex;flex-wrap:wrap;gap:7px}
+.code-studio-actions button{background:#303440;color:#eee;border:1px solid #444958;border-radius:9px;padding:9px 11px;font-size:12px}
+.code-studio-actions button.primary{background:#a99fff;color:#171522;border-color:transparent;font-weight:800}
+.code-studio-actions button:disabled{opacity:.5;cursor:wait}
+.code-studio-status{font-size:12px;color:#b8b2ff;min-height:18px;line-height:1.4}
+.code-studio-preview{width:100%;flex:1;min-height:180px;border:1px solid #3b3e4b;border-radius:12px;background:#fff}
+.code-studio-foot{padding:10px 16px;border-top:1px solid #343744;color:#9295a2;font-size:10px;line-height:1.45}
+@media(max-width:760px){.code-studio{height:96dvh;border-radius:14px}.code-studio-body{grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr);overflow:auto}.code-studio-left{min-height:0}.code-studio-prompt{min-height:76px}.code-studio-editor{min-height:220px;flex:none}.code-studio-right{min-height:400px}.code-studio-preview{min-height:300px}.code-studio-head{padding:12px}.code-studio-sub{max-width:260px}}
+
 </style>
 <script>
 document.addEventListener("DOMContentLoaded",function(){
@@ -189,7 +211,7 @@ document.addEventListener("DOMContentLoaded",function(){
   <div class="section-label">Недавние</div>
   <div class="chat-list" id="chatList"></div>
   <div class="account-card hidden" id="accountCard"><div class="account-avatar" id="accountAvatar">C</div><div class="account-info"><div class="account-name" id="accountName">Chatly ID</div><div class="account-id" id="accountUsername">Аккаунт не подключён</div></div><button class="account-logout" id="accountLogout" type="button">Выйти</button></div>
-  <div class="side-bottom"><button class="side-action" id="chatlyLogin">🔐 Войти через Chatly ID</button><button class="side-action" id="settingsOpen">⚙ Настройки</button><button class="side-action" id="connectionCheck">◉ Проверить подключение</button><a class="side-action status-link" href="status.html" target="_blank" rel="noopener">📡 Статус серверов Chatly AI</a><details class="network-note"><summary>ⓘ Доступность Chatly AI</summary><p>В некоторых сетях подключение к ИИ-серверам может быть нестабильным. Возможно, потребуется VPN. При временной недоступности серверов могут возникать ошибки генерации.</p></details><button class="admin-button" id="adminOpen" type="button">🛠 Администратор</button><button class="side-action" id="imageGeneratorOpen">🎨 Генератор изображений</button><button class="side-action" id="musicOpen">♫ Chatly Music</button></div>
+  <div class="side-bottom"><button class="side-action" id="chatlyLogin">🔐 Войти через Chatly ID</button><button class="side-action" id="settingsOpen">⚙ Настройки</button><button class="side-action" id="connectionCheck">◉ Проверить подключение</button><a class="side-action status-link" href="status.html" target="_blank" rel="noopener">📡 Статус серверов Chatly AI</a><details class="network-note"><summary>ⓘ Доступность Chatly AI</summary><p>В некоторых сетях подключение к ИИ-серверам может быть нестабильным. Возможно, потребуется VPN. При временной недоступности серверов могут возникать ошибки генерации.</p></details><button class="admin-button" id="adminOpen" type="button">🛠 Администратор</button><button class="side-action" id="codeStudioOpen" type="button">🧩 Студия кода</button><button class="side-action" id="imageGeneratorOpen">🎨 Генератор изображений</button><button class="side-action" id="musicOpen">♫ Chatly Music</button></div>
 </aside>
 <main class="main">
   <header class="topbar">
@@ -1319,5 +1341,71 @@ byId("accountLogout").addEventListener("click", async () => {
 });
 
 </script>
+
+<div class="code-studio-overlay" id="codeStudioOverlay" role="dialog" aria-modal="true" aria-labelledby="codeStudioHeading">
+ <section class="code-studio">
+  <header class="code-studio-head">
+   <div><div class="code-studio-title" id="codeStudioHeading">🧩 Chatly Code Studio</div><div class="code-studio-sub">Опиши идею — получи готовый код и сразу проверь его в предпросмотре.</div></div>
+   <button class="code-studio-close" id="codeStudioClose" type="button" aria-label="Закрыть">×</button>
+  </header>
+  <div class="code-studio-body">
+   <div class="code-studio-left">
+    <label class="code-studio-label" for="codeStudioPrompt">Что нужно создать?</label>
+    <textarea class="code-studio-prompt" id="codeStudioPrompt" placeholder="Например: создай интерактивную 3D-пещеру с каменными стенами, кристаллами, туманом и управлением от первого лица…"></textarea>
+    <div class="code-studio-actions"><button class="primary" id="codeStudioGenerate" type="button">✨ Сгенерировать код</button><button id="codeStudioClear" type="button">Очистить</button></div>
+    <div class="code-studio-status" id="codeStudioStatus" role="status" aria-live="polite">Генерация выполняется облачной моделью Chatly AI.</div>
+    <label class="code-studio-label" for="codeStudioEditor">Код (полный HTML-файл)</label>
+    <textarea class="code-studio-editor" id="codeStudioEditor" spellcheck="false" placeholder="Здесь появится готовый HTML, CSS и JavaScript…"></textarea>
+    <div class="code-studio-actions"><button id="codeStudioRun" type="button">▶ Запустить</button><button id="codeStudioCopy" type="button">Скопировать</button><button id="codeStudioDownload" type="button">↓ Скачать HTML</button></div>
+   </div>
+   <div class="code-studio-right">
+    <div class="code-studio-label">Предпросмотр проекта</div>
+    <iframe class="code-studio-preview" id="codeStudioPreview" title="Предпросмотр созданного проекта" sandbox="allow-scripts allow-pointer-lock" referrerpolicy="no-referrer"></iframe>
+   </div>
+  </div>
+  <footer class="code-studio-foot">Код запускается в изолированном окне предпросмотра. Перед публикацией проверь его содержимое и зависимости.</footer>
+ </section>
+</div>
+<script>
+(()=>{
+ const byId=id=>document.getElementById(id);
+ const overlay=byId("codeStudioOverlay"),prompt=byId("codeStudioPrompt"),editor=byId("codeStudioEditor"),preview=byId("codeStudioPreview"),status=byId("codeStudioStatus"),generate=byId("codeStudioGenerate");
+ if(!overlay||!byId("codeStudioOpen"))return;
+ const API="https://chatly-ai-cloud.dimasitokhov.workers.dev/v1/chat/completions";
+ byId("codeStudioOpen").addEventListener("click",()=>{overlay.classList.add("open");document.body.style.overflow="hidden";prompt.focus();});
+ const close=()=>{overlay.classList.remove("open");document.body.style.overflow="";};
+ byId("codeStudioClose").addEventListener("click",close);
+ overlay.addEventListener("click",e=>{if(e.target===overlay)close();});
+ document.addEventListener("keydown",e=>{if(e.key==="Escape"&&overlay.classList.contains("open"))close();});
+ function setStatus(message,error=false){status.textContent=message;status.style.color=error?"#ff9299":"#b8b2ff";}
+ function cleanCode(value){let code=String(value||"").trim();code=code.replace(/^\u0060\u0060\u0060(?:html)?\s*/i,"").replace(/\s*\u0060\u0060\u0060$/,"");return code;}
+ function runPreview(){const code=editor.value.trim();if(!code){setStatus("Сначала сгенерируй или вставь код.",true);return;}preview.srcdoc=code;setStatus("Предпросмотр обновлён.");}
+ byId("codeStudioRun").addEventListener("click",runPreview);
+ byId("codeStudioClear").addEventListener("click",()=>{prompt.value="";editor.value="";preview.removeAttribute("srcdoc");setStatus("Поле очищено.");});
+ byId("codeStudioCopy").addEventListener("click",async()=>{if(!editor.value.trim())return setStatus("Пока нечего копировать.",true);try{await navigator.clipboard.writeText(editor.value);setStatus("Код скопирован.");}catch{editor.focus();editor.select();setStatus("Выделил код — скопируй его вручную.");}});
+ byId("codeStudioDownload").addEventListener("click",()=>{if(!editor.value.trim())return setStatus("Сначала создай код.",true);const blob=new Blob([editor.value],{type:"text/html;charset=utf-8"});const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download="chatly-project.html";a.click();setTimeout(()=>URL.revokeObjectURL(url),1500);setStatus("HTML-файл подготовлен.");});
+ generate.addEventListener("click",async()=>{
+  const idea=prompt.value.trim();if(!idea)return setStatus("Опиши, что нужно создать.",true);
+  generate.disabled=true;setStatus("Chatly проектирует структуру и генерирует код…");
+  try{
+   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),90000);
+   let response;
+   try{response=await fetch(API,{method:"POST",headers:{"Content-Type":"application/json"},signal:controller.signal,body:JSON.stringify({model:"google-gemma-4",messages:[
+    {role:"system",content:"Ты — Chatly Code Studio, опытный разработчик интерактивных веб-проектов. Создавай законченные, запускаемые проекты. Верни ТОЛЬКО полный самодостаточный HTML-документ без Markdown и пояснений. Включай CSS и JavaScript внутрь HTML. Если нужна 3D-графика, используй Three.js через CDN ES modules, добавь fallback и понятное управление. Делай адаптивный интерфейс, обработку ошибок, аккуратный дизайн и реальные интерактивные функции. Не вставляй секреты, токены или внешние ключи. Не используй опасные действия и не выдавай макет за работающий backend."},
+    {role:"user",content:"Создай проект по заданию. Нужен полноценный результат, не описание и не заглушка. Задание: "+idea}
+   ],temperature:0.35,max_tokens:4500,stream:false})});
+   }finally{clearTimeout(timer);}
+   if(!response.ok){const detail=await response.text().catch(()=>"");throw new Error("Сервер ответил HTTP "+response.status+(detail?" · "+detail.slice(0,180):""));}
+   const data=await response.json(),content=data.choices?.[0]?.message?.content;
+   if(typeof content!=="string"||!content.trim())throw new Error("Модель вернула пустой ответ.");
+   const code=cleanCode(content);
+   if(!/<html[\s>]|<!doctype html/i.test(code))throw new Error("Модель не вернула полный HTML. Уточни запрос и попробуй ещё раз.");
+   editor.value=code;runPreview();setStatus("Готово! Код создан. Можно редактировать, запускать и скачивать.");
+  }catch(error){console.error("Chatly Code Studio:",error);setStatus(error.name==="AbortError"?"Генерация заняла слишком много времени. Попробуй более короткое задание.":("Не удалось создать проект: "+error.message),true);}
+  finally{generate.disabled=false;}
+ });
+})();
+</script>
+
 </body>
 </html>
