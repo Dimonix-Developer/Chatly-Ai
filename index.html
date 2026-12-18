@@ -304,7 +304,7 @@ document.addEventListener("DOMContentLoaded",function(){
       <div class="composer">
         <div class="attachment-list" id="attachmentList"></div>
         <textarea id="prompt" rows="1" placeholder="Напиши сообщение…" aria-label="Сообщение"></textarea>
-        <div class="composer-tools"><button type="button" id="attachFileBtn">＋ Файл</button><button type="button" id="speakLastBtn" title="Озвучить последний ответ">🔊 Озвучить</button><span class="composer-hint">Enter — отправить · Shift + Enter — новая строка</span><input id="chatFileInput" type="file" hidden multiple accept=".txt,.md,.csv,.json,.html,.css,.js,.xml,.log,.py,.ts,.jsx,.tsx,.java,.kt,.c,.cpp,.h,.sql,.yaml,.yml"></div>
+        <div class="composer-tools"><button type="button" id="attachFileBtn">＋ Файл</button><button type="button" id="speakLastBtn" title="Озвучить последний ответ">🔊 Озвучить</button><span class="composer-hint">Enter — отправить · Shift + Enter — новая строка</span><input id="chatFileInput" type="file" hidden multiple accept=".txt,.md,.csv,.json,.html,.css,.js,.xml,.log,.py,.ts,.jsx,.tsx,.java,.kt,.c,.cpp,.h,.sql,.yaml,.yml,.pdf,image/*"></div>
         <div class="composer-bottom"><span class="composer-hint">Chatly AI</span><div class="composer-actions"><button class="round-btn" id="voiceBtn" title="Голосовой ввод" aria-label="Голосовой ввод">🎙</button><button class="round-btn send-btn" id="sendBtn" title="Отправить" aria-label="Отправить">↑</button><button class="round-btn stop-btn hidden" id="stopBtn" title="Остановить генерацию">■</button></div></div>
       </div>
       <div class="disclaimer">Chatly AI может ошибаться. Проверяй важную информацию.</div>
@@ -434,7 +434,9 @@ document.addEventListener("DOMContentLoaded",function(){
  let queuedFiles=[];
  function renderAttachments(){const box=$("attachmentList");if(!box)return;box.replaceChildren();queuedFiles.forEach((f,i)=>{const chip=document.createElement("span");chip.className="attachment-chip";chip.textContent=f.name+" · "+Math.ceil(f.text.length/1024)+" KB";chip.title="Нажми, чтобы убрать";chip.style.cursor="pointer";chip.onclick=()=>{queuedFiles.splice(i,1);renderAttachments();};box.append(chip);});}
  $("attachFileBtn")?.addEventListener("click",()=>$("chatFileInput").click());
- $("chatFileInput")?.addEventListener("change",async e=>{const files=Array.from(e.target.files||[]);for(const file of files){if(file.size>500000){alert("Файл "+file.name+" больше 500 КБ. Пока поддерживаются небольшие текстовые файлы.");continue;}try{const text=await file.text();queuedFiles.push({name:file.name,text:text.slice(0,60000)});}catch{alert("Не удалось прочитать "+file.name);}}e.target.value="";renderAttachments();});
+ const attachmentImages=new Map();
+ async function extractPdfText(file){const pdfjs=await import("https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.10.38/pdf.min.mjs");pdfjs.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.10.38/pdf.worker.min.mjs";const pdf=await pdfjs.getDocument({data:await file.arrayBuffer()}).promise;let out=[];for(let pageNo=1;pageNo<=Math.min(pdf.numPages,25);pageNo++){const page=await pdf.getPage(pageNo);const content=await page.getTextContent();out.push("[Страница "+pageNo+"] "+content.items.map(x=>x.str||"").join(" "));}return out.join("\n").slice(0,90000);}
+ $("chatFileInput")?.addEventListener("change",async e=>{const files=Array.from(e.target.files||[]);for(const file of files){try{if(file.type.startsWith("image/")){if(file.size>1800000){alert("Изображение "+file.name+" больше 1,8 МБ. Уменьши его перед отправкой.");continue;}const dataUrl=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result));reader.onerror=reject;reader.readAsDataURL(file);});queuedFiles.push({name:file.name,text:"",image:dataUrl});}else if(file.type==="application/pdf"||/\.pdf$/i.test(file.name)){if(file.size>8000000){alert("PDF больше 8 МБ.");continue;}setStatus("Извлекаю текст из "+file.name+"…");const text=await extractPdfText(file);queuedFiles.push({name:file.name,text:text||"В PDF не найден извлекаемый текст."});}else{if(file.size>500000){alert("Файл "+file.name+" больше 500 КБ.");continue;}const text=await file.text();queuedFiles.push({name:file.name,text:text.slice(0,60000)});}}catch(err){console.error("Chatly attachment:",err);alert("Не удалось прочитать "+file.name+": "+String(err.message||err));}}e.target.value="";renderAttachments();setStatus("Вложения готовы к отправке","ok");});
  $("speakLastBtn")?.addEventListener("click",()=>{const c=active();const last=c?.messages.slice().reverse().find(m=>m.role==="assistant"&&m.content);if(!last){setStatus("Пока нечего озвучивать","warn");return;}if(!("speechSynthesis" in window)){setStatus("Озвучивание не поддерживается браузером","bad");return;}speechSynthesis.cancel();const utterance=new SpeechSynthesisUtterance(last.content.replace(/\x60{3}[\s\S]*?\x60{3}/g,"код"));utterance.lang="ru-RU";speechSynthesis.speak(utterance);});
  function setStatus(s,type=""){const el=$("status");el.textContent=(type==="ok"?"● ":type==="bad"?"● ":type==="warn"?"⚠ ":"")+s;el.style.color=type==="ok"?"#65d6a0":type==="bad"?"#ff8b93":type==="warn"?"#ffd36a":"#a3a6b0";}
  function newChat(){const c={id:uid(),title:"Новый чат",messages:[],updated:Date.now()};chats.unshift(c);activeId=c.id;persist();render();$("prompt").focus();$("sidebar").classList.remove("open");}
@@ -447,7 +449,21 @@ document.addEventListener("DOMContentLoaded",function(){
   while((match=fence.exec(source))){if(match.index>cursor)addPlain(source.slice(cursor,match.index));const codeText=match[2];const wrap=document.createElement("section");wrap.className="chat-codeblock";const head=document.createElement("div");head.className="chat-codehead";const lang=document.createElement("span");lang.textContent=(match[1].trim()||"Код").slice(0,30);const copy=document.createElement("button");copy.type="button";copy.textContent="Копировать код";copy.onclick=async()=>{try{await navigator.clipboard.writeText(codeText);copy.textContent="Скопировано ✓";}catch{copy.textContent="Не удалось";}setTimeout(()=>{if(copy.isConnected)copy.textContent="Копировать код";},1800);};head.append(lang,copy);const pre=document.createElement("pre");const code=document.createElement("code");code.textContent=codeText.replace(/\n$/,"");pre.append(code);wrap.append(head,pre);container.append(wrap);cursor=fence.lastIndex;}
   if(cursor<source.length)addPlain(source.slice(cursor));
  }
- function addMessage(role,text,index,scroll=true,statusText="",chatId=activeId,showQueueButton=false){const el=document.createElement("article");el.className="message "+role;el.dataset.chatId=chatId||"";el.dataset.messageIndex=String(index??"");const avatar=document.createElement("div");avatar.className="avatar";avatar.textContent=role==="user"?"Я":role==="manager"?"M":"✦";const body=document.createElement("div");body.className="message-body";const label=document.createElement("div");label.className="message-role";label.textContent=role==="user"?"Вы":role==="manager"?"Chatly Manager":"Chatly AI";const content=document.createElement("div");content.className="message-text";if(role==="assistant")renderAnswerText(content,text);else content.textContent=text;if(role==="assistant"){const meta=document.createElement("div");meta.className="message-meta";meta.textContent=statusText||"";content.statusNode=meta;body.append(meta);}body.append(label,content);if(role==="assistant"){const meta=content.statusNode;const actions=document.createElement("div");actions.className="message-actions";const copy=document.createElement("button");copy.type="button";copy.textContent="Копировать";copy.setAttribute("aria-label","Скопировать полный ответ");copy.onclick=async()=>{const original=copy.textContent;const textToCopy=content.textContent;copy.disabled=true;try{if(navigator.clipboard&&window.isSecureContext){await navigator.clipboard.writeText(textToCopy);}else{throw new Error("Clipboard API unavailable");}copy.textContent="Скопировано ✓";}catch(error){try{const area=document.createElement("textarea");area.value=String(text);area.setAttribute("readonly","");area.style.position="fixed";area.style.opacity="0";area.style.left="-9999px";document.body.appendChild(area);area.focus();area.select();area.setSelectionRange(0,area.value.length);const copied=document.execCommand("copy");area.remove();if(!copied)throw new Error("Copy command failed");copy.textContent="Скопировано ✓";}catch(fallbackError){copy.textContent="Не удалось скопировать";console.error("Chatly copy failed:",fallbackError);}}finally{copy.disabled=false;setTimeout(()=>{if(copy.isConnected)copy.textContent=original;},2200);}};actions.append(copy);if(showQueueButton)addQueueButton(content);body.append(actions);}el.append(avatar,body);$("messages").append(el);if(scroll)$("messages").scrollTop=$("messages").scrollHeight;return content;}
+ function addMessage(role,text,index,scroll=true,statusText="",chatId=activeId,showQueueButton=false){
+  const el=document.createElement("article");el.className="message "+role;el.dataset.chatId=chatId||"";el.dataset.messageIndex=String(index??"");
+  const avatar=document.createElement("div");avatar.className="avatar";avatar.textContent=role==="user"?"Я":role==="manager"?"M":"✦";
+  const body=document.createElement("div");body.className="message-body";const label=document.createElement("div");label.className="message-role";label.textContent=role==="user"?"Вы":role==="manager"?"Chatly Manager":"Chatly AI";
+  const content=document.createElement("div");content.className="message-text";if(role==="assistant")renderAnswerText(content,text);else content.textContent=text;
+  if(role==="assistant"){const meta=document.createElement("div");meta.className="message-meta";meta.textContent=statusText||"";content.statusNode=meta;body.append(meta);}body.append(label,content);
+  const actions=document.createElement("div");actions.className="message-actions";
+  if(role==="assistant"||role==="user"){
+   if(role==="assistant"){const copy=document.createElement("button");copy.type="button";copy.textContent="Копировать";copy.onclick=async()=>{try{await navigator.clipboard.writeText(String(text));copy.textContent="Скопировано ✓";}catch{copy.textContent="Не удалось скопировать";}setTimeout(()=>{if(copy.isConnected)copy.textContent="Копировать";},1800);};actions.append(copy);
+    const retry=document.createElement("button");retry.type="button";retry.textContent="↻ Повторить";retry.title="Сгенерировать ответ ещё раз";retry.onclick=()=>{const chat=chats.find(x=>x.id===chatId);if(!chat||busy)return;let userIndex=index-1;while(userIndex>=0&&chat.messages[userIndex].role!=="user")userIndex--;if(userIndex<0)return;const previous=chat.messages[userIndex];chat.messages=chat.messages.slice(0,userIndex+1);activeId=chatId;persist();render();$("prompt").value=previous.content;send();};actions.append(retry);
+   }else{const edit=document.createElement("button");edit.type="button";edit.textContent="✎ Изменить";edit.title="Изменить это сообщение";edit.onclick=()=>{const chat=chats.find(x=>x.id===chatId);if(!chat||busy)return;const message=chat.messages[index];if(!message)return;activeId=chatId;chat.messages=chat.messages.slice(0,index);persist();render();$("prompt").value=message.content;$("prompt").focus();$("prompt").dispatchEvent(new Event("input",{bubbles:true}));};actions.append(edit);}
+   body.append(actions);
+  }
+  if(showQueueButton)addQueueButton(content);el.append(avatar,body);$("messages").append(el);if(scroll)$("messages").scrollTop=$("messages").scrollHeight;return content;
+ }
  async function check(){
   setStatus("Проверяем Gemma 4, GLM-4.7 Flash, TinyLlama и Qwen…");
   const probe=async(id,url)=>{
@@ -781,9 +797,12 @@ document.addEventListener("DOMContentLoaded",function(){
  async function send(){
   if(window.chatlyMaintenanceState?.closed){alert(window.chatlyMaintenanceState.message||"Chatly AI временно недоступен.");return;}
   const typedValue=$("prompt").value.trim();
-  const fileContext=queuedFiles.map(f=>"\n\n[Прикреплённый файл: "+f.name+"]\n"+f.text).join("");
-  const value=(typedValue|| (queuedFiles.length?"Проанализируй прикреплённые файлы.":""))+fileContext;
+  const imageFiles=queuedFiles.filter(f=>f.image);
+  const fileContext=queuedFiles.filter(f=>!f.image).map(f=>"\n\n[Прикреплённый файл: "+f.name+"]\n"+f.text).join("");
+  const imageHint=imageFiles.length?"\n\n[Пользователь прикрепил "+imageFiles.length+" изображени(е/я). Проанализируй их содержимое.]":"";
+  const value=(typedValue|| (queuedFiles.length?"Проанализируй прикреплённые файлы.":""))+fileContext+imageHint;
   if(!value||busy)return;
+  const outgoingImages=imageFiles.map(f=>({name:f.name,data:f.image}));
   queuedFiles=[];renderAttachments();$("chatFileInput").value="";
   // Send explicit creation requests to Code Studio, not a tutorial-style chat reply.
   const buildIntent=/(?:создай|сделай|построй|сгенерируй|напиши|разработай|собери|измени|исправь|добавь|удали|переделай|обнови|поменяй|перепиши)\b/i.test(value);
@@ -800,7 +819,7 @@ document.addEventListener("DOMContentLoaded",function(){
   if(!active())newChat();
   const c=active();
   $("prompt").value="";
-  const requestId=uid();c.messages.push({role:"user",content:value,requestId});
+  const requestId=uid();if(outgoingImages.length)attachmentImages.set(requestId,outgoingImages);c.messages.push({role:"user",content:value,requestId});
   if(c.title==="Новый чат")c.title=titleFrom(value);
   c.updated=Date.now();
   persist();render();
@@ -920,7 +939,7 @@ document.addEventListener("DOMContentLoaded",function(){
     ...c.messages
       .filter(message=>message&&["user","assistant"].includes(message.role)&&String(message.content||"").trim())
       .slice(-8)
-      .map(message=>({role:message.role,content:String(message.content||"").slice(-1200)}))
+      .map(message=>{const content=String(message.content||"").slice(-1200);const images=message.role==="user"&&message.requestId?attachmentImages.get(message.requestId)||[]:[];return {role:message.role,content:images.length?[{type:"text",text:content},...images.map(image=>({type:"image_url",image_url:{url:image.data}}))]:content};})
    ];
    generationStartedAt=Date.now();
    researchText.textContent="Chatly генерирует ответ";
