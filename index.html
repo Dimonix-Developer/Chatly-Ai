@@ -1441,24 +1441,33 @@ byId("accountLogout").addEventListener("click", async () => {
   const idea=prompt.value.trim();if(!idea)return setStatus("Опиши, что нужно создать.",true);
   generate.disabled=true;setStatus("Chatly проектирует структуру и генерирует код…");
   try{
-   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),90000);
-   let response;
-   try{response=await fetch(API,{method:"POST",headers:{"Content-Type":"application/json"},signal:controller.signal,body:JSON.stringify({model:"google-gemma-4",messages:[
-    {role:"system",content:"Ты — Chatly Code Studio, наставник-программист и опытный full-stack web-разработчик. Превращай запрос пользователя в готовый рабочий проект, а не в урок, список шагов или демонстрационную заглушку. Сначала внутренне определи структуру, интерфейс, состояния, события и логику; затем напиши весь проект и проверь согласованность HTML, CSS и JavaScript. Верни ТОЛЬКО один полный самодостаточный HTML-документ от <!doctype html> до </html>, без Markdown, пояснений и обрезанных фрагментов. Весь CSS и JS включай внутрь. Реализуй все заявленные кнопки и функции; не оставляй TODO, псевдокод, пустые обработчики и фиктивные данные, если пользователь не просил макет. Делай адаптивную мобильную/настольную версию, понятные состояния загрузки и ошибок, доступные элементы управления и аккуратный современный дизайн. Для 3D используй Three.js с корректным подключением, сценой, камерой, освещением, анимационным циклом, управлением и обработкой недоступности CDN. Для игр добавляй настоящий игровой цикл, управление с клавиатуры и сенсорного экрана, столкновения и понятные условия победы/поражения, если это требуется заданием. Не выдумывай backend/API: если серверная часть невозможна в одном HTML, честно реализуй рабочую клиентскую часть и обозначь ограничение внутри интерфейса проекта. Не вставляй секреты, токены или ключи. Перед ответом проверь, что документ полный, теги закрыты, ID уникальны, обработчики ссылаются на существующие элементы, а результат запускается."},
-    {role:"user",content:"Создай полноценный проект строго по заданию. Реализуй конкретные функции, интерфейс, логику и адаптивное управление. Не заменяй результат объяснением. Верни полный HTML-документ. Задание: "+idea}
-   ],temperature:0.25,max_tokens:9000,stream:false})});
+   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),210000);
+   try{
+    const messages=[
+     {role:"system",content:"Ты — Chatly Code Studio, опытный инженер-разработчик. Создавай законченные работающие проекты, не учебные объяснения и не заглушки. Верни полный HTML-документ с CSS и JS внутри. Реализуй запрошенные функции, кнопки и управление. Для 3D нужны настоящая сцена, камера, освещение, анимация и управление. Не выдумывай серверные возможности. Не добавляй TODO и пустые обработчики. Проверь структуру и завершённость HTML."},
+     {role:"user",content:"Создай полноценный проект по заданию. Верни полный HTML. Задание: "+idea}
+    ];
+    let assembled="",finishReason="",round=0;
+    while(round<4){
+     const response=await fetch(API,{method:"POST",headers:{"Content-Type":"application/json"},signal:controller.signal,body:JSON.stringify({model:"google-gemma-4",messages,temperature:0.2,max_tokens:9000,stream:false})});
+     if(!response.ok){const detail=await response.text().catch(()=>"");throw new Error("Сервер ответил HTTP "+response.status+(detail?" · "+detail.slice(0,180):""));}
+     const data=await response.json();
+     let part=data.choices?.[0]?.message?.content??data.choices?.[0]?.text??data.response??"";
+     if(Array.isArray(part))part=part.map(x=>typeof x==="string"?x:(x.text||"")).join("");
+     if(typeof part!=="string"||!part.trim())throw new Error("Модель вернула пустой фрагмент.");
+     finishReason=data.choices?.[0]?.finish_reason||"";
+     assembled+=part;
+     if(finishReason!=="length")break;
+     messages.push({role:"assistant",content:part},{role:"user",content:"Продолжи с точного места остановки. Не повторяй уже выданный код и не начинай новый HTML. Заверши все блоки и обязательно закончи тегом </body></html>. Верни только продолжение."});
+     round++;setStatus("Ответ длинный — Chatly дописывает недостающую часть ("+(round+1)+"/4)…");
+    }
+    if(finishReason==="length")throw new Error("Ответ всё ещё обрезан после нескольких продолжений. Уменьши масштаб проекта и попробуй снова.");
+    const code=cleanCode(assembled),start=code.search(/<!doctype html|<html[\s>]/i);
+    if(start<0)throw new Error("Модель вернула не HTML-код. Попробуй уточнить запрос.");
+    const finalCode=code.slice(start);
+    if(!/<\/html\s*>\s*$/i.test(finalCode))throw new Error("HTML не завершён: не найден закрывающий тег </html>. Неполный код не будет показан как готовый проект.");
+    editor.value=finalCode;runPreview();setStatus("Готово! Полный HTML создан и проверен.");
    }finally{clearTimeout(timer);}
-   if(!response.ok){const detail=await response.text().catch(()=>"");throw new Error("Сервер ответил HTTP "+response.status+(detail?" · "+detail.slice(0,180):""));}
-   const data=await response.json();
-   let content=data.choices?.[0]?.message?.content??data.choices?.[0]?.text??data.response??"";
-   if(Array.isArray(content))content=content.map(part=>typeof part==="string"?part:(part.text||"")).join("");
-   if(typeof content!=="string"||!content.trim())throw new Error("Модель вернула пустой ответ.");
-   const code=cleanCode(content);
-   const start=code.search(/<!doctype html|<html[\s>]/i);
-   if(start<0)throw new Error("Модель вернула не HTML-код. Попробуй уточнить запрос.");
-   const finalCode=code.slice(start);
-   if(data.choices?.[0]?.finish_reason==="length")setStatus("Ответ достиг лимита длины. Проверь код: возможно, он обрезан.",true);
-   editor.value=finalCode;runPreview();if(data.choices?.[0]?.finish_reason!=="length")setStatus("Готово! HTML создан. Можно редактировать, запускать и скачивать.");
   }catch(error){console.error("Chatly Code Studio:",error);setStatus(error.name==="AbortError"?"Генерация заняла слишком много времени. Попробуй более короткое задание.":("Не удалось создать проект: "+error.message),true);}
   finally{generate.disabled=false;}
  });
