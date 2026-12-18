@@ -1364,6 +1364,27 @@ byId("accountLogout").addEventListener("click", async () => {
 
 </script>
 
+<style>
+#codeStudioChoice{position:fixed;inset:0;z-index:10020;display:none;align-items:center;justify-content:center;padding:16px;background:#05060bdc;backdrop-filter:blur(12px)}
+#codeStudioChoice.open{display:flex}
+.code-choice-card{width:min(460px,100%);padding:25px;border:1px solid #49445f;border-radius:22px;background:linear-gradient(145deg,#252435,#191b24);box-shadow:0 24px 80px #0009}
+.code-choice-mark{font-size:35px;margin-bottom:12px}.code-choice-card h2{font-size:22px;margin:0 0 8px}.code-choice-card p{color:#b4b3c2;font-size:13px;line-height:1.55;margin:0 0 19px}
+.code-choice-actions{display:grid;gap:10px}.code-choice-actions a,.code-choice-actions button{display:block;width:100%;padding:13px 15px;border:0;border-radius:12px;text-align:center;text-decoration:none;font:inherit;font-weight:750;cursor:pointer}
+.code-choice-download{background:#a9a0ff;color:#171522}.code-choice-browser{background:#363846;color:#f4f3fa}.code-choice-note{font-size:10px!important;color:#898b98!important;margin:13px 0 0!important}
+@media(max-width:700px){#codeStudioChoice{align-items:flex-end;padding:10px}.code-choice-card{border-radius:20px 20px 14px 14px;padding:21px}}
+</style>
+<div id="codeStudioChoice" role="dialog" aria-modal="true" aria-labelledby="codeStudioChoiceTitle">
+ <section class="code-choice-card">
+  <div class="code-choice-mark">🧩</div>
+  <h2 id="codeStudioChoiceTitle">Chatly Code Studio</h2>
+  <p>Как хочешь продолжить? Открой студию прямо в Chatly AI или скачай отдельную HTML-версию.</p>
+  <div class="code-choice-actions">
+   <a class="code-choice-download" href="./chatly-studio-code.html" download="Chatly-Studio-Code.html">↓ Скачать Chatly Studio Code</a>
+   <button class="code-choice-browser" id="codeStudioContinueBrowser" type="button">Продолжить в браузере</button>
+  </div>
+  <p class="code-choice-note">Скачиваемая версия — самостоятельный HTML-файл, для генерации ей нужен интернет.</p>
+ </section>
+</div>
 <div class="code-studio-overlay" id="codeStudioOverlay" role="dialog" aria-modal="true" aria-labelledby="codeStudioHeading">
  <section class="code-studio">
   <header class="code-studio-head">
@@ -1394,7 +1415,15 @@ byId("accountLogout").addEventListener("click", async () => {
  const overlay=byId("codeStudioOverlay"),prompt=byId("codeStudioPrompt"),editor=byId("codeStudioEditor"),preview=byId("codeStudioPreview"),status=byId("codeStudioStatus"),generate=byId("codeStudioGenerate");
  if(!overlay||!byId("codeStudioOpen"))return;
  const API="https://chatly-ai-cloud.dimasitokhov.workers.dev/v1/chat/completions";
- byId("codeStudioOpen").addEventListener("click",()=>{overlay.classList.add("open");document.body.style.overflow="hidden";prompt.focus();});
+ byId("codeStudioOpen").addEventListener("click",()=>{const choice=byId("codeStudioChoice");if(choice){choice.classList.add("open");document.body.style.overflow="hidden";}else{overlay.classList.add("open");document.body.style.overflow="hidden";prompt.focus();}});
+ const choice=byId("codeStudioChoice");
+ const continueBrowser=byId("codeStudioContinueBrowser");
+ if(choice&&continueBrowser){
+  const closeChoice=()=>{choice.classList.remove("open");document.body.style.overflow="";};
+  continueBrowser.addEventListener("click",()=>{closeChoice();overlay.classList.add("open");document.body.style.overflow="hidden";prompt.focus();});
+  choice.addEventListener("click",e=>{if(e.target===choice)closeChoice();});
+  document.addEventListener("keydown",e=>{if(e.key==="Escape"&&choice.classList.contains("open"))closeChoice();});
+ }
  const close=()=>{overlay.classList.remove("open");document.body.style.overflow="";};
  byId("codeStudioClose").addEventListener("click",close);
  overlay.addEventListener("click",e=>{if(e.target===overlay)close();});
