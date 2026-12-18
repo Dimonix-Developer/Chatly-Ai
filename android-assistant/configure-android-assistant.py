@@ -16,7 +16,9 @@ activity = """        <activity
             android:name=".ChatlyAssistantActivity"
             android:exported="true"
             android:excludeFromRecents="true"
-            android:launchMode="singleTop"
+            android:taskAffinity=""
+            android:launchMode="singleTask"
+            android:noHistory="true"
             android:theme="@style/Theme.ChatlyAssistant">
             <intent-filter>
                 <action android:name="android.intent.action.ASSIST" />
@@ -38,6 +40,8 @@ styles_text = styles.read_text(encoding="utf-8")
 style = """
     <style name="Theme.ChatlyAssistant" parent="@android:style/Theme.Material.Light.NoActionBar">
         <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowIsFloating">true</item>
+        <item name="android:windowCloseOnTouchOutside">true</item>
         <item name="android:windowBackground">@android:color/transparent</item>
         <item name="android:windowNoTitle">true</item>
         <item name="android:backgroundDimEnabled">true</item>
