@@ -62,8 +62,27 @@ public class ChatlyAssistantActivity extends Activity {
         buildUi();
         tts = new TextToSpeech(this, result -> {
             if (result == TextToSpeech.SUCCESS) {
-                tts.setLanguage(new Locale("ru", "RU"));
-                ttsReady = true;
+                Locale russian = new Locale("ru", "RU");
+                int languageResult = tts.setLanguage(russian);
+                if (languageResult >= TextToSpeech.LANG_AVAILABLE) {
+                    // Prefer the highest-quality installed Russian voice; network voices
+                    // are usually more natural, while a local voice remains the fallback.
+                    android.speech.tts.Voice bestVoice = null;
+                    int bestScore = Integer.MIN_VALUE;
+                    if (tts.getVoices() != null) {
+                        for (android.speech.tts.Voice voice : tts.getVoices()) {
+                            if (!"ru".equalsIgnoreCase(voice.getLocale().getLanguage())) continue;
+                            int score = voice.getQuality() * 10;
+                            if (voice.getFeatures() != null && voice.getFeatures().contains("networkTts")) score += 1000;
+                            if (voice.isNetworkConnectionRequired()) score += 100;
+                            if (score > bestScore) { bestScore = score; bestVoice = voice; }
+                        }
+                    }
+                    if (bestVoice != null) tts.setVoice(bestVoice);
+                    tts.setSpeechRate(0.94f);
+                    tts.setPitch(1.02f);
+                    ttsReady = true;
+                }
             }
         });
     }
