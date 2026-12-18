@@ -69,15 +69,11 @@ public class ChatlyAssistantActivity extends Activity {
         getWindow().setAttributes(lp);
         getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
         buildUi();
-        // Open directly in listening mode: no separate app-entry animation.
-        expanded = true;
-        details.setVisibility(View.VISIBLE);
-        islandTitle.setText("Chatly Assistant");
-        getWindow().setLayout(dp(350), dp(330));
-        panel.setAlpha(1f);
-        panel.setTranslationY(0f);
-        panel.setScaleX(1f);
-        panel.setScaleY(1f);
+        // Keep the Dynamic-Island capsule compact; start voice capture immediately.
+        expanded = false;
+        details.setVisibility(View.GONE);
+        islandTitle.setText("Chatly");
+        getWindow().setLayout(dp(190), dp(58));
         panel.post(this::startListening);
         tts = new TextToSpeech(this, result -> {
             if (result == TextToSpeech.SUCCESS) {
@@ -206,7 +202,7 @@ public class ChatlyAssistantActivity extends Activity {
         details.addView(actions);
         panel.addView(details);
 
-        header.setOnClickListener(v -> setExpanded(!expanded));
+        // The capsule is intentionally non-expanding.
         setContentView(panel);
         getWindow().setLayout(dp(190), dp(58));
     }
@@ -252,18 +248,24 @@ public class ChatlyAssistantActivity extends Activity {
         private final android.graphics.Paint paint = new android.graphics.Paint(3);
         private final android.graphics.RectF rect = new android.graphics.RectF();
         private final long started = android.os.SystemClock.uptimeMillis();
+        private float level = 0.28f;
+        void setLevel(float value) {
+            level = Math.max(0.12f, Math.min(1f, (value + 2f) / 12f));
+            postInvalidateOnAnimation();
+        }
         SiriWave(android.content.Context context) { super(context); density = context.getResources().getDisplayMetrics().density; setLayerType(View.LAYER_TYPE_SOFTWARE, null); }
         @Override protected void onDraw(android.graphics.Canvas canvas) {
             super.onDraw(canvas);
-            float t = (android.os.SystemClock.uptimeMillis() - started) / 260f;
+            float t = (android.os.SystemClock.uptimeMillis() - started) / 210f;
             float cx = getWidth() / 2f, cy = getHeight() / 2f;
-            float[] heights = {7, 13, 19, 12, 8};
-            int[] colors = {0xFF53C8FF,0xFF8875FF,0xFFFF72C6,0xFF8C7BFF,0xFF58D7FF};
-            float gap = px(3), barW = px(3);
-            float total = 5 * barW + 4 * gap;
+            float[] heights = {6, 10, 15, 20, 17, 12, 7};
+            int[] colors = {0xFF53C8FF,0xFF6DAAFF,0xFF8875FF,0xFFFF72C6,0xFFB477FF,0xFF8C7BFF,0xFF58D7FF};
+            float gap = px(2.4f), barW = px(2.6f);
+            float total = 7 * barW + 6 * gap;
             float x = cx - total / 2f;
-            for (int i = 0; i < 5; i++) {
-                float h = px(heights[i] * (0.55f + 0.45f * Math.abs((float)Math.sin(t + i * 0.8f))));
+            for (int i = 0; i < 7; i++) {
+                float pulse = 0.28f + level * 0.72f;
+                float h = px(heights[i] * pulse * (0.48f + 0.52f * Math.abs((float)Math.sin(t + i * 0.72f))));
                 paint.setColor(colors[i]);
                 paint.setStyle(android.graphics.Paint.Style.FILL);
                 rect.set(x, cy - h/2f, x + barW, cy + h/2f);
@@ -341,6 +343,7 @@ public class ChatlyAssistantActivity extends Activity {
             runOnUiThread(() -> {
                 answer.setText(output);
                 status.setText("Готово");
+                islandTitle.setText("Chatly");
                 send.setEnabled(true);
                 if (ttsReady) tts.speak(output, TextToSpeech.QUEUE_FLUSH, null, "chatly-answer");
             });
@@ -359,12 +362,21 @@ public class ChatlyAssistantActivity extends Activity {
         if (recognizer != null) recognizer.destroy();
         recognizer = SpeechRecognizer.createSpeechRecognizer(this);
         recognizer.setRecognitionListener(new RecognitionListener() {
-            @Override public void onReadyForSpeech(Bundle p) { status.setText("Слушаю…"); }
-            @Override public void onBeginningOfSpeech() {}
-            @Override public void onRmsChanged(float r) {}
+            @Override public void onReadyForSpeech(Bundle p) {
+                status.setText("Слушаю…");
+                islandTitle.setText("Слушаю");
+            }
+            @Override public void onBeginningOfSpeech() { islandTitle.setText("Слушаю тебя"); }
+            @Override public void onRmsChanged(float r) { if (wave != null) wave.setLevel(r); }
             @Override public void onBufferReceived(byte[] b) {}
-            @Override public void onEndOfSpeech() { status.setText("Обрабатываю речь…"); }
-            @Override public void onError(int e) { status.setText("Не расслышал. Попробуй ещё раз."); }
+            @Override public void onEndOfSpeech() {
+                status.setText("Обрабатываю речь…");
+                islandTitle.setText("Думаю…");
+            }
+            @Override public void onError(int e) {
+                status.setText("Не расслышал. Попробуй ещё раз.");
+                islandTitle.setText("Chatly");
+            }
             @Override public void onResults(Bundle b) {
                 ArrayList<String> values = b.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
                 if (values != null && !values.isEmpty()) {
