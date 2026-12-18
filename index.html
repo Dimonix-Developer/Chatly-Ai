@@ -194,6 +194,16 @@ html.native-app .sidebar{padding-left:max(12px,env(safe-area-inset-left));paddin
 .code-studio-foot{padding:10px 16px;border-top:1px solid #343744;color:#9295a2;font-size:10px;line-height:1.45}
 @media(max-width:760px){.code-studio{height:96dvh;border-radius:14px}.code-studio-body{grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr);overflow:auto}.code-studio-left{min-height:0}.code-studio-prompt{min-height:76px}.code-studio-editor{min-height:220px;flex:none}.code-studio-right{min-height:400px}.code-studio-preview{min-height:300px}.code-studio-head{padding:12px}.code-studio-sub{max-width:260px}}
 
+
+/* GitHub connection settings */
+.gh-connect-overlay{position:fixed;inset:0;z-index:35;display:none;align-items:center;justify-content:center;padding:16px;background:#070810eF}
+.gh-connect-overlay.open{display:flex}.gh-connect-card{width:min(560px,100%);max-height:92dvh;overflow:auto;background:#191c27;color:#f4f4fa;border:1px solid #444858;border-radius:20px;box-shadow:0 24px 80px #000b}
+.gh-connect-head{display:flex;justify-content:space-between;align-items:center;padding:18px;border-bottom:1px solid #353947}.gh-connect-head h2{margin:0;font-size:19px}.gh-connect-content{padding:18px;display:grid;gap:12px}
+.gh-connect-tabs{display:grid;grid-template-columns:1fr 1fr;gap:8px}.gh-connect-tabs button,.gh-connect-btn{border:1px solid #474c5c;border-radius:11px;background:#303442;color:#fff;padding:11px;font-weight:700}.gh-connect-tabs button.active,.gh-connect-btn.primary{background:#aaa0ff;color:#151522;border-color:transparent}
+.gh-connect-field{display:grid;gap:6px;font-size:12px;color:#c5c7d2}.gh-connect-field input{width:100%;padding:12px;border-radius:10px;border:1px solid #414656;background:#10121a;color:#fff}
+.gh-connect-note{font-size:11px;line-height:1.55;color:#aeb1bf}.gh-connect-status{font-size:12px;line-height:1.5;color:#b9b1ff;min-height:18px;overflow-wrap:anywhere}
+.gh-repo-list{display:grid;gap:7px}.gh-repo{padding:10px;border:1px solid #383d4b;border-radius:10px;background:#11141c}.gh-repo strong{display:block;font-size:13px}.gh-repo small{color:#a7aab8}
+
 </style>
 <script>
 document.addEventListener("DOMContentLoaded",function(){
@@ -211,7 +221,7 @@ document.addEventListener("DOMContentLoaded",function(){
   <div class="section-label">Недавние</div>
   <div class="chat-list" id="chatList"></div>
   <div class="account-card hidden" id="accountCard"><div class="account-avatar" id="accountAvatar">C</div><div class="account-info"><div class="account-name" id="accountName">Chatly ID</div><div class="account-id" id="accountUsername">Аккаунт не подключён</div></div><button class="account-logout" id="accountLogout" type="button">Выйти</button></div>
-  <div class="side-bottom"><button class="side-action" id="chatlyLogin">🔐 Войти через Chatly ID</button><button class="side-action" id="settingsOpen">⚙ Настройки</button><button class="side-action" id="connectionCheck">◉ Проверить подключение</button><a class="side-action status-link" href="status.html" target="_blank" rel="noopener">📡 Статус серверов Chatly AI</a><details class="network-note"><summary>ⓘ Доступность Chatly AI</summary><p>В некоторых сетях подключение к ИИ-серверам может быть нестабильным. Возможно, потребуется VPN. При временной недоступности серверов могут возникать ошибки генерации.</p></details><button class="admin-button" id="adminOpen" type="button">🛠 Администратор</button><button class="side-action" id="codeStudioOpen" type="button">🧩 Студия кода</button><button class="side-action" id="imageGeneratorOpen">🎨 Генератор изображений</button><button class="side-action" id="musicOpen">♫ Chatly Music</button></div>
+  <div class="side-bottom"><button class="side-action" id="chatlyLogin">🔐 Войти через Chatly ID</button><button class="side-action" id="settingsOpen">⚙ Настройки</button><button class="side-action" id="connectionCheck">◉ Проверить подключение</button><a class="side-action status-link" href="status.html" target="_blank" rel="noopener">📡 Статус серверов Chatly AI</a><details class="network-note"><summary>ⓘ Доступность Chatly AI</summary><p>В некоторых сетях подключение к ИИ-серверам может быть нестабильным. Возможно, потребуется VPN. При временной недоступности серверов могут возникать ошибки генерации.</p></details><button class="admin-button" id="adminOpen" type="button">🛠 Администратор</button><button class="side-action" id="githubConnectOpen" type="button">🐙 Подключить GitHub</button><button class="side-action" id="codeStudioOpen" type="button">🧩 Студия кода</button><button class="side-action" id="imageGeneratorOpen">🎨 Генератор изображений</button><button class="side-action" id="musicOpen">♫ Chatly Music</button></div>
 </aside>
 <main class="main">
   <header class="topbar">
@@ -1404,6 +1414,66 @@ byId("accountLogout").addEventListener("click", async () => {
   }catch(error){console.error("Chatly Code Studio:",error);setStatus(error.name==="AbortError"?"Генерация заняла слишком много времени. Попробуй более короткое задание.":("Не удалось создать проект: "+error.message),true);}
   finally{generate.disabled=false;}
  });
+})();
+</script>
+
+
+<div class="gh-connect-overlay" id="githubConnectOverlay" role="dialog" aria-modal="true" aria-labelledby="githubConnectTitle">
+ <section class="gh-connect-card">
+  <header class="gh-connect-head"><h2 id="githubConnectTitle">🐙 Подключение GitHub</h2><button class="gh-connect-btn" id="githubConnectClose" type="button">Закрыть</button></header>
+  <div class="gh-connect-content">
+   <div class="gh-connect-tabs"><button id="githubOAuthTab" class="active" type="button">Через GitHub</button><button id="githubTokenTab" type="button">Имя + токен</button></div>
+   <section id="githubOAuthPanel">
+    <p class="gh-connect-note">Безопасный вход через официальный GitHub OAuth. Пароль GitHub Chatly AI не получает. Для включения потребуется зарегистрировать OAuth App и настроить серверный callback.</p>
+    <button class="gh-connect-btn primary" id="githubOAuthStart" type="button">Продолжить через GitHub</button>
+   </section>
+   <section id="githubTokenPanel" hidden>
+    <label class="gh-connect-field">Имя пользователя GitHub<input id="githubUsernameInput" autocomplete="username" placeholder="например, dimonix-developer"></label>
+    <label class="gh-connect-field">Personal Access Token<input id="githubTokenInput" type="password" autocomplete="off" placeholder="github_pat_…"></label>
+    <p class="gh-connect-note">Не вводи пароль от GitHub. Создай ограниченный токен с доступом только к нужным репозиториям. Токен используется только в текущей вкладке и не сохраняется в localStorage или Firebase.</p>
+    <button class="gh-connect-btn primary" id="githubTokenConnect" type="button">Проверить и подключить</button>
+   </section>
+   <div class="gh-connect-status" id="githubConnectStatus" role="status" aria-live="polite">GitHub пока не подключён.</div>
+   <div id="githubRepoList" class="gh-repo-list"></div>
+  </div>
+ </section>
+</div>
+<script>
+(()=>{
+ const $=id=>document.getElementById(id);
+ const overlay=$("githubConnectOverlay");if(!overlay||!$("githubConnectOpen"))return;
+ let ghToken="",ghUser="";
+ const status=$("githubConnectStatus"),repoList=$("githubRepoList");
+ const say=(t,bad=false)=>{status.textContent=t;status.style.color=bad?"#ff9299":"#b9b1ff";};
+ const open=()=>{overlay.classList.add("open");document.body.style.overflow="hidden";};
+ const close=()=>{overlay.classList.remove("open");document.body.style.overflow="";};
+ $("githubConnectOpen").addEventListener("click",open);$("githubConnectClose").addEventListener("click",close);
+ overlay.addEventListener("click",e=>{if(e.target===overlay)close();});
+ document.addEventListener("keydown",e=>{if(e.key==="Escape"&&overlay.classList.contains("open"))close();});
+ function tab(which){const oauth=which==="oauth";$("githubOAuthPanel").hidden=!oauth;$("githubTokenPanel").hidden=oauth;$("githubOAuthTab").classList.toggle("active",oauth);$("githubTokenTab").classList.toggle("active",!oauth);}
+ $("githubOAuthTab").addEventListener("click",()=>tab("oauth"));$("githubTokenTab").addEventListener("click",()=>tab("token"));
+ $("githubOAuthStart").addEventListener("click",()=>say("OAuth ещё не настроен: нужен GitHub OAuth App и серверный callback. Не вводи пароль на этой странице.",true));
+ async function api(path,options={}){const r=await fetch("https://api.github.com"+path,{...options,headers:{"Accept":"application/vnd.github+json","Authorization":"Bearer "+ghToken,"X-GitHub-Api-Version":"2022-11-28",...(options.headers||{})}});const data=await r.json().catch(()=>({}));if(!r.ok)throw Error(data.message||("GitHub API HTTP "+r.status));return data;}
+ $("githubTokenConnect").addEventListener("click",async()=>{
+  const username=$("githubUsernameInput").value.trim(),token=$("githubTokenInput").value.trim();
+  if(!/^[A-Za-z0-9-]{1,39}$/.test(username)||!token)return say("Проверь имя пользователя и токен.",true);
+  $("githubTokenConnect").disabled=true;repoList.replaceChildren();say("Проверяем токен через GitHub…");
+  try{
+   ghToken=token;const me=await api("/user");
+   if(me.login.toLowerCase()!==username.toLowerCase())throw Error("Этот токен принадлежит аккаунту @"+me.login+", а не @"+username+".");
+   ghUser=me.login;say("Подключён @"+ghUser+". Загружаем доступные репозитории…");
+   const repos=await api("/user/repos?per_page=100&sort=updated&affiliation=owner,collaborator,organization_member");
+   repos.forEach(repo=>{
+    const row=document.createElement("div");row.className="gh-repo";
+    const title=document.createElement("strong");title.textContent=repo.full_name;
+    const desc=document.createElement("small");desc.textContent=(repo.private?"Private":"Public")+" · "+(repo.description||"Без описания")+" · "+(repo.permissions?.push?"можно отправлять изменения":"только чтение");
+    row.append(title,desc);repoList.append(row);
+   });
+   say("GitHub подключён: @"+ghUser+". Найдено репозиториев: "+repos.length+". Токен действует только до закрытия этой вкладки.");
+  }catch(e){ghToken="";ghUser="";say("Не удалось подключиться: "+e.message,true);}
+  finally{$("githubTokenConnect").disabled=false;}
+ });
+ window.chatlyGitHub={get username(){return ghUser;},get connected(){return !!ghToken;},async listFiles(repo,branch=""){if(!ghToken)throw Error("Сначала подключи GitHub.");const meta=await api("/repos/"+repo);return api("/repos/"+repo+"/git/trees/"+encodeURIComponent(branch||meta.default_branch)+"?recursive=1");},async readFile(repo,path,branch=""){if(!ghToken)throw Error("Сначала подключи GitHub.");const meta=await api("/repos/"+repo);return api("/repos/"+repo+"/contents/"+path.split("/").map(encodeURIComponent).join("/")+"?ref="+encodeURIComponent(branch||meta.default_branch));},async commitFile(repo,path,content,message,branch=""){if(!ghToken)throw Error("Сначала подключи GitHub.");const meta=await api("/repos/"+repo);const ref=branch||meta.default_branch;let sha;try{const old=await api("/repos/"+repo+"/contents/"+path.split("/").map(encodeURIComponent).join("/")+"?ref="+encodeURIComponent(ref));sha=old.sha;}catch(e){if(!String(e.message).includes("Not Found"))throw e;}const body={message,content:btoa(unescape(encodeURIComponent(content))),branch:ref};if(sha)body.sha=sha;return api("/repos/"+repo+"/contents/"+path.split("/").map(encodeURIComponent).join("/"),{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});},disconnect(){ghToken="";ghUser="";repoList.replaceChildren();say("GitHub отключён.");}};
 })();
 </script>
 
