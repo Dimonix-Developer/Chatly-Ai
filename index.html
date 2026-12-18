@@ -1485,6 +1485,7 @@ byId("accountLogout").addEventListener("click", async () => {
    <section id="githubOAuthPanel">
     <p class="gh-connect-note">Безопасный вход через официальный GitHub OAuth. Пароль GitHub Chatly AI не получает. Для включения потребуется зарегистрировать OAuth App и настроить серверный callback.</p>
     <button class="gh-connect-btn primary" id="githubOAuthStart" type="button">Продолжить через GitHub</button>
+    <div id="githubDeviceBox" class="gh-connect-note" hidden><p>Код подтверждения GitHub:</p><strong id="githubDeviceCode" style="font-size:25px;letter-spacing:3px"></strong><p><a id="githubDeviceLink" href="https://github.com/login/device" target="_blank" rel="noopener">Открыть GitHub и ввести код</a></p><small>Не закрывай это окно, пока проверка не завершится.</small></div>
    </section>
    <section id="githubTokenPanel" hidden>
     <label class="gh-connect-field">Имя пользователя GitHub<input id="githubUsernameInput" autocomplete="username" placeholder="например, dimonix-developer"></label>
@@ -1511,7 +1512,44 @@ byId("accountLogout").addEventListener("click", async () => {
  document.addEventListener("keydown",e=>{if(e.key==="Escape"&&overlay.classList.contains("open"))close();});
  function tab(which){const oauth=which==="oauth";$("githubOAuthPanel").hidden=!oauth;$("githubTokenPanel").hidden=oauth;$("githubOAuthTab").classList.toggle("active",oauth);$("githubTokenTab").classList.toggle("active",!oauth);}
  $("githubOAuthTab").addEventListener("click",()=>tab("oauth"));$("githubTokenTab").addEventListener("click",()=>tab("token"));
- $("githubOAuthStart").addEventListener("click",()=>say("OAuth ещё не настроен: нужен GitHub OAuth App и серверный callback. Не вводи пароль на этой странице.",true));
+ $("githubOAuthStart").addEventListener("click",async()=>{
+  const button=$("githubOAuthStart"),box=$("githubDeviceBox"),authApi="https://chatly-ai-cloud.dimasitokhov.workers.dev";
+  button.disabled=true;box.hidden=true;repoList.replaceChildren();say("Запрашиваем безопасный код у GitHub…");
+  const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+  try{
+   const start=await fetch(authApi+"/auth/github/device",{method:"POST",headers:{"Content-Type":"application/json"},body:"{}"});
+   const device=await start.json().catch(()=>({}));
+   if(!start.ok)throw Error(device.error?.message||"GitHub OAuth HTTP "+start.status);
+   if(!device.device_code||!device.user_code||!device.verification_uri)throw Error("GitHub не выдал код подтверждения.");
+   $("githubDeviceCode").textContent=device.user_code;
+   $("githubDeviceLink").href=device.verification_uri;
+   box.hidden=false;
+   say("Открой GitHub по ссылке и введи показанный код. Пароль вводится только на github.com.");
+   let interval=Math.max(5,Number(device.interval)||5),expires=Date.now()+Math.min(1800,Number(device.expires_in)||900)*1000,accessToken="";
+   while(Date.now()<expires){
+    await wait(interval*1000);
+    const poll=await fetch(authApi+"/auth/github/token",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({device_code:device.device_code})});
+    const result=await poll.json().catch(()=>({}));
+    if(result.access_token){accessToken=result.access_token;break;}
+    if(result.error==="authorization_pending")continue;
+    if(result.error==="slow_down"){interval+=5;continue;}
+    if(result.error==="expired_token")throw Error("Код истёк. Нажми «Продолжить через GitHub» ещё раз.");
+    if(result.error==="access_denied")throw Error("Подтверждение отменено в GitHub.");
+    throw Error(result.error_description||result.error||"Не удалось получить подтверждение GitHub.");
+   }
+   if(!accessToken)throw Error("Время ожидания кода истекло. Попробуй ещё раз.");
+   ghToken=accessToken;const me=await api("/user");ghUser=me.login;
+   const repos=await api("/user/repos?per_page=100&sort=updated&affiliation=owner,collaborator,organization_member");
+   repos.forEach(repo=>{
+    const row=document.createElement("div");row.className="gh-repo";
+    const title=document.createElement("strong");title.textContent=repo.full_name;
+    const desc=document.createElement("small");desc.textContent=(repo.private?"Private":"Public")+" · "+(repo.description||"Без описания")+" · "+(repo.permissions?.push?"можно отправлять изменения":"только чтение");
+    row.append(title,desc);repoList.append(row);
+   });
+   box.hidden=true;say("GitHub подтверждён: @"+ghUser+". Найдено репозиториев: "+repos.length+". Токен хранится только в памяти этой вкладки.");
+  }catch(e){ghToken="";ghUser="";say("Не удалось войти: "+e.message,true);}
+  finally{button.disabled=false;}
+ });
  async function api(path,options={}){const r=await fetch("https://api.github.com"+path,{...options,headers:{"Accept":"application/vnd.github+json","Authorization":"Bearer "+ghToken,"X-GitHub-Api-Version":"2022-11-28",...(options.headers||{})}});const data=await r.json().catch(()=>({}));if(!r.ok)throw Error(data.message||("GitHub API HTTP "+r.status));return data;}
  $("githubTokenConnect").addEventListener("click",async()=>{
   const username=$("githubUsernameInput").value.trim(),token=$("githubTokenInput").value.trim();
