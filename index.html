@@ -863,6 +863,7 @@ document.addEventListener("DOMContentLoaded",function(){
   let animationFrame=0;
   let requestTimedOut=false;
   let requestTimer=null;
+  let responseReceived=false;
   try{
    let searchContext="";
    if(wantsWeather||wantsPlaces){
@@ -950,7 +951,6 @@ document.addEventListener("DOMContentLoaded",function(){
    setStatus("Chatly");
    requestTimer=setTimeout(()=>{requestTimedOut=true;controller.abort();},180000);
    let response;
-   let responseReceived=false;
    const modelWaitStarted=Date.now();
    while(true){
     response=await requestWithFallback(modelId,{
