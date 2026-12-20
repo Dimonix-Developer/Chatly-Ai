@@ -148,7 +148,74 @@ const server = http.createServer((req, res) => {
     res.writeHead(200, { 'content-type': 'application/json' })
     return res.end(JSON.stringify({ service: 'Chatly_Guardian', state, minecraft: config.host, username: config.username, lastError }))
   }
-  if (req.url === '/api/control/status' || req.url === '/api/control/monitoring') {
+  if (req.url.startsWith('/api/control/')) {
+    if (!process.env.GUARDIAN_CONTROL_TOKEN) return sendControlJson(res, 503, { error: 'Control API is not configured' })
+    if (!controlAuthorized(req)) return sendControlJson(res, 401, { error: 'Unauthorized' })
+    if (req.method === 'GET' && req.url === '/api/control/status') {
+      return sendControlJson(res, 200, { service: 'Chatly_Guardian', state, monitoring: watchPlayersEnabled, username: config.username, lastError, paused: manualShutdown })
+    }
+    if (req.method === 'POST') {
+      let raw = ''
+      req.on('data', chunk => {
+        raw += chunk
+        if (raw.length > 1024) req.destroy()
+      })
+      req.on('end', () => {
+        try {
+          const body = JSON.parse(raw || '{}')
+          if (req.url === '/api/control/monitoring') {
+            if (typeof body.enabled !== 'boolean') return sendControlJson(res, 400, { error: 'enabled must be boolean' })
+            watchPlayersEnabled = body.enabled
+            if (!watchPlayersEnabled) observedPlayers.clear()
+            console.log('[Guardian] monitoring changed through control app: ' + (watchPlayersEnabled ? 'enabled' : 'disabled'))
+            return sendControlJson(res, 200, { monitoring: watchPlayersEnabled })
+          }
+          if (req.url === '/api/control/shutdown') {
+            const minutes = Number(body.minutes)
+            if (!Number.isInteger(minutes) || minutes < 1 || minutes > 1440) return sendControlJson(res, 400, { error: 'minutes must be 1..1440' })
+            manualShutdown = true
+            if (shutdownTimer) clearTimeout(shutdownTimer)
+            state = 'paused'
+            if (bot) {
+              const currentBot = bot
+              setTimeout(() => { try { currentBot.quit('Guardian timed pause') } catch (_) {} }, 100)
+            }
+            shutdownTimer = setTimeout(() => {
+              shutdownTimer = null
+              manualShutdown = false
+              console.log('[Guardian] timed pause finished; reconnecting')
+              if (!bot) connect()
+            }, minutes * 60 * 1000)
+            if (shutdownTimer.unref) shutdownTimer.unref()
+            console.log('[Guardian] app requested pause for ' + minutes + ' minutes')
+            return sendControlJson(res, 200, { state: 'paused', minutes })
+          }
+          if (req.url === '/api/control/shutdown-now') {
+            manualShutdown = true
+            if (shutdownTimer) { clearTimeout(shutdownTimer); shutdownTimer = null }
+            state = 'paused'
+            if (bot) {
+              const currentBot = bot
+              setTimeout(() => { try { currentBot.quit('Guardian stopped from control app') } catch (_) {} }, 100)
+            }
+            console.log('[Guardian] app requested immediate pause')
+            return sendControlJson(res, 200, { state: 'paused' })
+          }
+          if (req.url === '/api/control/reconnect') {
+            manualShutdown = false
+            if (shutdownTimer) { clearTimeout(shutdownTimer); shutdownTimer = null }
+            if (!bot) connect()
+            return sendControlJson(res, 200, { state: bot ? state : 'connecting' })
+          }
+          return sendControlJson(res, 404, { error: 'Unknown control action' })
+        } catch (_) {
+          return sendControlJson(res, 400, { error: 'Invalid JSON body' })
+        }
+      })
+      return
+    }
+    return sendControlJson(res, 405, { error: 'Method not allowed' })
+  }
     if (!process.env.GUARDIAN_CONTROL_TOKEN) return sendControlJson(res, 503, { error: 'Control API is not configured' })
     if (!controlAuthorized(req)) return sendControlJson(res, 401, { error: 'Unauthorized' })
     if (req.method === 'GET' && req.url === '/api/control/status') {
