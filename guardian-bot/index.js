@@ -264,7 +264,7 @@ function connect () {
         bot.chat('Комната проверки сохранена постоянно: ' + savedPlayerRoom.x + ' ' + savedPlayerRoom.y + ' ' + savedPlayerRoom.z + '. Guardian запомнит её после перезапуска.')
         return
       }
-      if (/^Ai-Pong\\s+find\\s+my\\s+house$/i.test(text)) {
+      if (/^Ai-Pong\s+find\s+my\s+house$/i.test(text)) {
         if (username.toLowerCase() !== config.adminName.toLowerCase()) { bot.chat('Поиск доступен только администратору.'); return }
         const clues = searchNearbyHouseClues()
         const recent = adminTrail.slice(-10)
@@ -301,6 +301,7 @@ function connect () {
       scheduleReconnect()
     })
     bot.on('end', () => {
+      if (adminTrailTimer) { clearInterval(adminTrailTimer); adminTrailTimer = null }
       if (monitorTimer) {
         clearInterval(monitorTimer)
         monitorTimer = null
