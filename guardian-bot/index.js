@@ -219,7 +219,14 @@ const server = http.createServer((req, res) => {
   res.writeHead(200, { 'content-type': 'text/plain; charset=utf-8' })
   res.end('Chatly Guardian is running.\\n')
 })
-server.listen(process.env.PORT || 3000, '0.0.0.0')
+const httpPort = Number(process.env.PORT || 3000)
+server.on('error', error => {
+  lastError = 'HTTP server: ' + error.message
+  console.error('[Guardian] HTTP server error:', error)
+})
+server.listen(httpPort, '0.0.0.0', () => {
+  console.log('[Guardian] HTTP control server listening on 0.0.0.0:' + httpPort)
+})
 
 function scheduleReconnect () {
   if (manualShutdown || reconnectTimer) return
