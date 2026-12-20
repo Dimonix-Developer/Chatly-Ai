@@ -118,6 +118,9 @@ function connect () {
     bot.on('error', error => {
       lastError = error.message
       console.error('[Guardian] ' + error.message)
+      // Retry even if the socket error does not produce an end event.
+      state = 'offline'
+      scheduleReconnect()
     })
     bot.on('end', () => {
       state = 'offline'
