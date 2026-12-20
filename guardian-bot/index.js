@@ -22,6 +22,7 @@ let monitorTimer = null
 let idleTimer = null
 let noPlayersSince = null
 let idleShutdown = false
+let savedPlayerRoom = null
 const EMPTY_SERVER_EXIT_MS = 20 * 60 * 1000
 
 function notifyAdmin (message) {
@@ -190,6 +191,29 @@ function connect () {
     bot.on('chat', async (username, message) => {
       if (username === bot.username) return
       const text = String(message || '').trim()
+      if (/^Ai-Pong\\s+setblockroom-players$/i.test(text)) {
+        if (username.toLowerCase() !== config.adminName.toLowerCase()) {
+          bot.chat('Эта команда доступна только администратору.')
+          return
+        }
+        const adminPlayer = bot.players[username]
+        const position = adminPlayer && adminPlayer.entity && adminPlayer.entity.position
+        if (!position) {
+          bot.chat('Не вижу твоего персонажа. Подойди поближе к Guardian и повтори команду.')
+          return
+        }
+        savedPlayerRoom = {
+          x: Math.floor(position.x),
+          y: Math.floor(position.y),
+          z: Math.floor(position.z),
+          dimension: bot.game && bot.game.dimension ? bot.game.dimension : 'unknown',
+          setBy: username,
+          savedAt: new Date().toISOString()
+        }
+        console.log('[Guardian] player review room set:', JSON.stringify(savedPlayerRoom))
+        bot.chat('Комната проверки запомнена: ' + savedPlayerRoom.x + ' ' + savedPlayerRoom.y + ' ' + savedPlayerRoom.z + '. Пока бот работает; после перезапуска нужно задать заново.')
+        return
+      }
       if (/^Ai-Pong$/i.test(text)) {
         bot.chat('На связи! Напиши: Ai-Pong <вопрос>')
         return
