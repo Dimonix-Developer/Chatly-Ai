@@ -19,6 +19,10 @@ let busy = false
 const observedPlayers = new Map()
 const alertCooldowns = new Map()
 let monitorTimer = null
+let idleTimer = null
+let noPlayersSince = null
+let idleShutdown = false
+const EMPTY_SERVER_EXIT_MS = 20 * 60 * 1000
 
 function notifyAdmin (message) {
   if (!bot || !bot.player) return
@@ -29,10 +33,25 @@ function notifyAdmin (message) {
 
 function startPlayerMonitor () {
   if (monitorTimer) clearInterval(monitorTimer)
+  if (idleTimer) clearInterval(idleTimer)
   observedPlayers.clear()
+  noPlayersSince = null
   monitorTimer = setInterval(() => {
     if (!bot || !bot.entity || !bot.players) return
     const now = Date.now()
+    const otherPlayers = Object.keys(bot.players).filter(name => name && name.toLowerCase() !== bot.username.toLowerCase())
+    if (otherPlayers.length > 0) {
+      noPlayersSince = null
+    } else {
+      if (noPlayersSince === null) noPlayersSince = now
+      if (now - noPlayersSince >= EMPTY_SERVER_EXIT_MS && !idleShutdown) {
+        idleShutdown = true
+        state = 'idle'
+        console.log('[Guardian] no other players for 20 minutes; leaving Minecraft server')
+        try { bot.quit('No players online for 20 minutes') } catch (error) { console.error('[Guardian] idle quit error:', error.message) }
+        return
+      }
+    }
     for (const [name, player] of Object.entries(bot.players)) {
       if (!name || name === bot.username || name.toLowerCase() === config.adminName.toLowerCase()) continue
       const pos = player.entity && player.entity.position
@@ -137,6 +156,7 @@ function connect () {
 
     bot.once('spawn', () => {
       state = 'online'
+      idleShutdown = false
       console.log('[Guardian] spawned in world')
       startPlayerMonitor()
       // The server owner has explicitly granted this bot administrator permissions.
@@ -200,9 +220,18 @@ function connect () {
         clearInterval(monitorTimer)
         monitorTimer = null
       }
+      if (idleTimer) {
+        clearInterval(idleTimer)
+        idleTimer = null
+      }
       observedPlayers.clear()
-      state = 'offline'
       bot = null
+      if (idleShutdown) {
+        state = 'idle'
+        console.log('[Guardian] idle shutdown complete; not reconnecting automatically')
+        return
+      }
+      state = 'offline'
       console.log('[Guardian] disconnected; reconnecting')
       scheduleReconnect()
     })
