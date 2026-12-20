@@ -25,6 +25,8 @@ let adminTrailTimer = null
 let idleTimer = null
 let noPlayersSince = null
 let idleShutdown = false
+let manualShutdown = false
+let shutdownTimer = null
 const ROOM_FILE = process.env.GUARDIAN_ROOM_FILE || '/data/player-review-room.json'
 let savedPlayerRoom = null
 try {
@@ -141,7 +143,7 @@ const server = http.createServer((req, res) => {
 server.listen(process.env.PORT || 3000, '0.0.0.0')
 
 function scheduleReconnect () {
-  if (reconnectTimer) return
+  if (manualShutdown || reconnectTimer) return
   reconnectTimer = setTimeout(() => {
     reconnectTimer = null
     connect()
@@ -241,6 +243,68 @@ function connect () {
     bot.on('chat', async (username, message) => {
       if (username === bot.username) return
       const text = String(message || '').trim()
+      if (/^Ai-Pong\\s+shutdown\\s+now$/i.test(text)) {
+        if (username.toLowerCase() !== config.adminName.toLowerCase()) {
+          bot.chat('Эта команда доступна только администратору.')
+          return
+        }
+        manualShutdown = true
+        if (shutdownTimer) { clearTimeout(shutdownTimer); shutdownTimer = null }
+        bot.chat('Chatly Guardian отключается сейчас. Для возвращения напиши: Ai-Pong reconnect')
+        console.log('[Guardian] manual shutdown requested')
+        setTimeout(() => {
+          if (bot) {
+            try { bot.quit('Manual shutdown') } catch (error) { console.error('[Guardian] shutdown error:', error.message) }
+          }
+        }, 500)
+        return
+      }
+      const shutdownFor = text.match(/^Ai-Pong\\s+shutdown\\s+for\\s+(\\d+)\\s+minutes?$/i)
+      if (shutdownFor) {
+        if (username.toLowerCase() !== config.adminName.toLowerCase()) {
+          bot.chat('Эта команда доступна только администратору.')
+          return
+        }
+        const minutes = Number(shutdownFor[1])
+        if (!Number.isInteger(minutes) || minutes < 1 || minutes > 1440) {
+          bot.chat('Укажи от 1 до 1440 минут. Например: Ai-Pong shutdown for 5 minutes')
+          return
+        }
+        manualShutdown = true
+        if (shutdownTimer) clearTimeout(shutdownTimer)
+        bot.chat('Отключаюсь на ' + minutes + ' мин. Затем автоматически подключусь снова.')
+        console.log('[Guardian] timed shutdown for ' + minutes + ' minutes')
+        setTimeout(() => {
+          if (bot) {
+            try { bot.quit('Timed shutdown') } catch (error) { console.error('[Guardian] timed shutdown error:', error.message) }
+          }
+        }, 500)
+        shutdownTimer = setTimeout(() => {
+          shutdownTimer = null
+          manualShutdown = false
+          console.log('[Guardian] timed shutdown finished; reconnecting')
+          connect()
+        }, minutes * 60 * 1000)
+        if (shutdownTimer.unref) shutdownTimer.unref()
+        return
+      }
+      if (/^Ai-Pong\\s+reconnect$/i.test(text)) {
+        if (username.toLowerCase() !== config.adminName.toLowerCase()) {
+          bot.chat('Эта команда доступна только администратору.')
+          return
+        }
+        manualShutdown = false
+        if (shutdownTimer) { clearTimeout(shutdownTimer); shutdownTimer = null }
+        bot.chat('Подключаюсь обратно...')
+        console.log('[Guardian] manual reconnect requested')
+        setTimeout(() => {
+          if (!bot) connect()
+          else {
+            try { bot.quit('Reconnect requested') } catch (error) { connect() }
+          }
+        }, 500)
+        return
+      }
       if (/^Ai-Pong\s+remember\s+my\s+house$/i.test(text)) {
         if (username.toLowerCase() !== config.adminName.toLowerCase()) {
           bot.chat('Эта команда доступна только администратору.')
@@ -375,6 +439,11 @@ function connect () {
       }
       observedPlayers.clear()
       bot = null
+      if (manualShutdown) {
+        state = 'paused'
+        console.log('[Guardian] manually paused; automatic reconnect disabled')
+        return
+      }
       if (idleShutdown) {
         state = 'idle'
         console.log('[Guardian] idle shutdown complete; not reconnecting automatically')
