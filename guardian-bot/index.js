@@ -268,8 +268,24 @@ const server = http.createServer((req, res) => {
             alert.decision = decision
             alert.reviewedAt = new Date().toISOString()
             saveAlerts()
-            console.log('[Guardian] alert ' + id + ' marked ' + decision)
-            return sendControlJson(res, 200, { success: true, alert })
+            let homeTeleport = 'not_requested'
+            if (decision === 'reject') {
+              const home = savedHome
+              const adminName = String(config.adminName).replace(/[^A-Za-z0-9_]/g, '')
+              if (home && adminName && [home.x, home.y, home.z].every(value => Number.isFinite(Number(value)))) {
+                const dimension = ({ overworld: 'minecraft:overworld', the_nether: 'minecraft:the_nether', the_end: 'minecraft:the_end' })[home.dimension] || 'minecraft:overworld'
+                if (bot && state === 'online') {
+                  bot.chat('/execute in ' + dimension + ' run tp ' + adminName + ' ' + Number(home.x) + ' ' + Number(home.y) + ' ' + Number(home.z))
+                  homeTeleport = 'requested'
+                } else {
+                  homeTeleport = 'bot_offline'
+                }
+              } else {
+                homeTeleport = 'home_not_saved'
+              }
+            }
+            console.log('[Guardian] alert ' + id + ' marked ' + decision + '; home teleport: ' + homeTeleport)
+            return sendControlJson(res, 200, { success: true, alert, homeTeleport })
           }
           if (req.url === '/api/control/monitoring') {
             if (typeof body.enabled !== 'boolean') return sendControlJson(res, 400, { error: 'enabled must be boolean' })
