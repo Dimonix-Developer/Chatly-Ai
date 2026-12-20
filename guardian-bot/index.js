@@ -58,10 +58,20 @@ function saveTrustedPlayers () {
 }
 const lastKnownGamemodes = new Map()
 const creativeActionCooldowns = new Map()
+const temporarilyIgnoredPlayers = new Map()
+function isTemporarilyIgnored (username) {
+  const until = temporarilyIgnoredPlayers.get(String(username || '').toLowerCase()) || 0
+  if (until <= Date.now()) {
+    temporarilyIgnoredPlayers.delete(String(username || '').toLowerCase())
+    return false
+  }
+  return true
+}
 function handlePlayerGamemodeChange (player) {
   if (!player?.username || player.username === bot?.username) return
   const name = player.username
   const key = name.toLowerCase()
+  if (isTemporarilyIgnored(name)) return
   const currentMode = Number(player.gamemode)
   const previousMode = lastKnownGamemodes.get(key)
   lastKnownGamemodes.set(key, currentMode)
@@ -193,6 +203,7 @@ function startPlayerMonitor () {
     if (!watchPlayersEnabled) return
     for (const [name, player] of Object.entries(bot.players)) {
       if (!name || name === bot.username || name.toLowerCase() === config.adminName.toLowerCase()) continue
+      if (isTemporarilyIgnored(name)) { observedPlayers.delete(name); continue }
       const pos = player.entity && player.entity.position
       if (!pos) continue
       const previous = observedPlayers.get(name)
@@ -275,9 +286,24 @@ const server = http.createServer((req, res) => {
               const safeTarget = targetName.replace(/[^A-Za-z0-9_]/g, '')
               if (home && safeTarget && [home.x, home.y, home.z].every(value => Number.isFinite(Number(value)))) {
                 const dimension = ({ overworld: 'minecraft:overworld', the_nether: 'minecraft:the_nether', the_end: 'minecraft:the_end' })[home.dimension] || 'minecraft:overworld'
-                if (bot && state === 'online' && bot.players?.[safeTarget]) {
-                  bot.chat('/execute in ' + dimension + ' run tp ' + safeTarget + ' ' + Number(home.x) + ' ' + Number(home.y) + ' ' + Number(home.z))
-                  homeTeleport = 'requested:' + safeTarget
+                const onlineTarget = bot?.players ? Object.keys(bot.players).find(name => name.toLowerCase() === safeTarget.toLowerCase()) : null
+                if (bot && state === 'online' && onlineTarget) {
+                  bot.chat('/execute in ' + dimension + ' run tp ' + onlineTarget + ' ' + Number(home.x) + ' ' + Number(home.y) + ' ' + Number(home.z))
+                  const ignoreKey = onlineTarget.toLowerCase()
+                  const ignoreUntil = Date.now() + 60000
+                  temporarilyIgnoredPlayers.set(ignoreKey, ignoreUntil)
+                  observedPlayers.delete(onlineTarget)
+                  alertCooldowns.delete(onlineTarget)
+                  notifyAdmin('Игрок ' + onlineTarget + ' отправлен домой. На 1 минуту прекращаю наблюдение за ним.')
+                  const resumeTimer = setTimeout(() => {
+                    if (temporarilyIgnoredPlayers.get(ignoreKey) === ignoreUntil) {
+                      temporarilyIgnoredPlayers.delete(ignoreKey)
+                      observedPlayers.delete(onlineTarget)
+                      notifyAdmin('Минута прошла. Наблюдение за игроком ' + onlineTarget + ' снова включено.')
+                    }
+                  }, 60000)
+                  if (resumeTimer.unref) resumeTimer.unref()
+                  homeTeleport = 'requested:' + onlineTarget + '; ignored_for_60_seconds'
                 } else if (!bot || state !== 'online') {
                   homeTeleport = 'bot_offline'
                 } else {
@@ -438,7 +464,7 @@ function connect () {
       if (player.username) lastKnownGamemodes.set(player.username.toLowerCase(), Number(player.gamemode))
       if (player.username && player.username !== bot.username) {
         console.log('[Guardian] player joined: ' + player.username)
-        if (player.username.toLowerCase() !== config.adminName.toLowerCase()) {
+        if (!isTemporarilyIgnored(player.username) && player.username.toLowerCase() !== config.adminName.toLowerCase()) {
           createAlert('join', 'Игрок подключился: ' + player.username, 'Игрок вошёл на сервер Minecraft.', player.username)
           notifyAdmin('Игрок подключился: ' + player.username)
         }
@@ -454,7 +480,7 @@ function connect () {
       if (player.username && player.username !== bot.username) {
         console.log('[Guardian] player left: ' + player.username)
         observedPlayers.delete(player.username)
-        if (player.username.toLowerCase() !== config.adminName.toLowerCase()) {
+        if (!isTemporarilyIgnored(player.username) && player.username.toLowerCase() !== config.adminName.toLowerCase()) {
           createAlert('leave', 'Игрок вышел: ' + player.username, 'Игрок покинул сервер Minecraft.', player.username)
           notifyAdmin('Игрок вышел: ' + player.username)
         }
