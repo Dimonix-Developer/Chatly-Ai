@@ -16,6 +16,53 @@ let state = 'starting'
 let lastError = null
 let reconnectTimer = null
 let busy = false
+const observedPlayers = new Map()
+const alertCooldowns = new Map()
+let monitorTimer = null
+
+function notifyAdmin (message) {
+  if (!bot || !bot.player) return
+  const safe = cleanChat(message)
+  // /msg is a normal player command; no operator privileges are requested.
+  bot.chat('/msg ' + config.adminName + ' [Guardian] ' + safe)
+}
+
+function startPlayerMonitor () {
+  if (monitorTimer) clearInterval(monitorTimer)
+  observedPlayers.clear()
+  monitorTimer = setInterval(() => {
+    if (!bot || !bot.entity || !bot.players) return
+    const now = Date.now()
+    for (const [name, player] of Object.entries(bot.players)) {
+      if (!name || name === bot.username || name.toLowerCase() === config.adminName.toLowerCase()) continue
+      const pos = player.entity && player.entity.position
+      if (!pos) continue
+      const previous = observedPlayers.get(name)
+      const current = { x: pos.x, y: pos.y, z: pos.z, at: now }
+      observedPlayers.set(name, current)
+      if (!previous) continue
+      const seconds = Math.max((now - previous.at) / 1000, 0.1)
+      const dx = current.x - previous.x
+      const dy = current.y - previous.y
+      const dz = current.z - previous.z
+      const distance = Math.sqrt(dx * dx + dy * dy + dz * dz)
+      // This is only an unusual-movement signal, not proof of cheating.
+      // Teleports, vehicles, elytra, lag and server corrections can trigger it.
+      if (distance >= 32 && seconds <= 3) {
+        const lastAlert = alertCooldowns.get(name) || 0
+        if (now - lastAlert >= 60000) {
+          alertCooldowns.set(name, now)
+          notifyAdmin(name + ': необычно большое перемещение (' + distance.toFixed(1) + ' блока за ' + seconds.toFixed(1) + ' с). Проверь вручную; возможны телепорт, транспорт или лаг.')
+          console.log('[Guardian] movement signal for ' + name + ': ' + distance.toFixed(1) + ' blocks')
+        }
+      }
+    }
+    for (const name of observedPlayers.keys()) {
+      if (!bot.players[name] || !bot.players[name].entity) observedPlayers.delete(name)
+    }
+  }, 2000)
+  if (monitorTimer.unref) monitorTimer.unref()
+}
 
 const server = http.createServer((req, res) => {
   if (req.url === '/health') {
@@ -91,8 +138,28 @@ function connect () {
     bot.once('spawn', () => {
       state = 'online'
       console.log('[Guardian] spawned in world')
+      startPlayerMonitor()
       // Spectator mode must be granted by a server administrator.
       // Offline-mode usernames are spoofable; this bot never grants privileges.
+    })
+
+    bot.on('playerJoined', player => {
+      if (player.username && player.username !== bot.username) {
+        console.log('[Guardian] player joined: ' + player.username)
+        if (player.username.toLowerCase() !== config.adminName.toLowerCase()) {
+          notifyAdmin('Игрок подключился: ' + player.username)
+        }
+      }
+    })
+
+    bot.on('playerLeft', player => {
+      if (player.username && player.username !== bot.username) {
+        console.log('[Guardian] player left: ' + player.username)
+        observedPlayers.delete(player.username)
+        if (player.username.toLowerCase() !== config.adminName.toLowerCase()) {
+          notifyAdmin('Игрок вышел: ' + player.username)
+        }
+      }
     })
 
     bot.on('chat', async (username, message) => {
@@ -124,6 +191,11 @@ function connect () {
       scheduleReconnect()
     })
     bot.on('end', () => {
+      if (monitorTimer) {
+        clearInterval(monitorTimer)
+        monitorTimer = null
+      }
+      observedPlayers.clear()
       state = 'offline'
       bot = null
       console.log('[Guardian] disconnected; reconnecting')
