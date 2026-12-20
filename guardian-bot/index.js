@@ -139,8 +139,13 @@ function connect () {
       state = 'online'
       console.log('[Guardian] spawned in world')
       startPlayerMonitor()
-      // Spectator mode must be granted by a server administrator.
-      // Offline-mode usernames are spoofable; this bot never grants privileges.
+      // The server owner has explicitly granted this bot administrator permissions.
+      // Use that permission only for the bot's own spectator mode; never moderate players automatically.
+      setTimeout(() => {
+        if (!bot || !bot.player) return
+        bot.chat('/gamemode spectator')
+        console.log('[Guardian] requested its own Spectator mode')
+      }, 1500)
     })
 
     bot.on('playerJoined', player => {
