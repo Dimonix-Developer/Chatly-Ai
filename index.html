@@ -151,6 +151,26 @@ button,input,textarea{font:inherit}button{cursor:pointer;color:inherit;border:0}
 .chatly-announcement-top{display:flex;align-items:center;gap:8px;margin-bottom:8px}.chatly-announcement-icon{width:27px;height:27px;display:grid;place-items:center;border-radius:9px;background:#a99aff24;color:#d4caff;font-size:15px}.chatly-announcement-label{font-size:10px;font-weight:800;letter-spacing:1.5px;color:#c9bfff}.chatly-announcement h3{font-size:17px;line-height:1.3;margin:0 0 5px;font-weight:800}.chatly-announcement p{font-size:12px;line-height:1.6;color:#d4d1e4;margin:0;white-space:pre-wrap;max-width:680px}.chatly-announcement[data-type="maintenance"]{border-color:#806744;background:linear-gradient(112deg,#493822,#282638)}.chatly-announcement[data-type="info"]{border-color:#476d87;background:linear-gradient(112deg,#233e52,#25263b)}
 .server-banner{display:none;margin:12px 0 0;padding:12px 14px;border:1px solid #795b32;border-radius:12px;background:#302719;color:#ffdfaa;font-size:13px;line-height:1.5}.server-banner.visible{display:block}.server-banner strong{display:block;margin-bottom:3px}
 .admin-modal{width:min(540px,100%);max-height:88dvh;overflow:auto}.admin-description{font-size:13px;color:var(--muted);line-height:1.5;margin:-5px 0 14px}.admin-status{padding:12px;border:1px solid var(--line);border-radius:11px;background:#17191f;margin:10px 0 15px;font-size:13px;line-height:1.5}.admin-status strong{display:block;margin-bottom:4px}.admin-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}.admin-actions button{padding:11px;border-radius:9px;background:#343741}.admin-actions .danger{background:#61343a;color:#ffd9dc}.admin-actions .success{background:#244b3b;color:#c9ffe3}.admin-actions .warning{background:#574523;color:#ffe5a9}.admin-note{font-size:11px;color:var(--muted);line-height:1.45;margin-top:12px}
+.guardian-card{margin-top:18px;padding:14px;border:1px solid #405b58;border-radius:14px;background:linear-gradient(145deg,#1d2b2b,#1b2028)}
+.guardian-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px}
+.guardian-title{font-size:15px;font-weight:800}.guardian-pill{font-size:10px;padding:4px 8px;border-radius:20px;background:#244b3b;color:#baf3d2}
+.guardian-copy{font-size:11px;color:#aeb8b8;line-height:1.5;margin:0 0 12px}
+.guardian-server{padding:11px;border:1px solid #344a49;border-radius:10px;background:#151c21;margin:10px 0}
+.guardian-server-name{font-weight:750;font-size:13px}.guardian-server-address{font-size:11px;color:#aeb8b8;margin-top:4px;overflow-wrap:anywhere}
+.guardian-status{font-size:12px;line-height:1.5;margin-top:9px;color:#d9e3e1;white-space:pre-wrap}
+.guardian-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+.guardian-actions button,.guardian-report button{padding:10px;border-radius:9px;background:#334340;color:#e8f4f0;font-weight:650}
+.guardian-actions button.primary{background:#a9a0ff;color:#171522}
+.guardian-report{margin-top:13px;padding-top:12px;border-top:1px solid #344a49}
+.guardian-report .field{margin:9px 0}
+.guardian-report input,.guardian-report select,.guardian-report textarea{width:100%;background:#141a1e;border:1px solid #344a49;border-radius:8px;padding:10px;color:var(--text);outline:none}
+.guardian-report textarea{resize:vertical;min-height:64px}
+.guardian-history{display:grid;gap:7px;margin-top:10px}
+.guardian-event{padding:9px;border-radius:9px;background:#202a2d;border:1px solid #344a49;font-size:11px;line-height:1.45}
+.guardian-event strong{display:block;color:#e4eeeb;font-size:12px;margin-bottom:3px}
+.guardian-muted{color:#aab5b2;font-size:10px}
+@media(max-width:500px){.guardian-actions{grid-template-columns:1fr}}
+
 
 /* Native-app polish and display-cutout safe areas */
 html{min-height:100%;background:var(--bg);-webkit-text-size-adjust:100%;overscroll-behavior:none}
@@ -341,6 +361,29 @@ document.addEventListener("DOMContentLoaded",function(){
    <button id="adminSchedule">🕒 Установить рабочее расписание</button>
   </div>
   <p class="admin-note">Режим работы: круглосуточно 24/7. Ручной режим технических работ остаётся доступен администратору.</p>
+  <section class="guardian-card" id="minecraftGuardianPanel">
+   <div class="guardian-head"><div class="guardian-title">🛡 Minecraft AI Guardian</div><span class="guardian-pill">ТОЛЬКО АДМИН</span></div>
+   <p class="guardian-copy">Мониторинг Minecraft Java-сервера. Проверка получает публичный статус сервера; она не подключается к аккаунту Aternos и не управляет игровыми командами.</p>
+   <div class="guardian-server">
+    <div class="guardian-server-name">Dimonixminecraft · Java Vanilla</div>
+    <div class="guardian-server-address" id="guardianServerAddress">Dimonixminecraft.aternos.me:22774</div>
+    <div class="guardian-status" id="guardianServerStatus" aria-live="polite">Проверка ещё не запускалась.</div>
+    <div class="guardian-actions">
+     <button class="primary" id="guardianCheckServer" type="button">◉ Проверить сервер</button>
+     <button id="guardianCopyAddress" type="button">⧉ Скопировать адрес</button>
+    </div>
+   </div>
+   <div class="guardian-report">
+    <div class="guardian-title">📝 Заметка администратора</div>
+    <p class="guardian-copy">Записывай подозрительные эпизоды для последующей проверки. Одна заметка или высокий ping не доказывают использование читов.</p>
+    <label class="field"><span>Ник игрока</span><input id="guardianPlayer" maxlength="32" placeholder="Например, Player123"></label>
+    <label class="field"><span>Тип события</span><select id="guardianReason"><option value="Подозрительное движение">Подозрительное движение</option><option value="Жалоба на лаги">Жалоба на лаги</option><option value="Другое наблюдение">Другое наблюдение</option></select></label>
+    <label class="field"><span>Подробности / доказательства</span><textarea id="guardianDetails" maxlength="700" placeholder="Что произошло? Когда? Какие есть подтверждения?"></textarea></label>
+    <div class="guardian-actions"><button class="primary" id="guardianSaveNote" type="button">＋ Сохранить заметку</button><button id="guardianExportNotes" type="button">⇩ Экспорт отчёта</button></div>
+    <div class="guardian-history" id="guardianHistory"><div class="guardian-muted">Пока нет заметок.</div></div>
+    <p class="guardian-muted">Заметки хранятся локально в этом браузере и не синхронизируются между устройствами.</p>
+   </div>
+  </section>
  </section>
 </div>
 <div class="overlay" id="settingsOverlay">
@@ -1376,6 +1419,78 @@ function openAdminPanel() {
   byId("adminOverlay").classList.add("open");
   renderServerStatus(latestServerStatus);
 }
+
+const GUARDIAN_ADDRESS = "Dimonixminecraft.aternos.me:22774";
+const GUARDIAN_NOTES_KEY = "chatly_ai_minecraft_guardian_notes_v1";
+function guardianNotes() {
+  try { const value=JSON.parse(localStorage.getItem(GUARDIAN_NOTES_KEY)||"[]"); return Array.isArray(value)?value:[]; }
+  catch { return []; }
+}
+function renderGuardianNotes() {
+  const host=byId("guardianHistory");
+  if(!host) return;
+  host.replaceChildren();
+  const notes=guardianNotes();
+  if(!notes.length){const empty=document.createElement("div");empty.className="guardian-muted";empty.textContent="Пока нет заметок.";host.append(empty);return;}
+  notes.slice(0,12).forEach(note=>{
+    const item=document.createElement("div");item.className="guardian-event";
+    const title=document.createElement("strong");title.textContent=(note.player||"Игрок не указан")+" · "+(note.reason||"Наблюдение");
+    const detail=document.createElement("div");detail.textContent=note.details||"Подробности не добавлены.";
+    const time=document.createElement("div");time.className="guardian-muted";time.textContent=note.time||"Время неизвестно";
+    item.append(title,detail,time);host.append(item);
+  });
+}
+async function checkGuardianServer() {
+  if(!currentUser||currentUser.uid!==CHATLY_ADMIN_UID){alert("Доступ только администратору Chatly AI.");return;}
+  const button=byId("guardianCheckServer"),status=byId("guardianServerStatus");
+  button.disabled=true;button.textContent="Проверяем…";status.textContent="Запрашиваем публичный статус Minecraft Java…";
+  try {
+    const endpoint="https://api.mcstatus.io/v2/status/java/"+encodeURIComponent(GUARDIAN_ADDRESS);
+    const response=await fetch(endpoint,{method:"GET",headers:{Accept:"application/json"},cache:"no-store"});
+    if(!response.ok) throw new Error("Сервис статуса ответил HTTP "+response.status);
+    const data=await response.json();
+    if(data.online){
+      const online=data.players?.online,max=data.players?.max;
+      const version=data.version?.name||data.version?.name_clean||"не сообщается";
+      const motd=data.motd?.clean;
+      const motdText=Array.isArray(motd)?motd.join("\n"):typeof motd==="string"?motd:"";
+      const lines=["Статус: СЕРВЕР ДОСТУПЕН","Игроки: "+(Number.isFinite(online)?online:"?")+" / "+(Number.isFinite(max)?max:"?"),"Версия: "+version];
+      if(motdText) lines.push("MOTD: "+motdText.slice(0,240));
+      if(Array.isArray(data.players?.list)&&data.players.list.length) lines.push("Видимые игроки: "+data.players.list.slice(0,20).map(p=>typeof p==="string"?p:(p.name_clean||p.name||"Игрок")).join(", "));
+      lines.push("Источник: mcstatus.io · данные могут кэшироваться.");
+      status.textContent=lines.join("\n");
+    } else {
+      status.textContent="Статус: СЕРВЕР НЕ ОТВЕТИЛ ИЛИ ВЫКЛЮЧЕН.\nЕсли Aternos сейчас запускается, попробуй повторить проверку через минуту. Это не доказывает неисправность сервера.";
+    }
+  } catch(error) {
+    console.warn("Minecraft Guardian status check failed:",error);
+    status.textContent="Не удалось получить статус: "+(error.message||"ошибка сети")+". Попробуй позже.";
+  } finally { button.disabled=false;button.textContent="◉ Проверить сервер"; }
+}
+byId("guardianCheckServer").addEventListener("click",checkGuardianServer);
+byId("guardianCopyAddress").addEventListener("click",async()=>{
+  try{await navigator.clipboard.writeText(GUARDIAN_ADDRESS);alert("Адрес Minecraft-сервера скопирован.");}
+  catch{alert("Не удалось скопировать автоматически: "+GUARDIAN_ADDRESS);}
+});
+byId("guardianSaveNote").addEventListener("click",()=>{
+  if(!currentUser||currentUser.uid!==CHATLY_ADMIN_UID){alert("Доступ только администратору Chatly AI.");return;}
+  const player=byId("guardianPlayer").value.trim(),details=byId("guardianDetails").value.trim();
+  if(!player||!details){alert("Укажи ник игрока и подробности наблюдения.");return;}
+  const notes=guardianNotes();
+  notes.unshift({player,reason:byId("guardianReason").value,details,time:new Date().toLocaleString("ru-RU")});
+  localStorage.setItem(GUARDIAN_NOTES_KEY,JSON.stringify(notes.slice(0,50)));
+  byId("guardianPlayer").value="";byId("guardianDetails").value="";
+  renderGuardianNotes();
+});
+byId("guardianExportNotes").addEventListener("click",()=>{
+  if(!currentUser||currentUser.uid!==CHATLY_ADMIN_UID){alert("Доступ только администратору Chatly AI.");return;}
+  const notes=guardianNotes();
+  const report=["Chatly AI Guardian — отчёт администратора","Сервер: "+GUARDIAN_ADDRESS,"Создано: "+new Date().toLocaleString("ru-RU"),"",...(notes.length?notes.map(n=>[n.time,n.player,n.reason,n.details].join("\n")):["Заметок пока нет."])].join("\n\n");
+  const blob=new Blob([report],{type:"text/plain;charset=utf-8"}),url=URL.createObjectURL(blob),a=document.createElement("a");
+  a.href=url;a.download="Chatly-Minecraft-Guardian-report.txt";a.click();URL.revokeObjectURL(url);
+});
+renderGuardianNotes();
+
 byId("adminOpen").addEventListener("click", openAdminPanel);
 byId("adminX").addEventListener("click", () => byId("adminOverlay").classList.remove("open"));
 byId("adminOverlay").addEventListener("click", e => { if (e.target === byId("adminOverlay")) byId("adminOverlay").classList.remove("open"); });
