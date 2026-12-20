@@ -1,0 +1,16 @@
+{
+  "name": "chatly-guardian-bot",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Chatly Guardian Minecraft Java bot",
+  "main": "index.js",
+  "scripts": {
+    "start": "node index.js"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "mineflayer": "4.39.1"
+  }
+}
