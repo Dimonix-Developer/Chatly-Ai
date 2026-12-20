@@ -216,33 +216,6 @@ const server = http.createServer((req, res) => {
     }
     return sendControlJson(res, 405, { error: 'Method not allowed' })
   }
-    if (!process.env.GUARDIAN_CONTROL_TOKEN) return sendControlJson(res, 503, { error: 'Control API is not configured' })
-    if (!controlAuthorized(req)) return sendControlJson(res, 401, { error: 'Unauthorized' })
-    if (req.method === 'GET' && req.url === '/api/control/status') {
-      return sendControlJson(res, 200, { service: 'Chatly_Guardian', state, monitoring: watchPlayersEnabled, username: config.username, lastError })
-    }
-    if (req.method === 'POST' && req.url === '/api/control/monitoring') {
-      let raw = ''
-      req.on('data', chunk => {
-        raw += chunk
-        if (raw.length > 1024) req.destroy()
-      })
-      req.on('end', () => {
-        try {
-          const body = JSON.parse(raw || '{}')
-          if (typeof body.enabled !== 'boolean') return sendControlJson(res, 400, { error: 'enabled must be boolean' })
-          watchPlayersEnabled = body.enabled
-          if (!watchPlayersEnabled) observedPlayers.clear()
-          console.log('[Guardian] monitoring changed through control app: ' + (watchPlayersEnabled ? 'enabled' : 'disabled'))
-          return sendControlJson(res, 200, { monitoring: watchPlayersEnabled })
-        } catch (_) {
-          return sendControlJson(res, 400, { error: 'Invalid JSON body' })
-        }
-      })
-      return
-    }
-    return sendControlJson(res, 405, { error: 'Method not allowed' })
-  }
   res.writeHead(200, { 'content-type': 'text/plain; charset=utf-8' })
   res.end('Chatly Guardian is running.\\n')
 })
