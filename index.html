@@ -373,6 +373,11 @@ document.addEventListener("DOMContentLoaded",function(){
    <div class="guardian-head"><div class="guardian-title">🛡 Minecraft AI Guardian</div><span class="guardian-pill">ТОЛЬКО АДМИН</span></div>
    <p class="guardian-copy">Мониторинг Minecraft Java-сервера. Проверка получает публичный статус сервера; она не подключается к аккаунту Aternos и не управляет игровыми командами.</p>
    <div class="guardian-server">
+    <div class="guardian-suspicions" style="border-color:#35634a;background:#1d2b24">
+     <div class="guardian-title">⭐ Защищённый ник администратора</div>
+     <p class="guardian-copy"><strong>Dimonix</strong> — владелец/администратор. Инструкция Guardian: не помечать этот ник как подозреваемого и не рекомендовать автоматический бан. При совпадении ника передавать случай на ручную проверку администратора.</p>
+     <div class="guardian-muted">Исключение действует в локальной очереди этого браузера. Оно не меняет правила Aternos или сторонних плагинов.</div>
+    </div>
     <div class="guardian-server-name">Dimonixminecraft · Java Vanilla</div>
     <div class="guardian-server-address" id="guardianServerAddress">Dimonixminecraft.aternos.me:22774</div>
     <div class="guardian-status" id="guardianServerStatus" aria-live="polite">Проверка ещё не запускалась.</div>
@@ -1434,6 +1439,8 @@ function openAdminPanel() {
 }
 
 const GUARDIAN_ADDRESS = "Dimonixminecraft.aternos.me:22774";
+const GUARDIAN_PROTECTED_NICKS = ["Dimonix"];
+function guardianIsProtectedNick(name) { return GUARDIAN_PROTECTED_NICKS.some(n => String(name||"").trim().toLowerCase() === n.toLowerCase()); }
 const GUARDIAN_NOTES_KEY = "chatly_ai_minecraft_guardian_notes_v1";
 function guardianNotes() {
   try { const value=JSON.parse(localStorage.getItem(GUARDIAN_NOTES_KEY)||"[]"); return Array.isArray(value)?value:[]; }
@@ -1447,12 +1454,12 @@ function renderGuardianNotes() {
   if(!notes.length){const empty=document.createElement("div");empty.className="guardian-muted";empty.textContent="Пока нет заметок.";host.append(empty);}
   notes.slice(0,12).forEach(note=>{
     const item=document.createElement("div");item.className="guardian-event";
-    const title=document.createElement("strong");title.textContent=(note.player||"Игрок не указан")+" · "+(note.reason||"Наблюдение");
+    const title=document.createElement("strong");title.textContent=(note.player||"Игрок не указан")+(guardianIsProtectedNick(note.player)?" · ⭐ ЗАЩИЩЁННЫЙ АДМИН":"")+" · "+(note.reason||"Наблюдение");
     const detail=document.createElement("div");detail.textContent=note.details||"Подробности не добавлены.";
     const time=document.createElement("div");time.className="guardian-muted";time.textContent=note.time||"Время неизвестно";
     item.append(title,detail,time);host.append(item);
   });
-  const suspicions=notes.filter(n=>n.reason==="Подозрительное движение"||n.reason==="Возможное использование читов"||n.suspicion===true);
+  const suspicions=notes.filter(n=>!guardianIsProtectedNick(n.player)&&(n.reason==="Подозрительное движение"||n.reason==="Возможное использование читов"||n.suspicion===true));
   byId("guardianSuspicionCount").textContent=suspicions.length+" записей";
   if(!suspicions.length){const empty=document.createElement("div");empty.className="guardian-muted";empty.textContent="Подозрений пока нет. Добавь наблюдение ниже.";suspicionHost.append(empty);}
   suspicions.forEach(note=>{
@@ -1517,7 +1524,7 @@ byId("guardianSaveNote").addEventListener("click",()=>{
 byId("guardianExportNotes").addEventListener("click",()=>{
   if(!currentUser||currentUser.uid!==CHATLY_ADMIN_UID){alert("Доступ только администратору Chatly AI.");return;}
   const notes=guardianNotes();
-  const report=["Chatly AI Guardian — отчёт администратора","Сервер: "+GUARDIAN_ADDRESS,"Создано: "+new Date().toLocaleString("ru-RU"),"",...(notes.length?notes.map(n=>[n.time,n.player,n.reason,n.details].join("\n")):["Заметок пока нет."])].join("\n\n");
+  const report=["Chatly AI Guardian — отчёт администратора","Сервер: "+GUARDIAN_ADDRESS,"Защищённый ник: Dimonix — не считать подозреваемым и не рекомендовать автобан; ручная проверка администратором.","Создано: "+new Date().toLocaleString("ru-RU"),"",...(notes.length?notes.map(n=>[n.time,n.player,n.reason,n.details].join("\n")):["Заметок пока нет."])].join("\n\n");
   const blob=new Blob([report],{type:"text/plain;charset=utf-8"}),url=URL.createObjectURL(blob),a=document.createElement("a");
   a.href=url;a.download="Chatly-Minecraft-Guardian-report.txt";a.click();URL.revokeObjectURL(url);
 });
