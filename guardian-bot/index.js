@@ -139,7 +139,7 @@ function sendControlJson (res, status, value) {
 }
 function controlAuthorized (req) {
   const expected = process.env.GUARDIAN_CONTROL_TOKEN || ''
-  const supplied = String(req.headers.authorization || '').replace(/^Bearer\\s+/i, '')
+  const supplied = String(req.headers.authorization || '').replace(/^Bearer\s+/i, '')
   if (expected.length < 32 || supplied.length !== expected.length) return false
   return crypto.timingSafeEqual(Buffer.from(supplied), Buffer.from(expected))
 }
