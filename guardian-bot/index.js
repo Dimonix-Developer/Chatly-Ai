@@ -37,6 +37,15 @@ try {
 }
 const EMPTY_SERVER_EXIT_MS = 20 * 60 * 1000
 const ADMIN_TRAIL_FILE = '/data/dimonix-location-history.json'
+const HOME_FILE = '/data/dimonix-home.json'
+let savedHome = null
+let watchPlayersEnabled = false
+try {
+  if (fs.existsSync(HOME_FILE)) {
+    savedHome = JSON.parse(fs.readFileSync(HOME_FILE, 'utf8'))
+    console.log('[Guardian] restored saved home:', JSON.stringify(savedHome))
+  }
+} catch (error) { console.error('[Guardian] home restore failed:', error.message) }
 let adminTrail = []
 try { if (fs.existsSync(ADMIN_TRAIL_FILE)) adminTrail = JSON.parse(fs.readFileSync(ADMIN_TRAIL_FILE, 'utf8')).slice(-5000) } catch (error) { console.error('[Guardian] trail restore failed:', error.message) }
 function saveAdminPosition () {
@@ -89,6 +98,7 @@ function startPlayerMonitor () {
         return
       }
     }
+    if (!watchPlayersEnabled) return
     for (const [name, player] of Object.entries(bot.players)) {
       if (!name || name === bot.username || name.toLowerCase() === config.adminName.toLowerCase()) continue
       const pos = player.entity && player.entity.position
@@ -231,6 +241,59 @@ function connect () {
     bot.on('chat', async (username, message) => {
       if (username === bot.username) return
       const text = String(message || '').trim()
+      if (/^Ai-Pong\\s+remember\\s+my\\s+house$/i.test(text)) {
+        if (username.toLowerCase() !== config.adminName.toLowerCase()) {
+          bot.chat('Эта команда доступна только администратору.')
+          return
+        }
+        const player = bot.players[username]
+        const position = player?.entity?.position
+        if (!position) {
+          bot.chat('Не вижу тебя. Встань внутри дома и повтори команду.')
+          return
+        }
+        savedHome = {
+          x: Math.floor(position.x),
+          y: Math.floor(position.y),
+          z: Math.floor(position.z),
+          dimension: bot.game?.dimension || 'unknown',
+          setBy: username,
+          savedAt: new Date().toISOString()
+        }
+        try {
+          fs.mkdirSync(path.dirname(HOME_FILE), { recursive: true })
+          fs.writeFileSync(HOME_FILE + '.tmp', JSON.stringify(savedHome, null, 2), 'utf8')
+          fs.renameSync(HOME_FILE + '.tmp', HOME_FILE)
+        } catch (error) {
+          console.error('[Guardian] home save failed:', error.message)
+          bot.chat('Не удалось сохранить дом: ' + cleanChat(error.message))
+          return
+        }
+        bot.chat('Дом запомнен навсегда: ' + savedHome.x + ' ' + savedHome.y + ' ' + savedHome.z + '. Координаты переживут перезапуск Guardian.')
+        console.log('[Guardian] saved home:', JSON.stringify(savedHome))
+        return
+      }
+      if (/^Ai-Pong\\s+where\\s+is\\s+my\\s+house\\??$/i.test(text)) {
+        if (username.toLowerCase() !== config.adminName.toLowerCase()) { bot.chat('Эта команда доступна только администратору.'); return }
+        if (!savedHome) { bot.chat('Дом ещё не сохранён. Встань внутри него и напиши: Ai-Pong remember my house'); return }
+        bot.chat('Твой сохранённый дом: ' + savedHome.x + ' ' + savedHome.y + ' ' + savedHome.z + ' (' + savedHome.dimension + ').')
+        return
+      }
+      if (/^Ai-Pong\\s+watch\\s+players$/i.test(text)) {
+        if (username.toLowerCase() !== config.adminName.toLowerCase()) { bot.chat('Включить наблюдение может только администратор.'); return }
+        watchPlayersEnabled = true
+        bot.chat('Наблюдение за игроками включено. Буду сообщать о необычных перемещениях; это сигналы для проверки, не доказательство читов.')
+        console.log('[Guardian] player movement monitoring enabled')
+        return
+      }
+      if (/^Ai-Pong\\s+stop\\s+watching$/i.test(text)) {
+        if (username.toLowerCase() !== config.adminName.toLowerCase()) { bot.chat('Отключить наблюдение может только администратор.'); return }
+        watchPlayersEnabled = false
+        observedPlayers.clear()
+        bot.chat('Наблюдение за перемещениями выключено.')
+        console.log('[Guardian] player movement monitoring disabled')
+        return
+      }
       if (/^Ai-Pong\s+setblockroom-players$/i.test(text)) {
         if (username.toLowerCase() !== config.adminName.toLowerCase()) {
           bot.chat('Эта команда доступна только администратору.')
