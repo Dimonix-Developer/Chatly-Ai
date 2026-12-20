@@ -29,6 +29,18 @@ let manualShutdown = false
 let shutdownTimer = null
 const ROOM_FILE = process.env.GUARDIAN_ROOM_FILE || '/data/player-review-room.json'
 const TRUST_FILE = process.env.GUARDIAN_TRUST_FILE || '/data/guardian-trusted-players.json'
+const RETURN_FILE = process.env.GUARDIAN_RETURN_FILE || '/data/guardian-return-positions.json'
+let returnPositions = {}
+try {
+  if (fs.existsSync(RETURN_FILE)) returnPositions = JSON.parse(fs.readFileSync(RETURN_FILE, 'utf8')) || {}
+} catch (error) { console.error('[Guardian] return positions restore failed:', error.message) }
+function saveReturnPositions () {
+  try {
+    fs.mkdirSync(path.dirname(RETURN_FILE), { recursive: true })
+    fs.writeFileSync(RETURN_FILE + '.tmp', JSON.stringify(returnPositions, null, 2), 'utf8')
+    fs.renameSync(RETURN_FILE + '.tmp', RETURN_FILE)
+  } catch (error) { console.error('[Guardian] return positions save failed:', error.message) }
+}
 let trustedPlayers = new Set([config.adminName.toLowerCase()])
 try {
   if (fs.existsSync(TRUST_FILE)) {
@@ -66,6 +78,12 @@ function handlePlayerGamemodeChange (player) {
     return
   }
   const dimension = ({ overworld: 'minecraft:overworld', the_nether: 'minecraft:the_nether', the_end: 'minecraft:the_end' })[room.dimension] || 'minecraft:overworld'
+  const liveEntity = bot.players?.[name]?.entity
+  if (liveEntity?.position) {
+    const p = liveEntity.position
+    returnPositions[key] = { username: name, x: Number(p.x), y: Number(p.y), z: Number(p.z), dimension: bot.game?.dimension || 'overworld', savedAt: new Date().toISOString() }
+    saveReturnPositions()
+  }
   const safeName = name.replace(/[^A-Za-z0-9_]/g, '')
   if (!safeName) return
   const command = '/execute in ' + dimension + ' run tp ' + safeName + ' ' + Number(room.x) + ' ' + Number(room.y) + ' ' + Number(room.z)
@@ -540,6 +558,21 @@ function connect () {
         observedPlayers.clear()
         bot.chat('Наблюдение за перемещениями выключено.')
         console.log('[Guardian] player movement monitoring disabled')
+        return
+      }
+      const releaseMatch = text.match(/^Ai-Pong\\s+(?:unblock|release)\\s+([A-Za-z0-9_]{3,16})$/i)
+      if (releaseMatch) {
+        if (username.toLowerCase() !== config.adminName.toLowerCase()) { bot.chat('Эта команда доступна только администратору.'); return }
+        const targetName = releaseMatch[1]
+        const targetKey = targetName.toLowerCase()
+        const saved = returnPositions[targetKey]
+        if (!saved) { bot.chat('Для ' + targetName + ' нет сохранённой точки возврата.'); return }
+        const safeName = targetName.replace(/[^A-Za-z0-9_]/g, '')
+        const dimension = ({ overworld: 'minecraft:overworld', the_nether: 'minecraft:the_nether', the_end: 'minecraft:the_end' })[saved.dimension] || 'minecraft:overworld'
+        bot.chat('/execute in ' + dimension + ' run tp ' + safeName + ' ' + Number(saved.x) + ' ' + Number(saved.y) + ' ' + Number(saved.z))
+        delete returnPositions[targetKey]
+        saveReturnPositions()
+        bot.chat('Команда на отмену блокировки отправлена для ' + targetName + '.')
         return
       }
       const trustMatch = text.match(/^Ai-Pong\s+(trust|untrust)\s+([A-Za-z0-9_]{3,16})$/i)
