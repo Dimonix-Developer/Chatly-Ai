@@ -59,6 +59,7 @@ function saveTrustedPlayers () {
 const lastKnownGamemodes = new Map()
 const creativeActionCooldowns = new Map()
 const temporarilyIgnoredPlayers = new Map()
+const pendingUnbanNotices = new Set()
 function isTemporarilyIgnored (username) {
   const until = temporarilyIgnoredPlayers.get(String(username || '').toLowerCase()) || 0
   if (until <= Date.now()) {
@@ -561,6 +562,23 @@ function connect () {
         bot.chat('/kick ' + player.username + ' Ты временно заблокирован. Попробуй зайти через 30 минут.')
         return
       }
+      if (player.username && pendingUnbanNotices.has(player.username.toLowerCase())) {
+        const pendingKey = player.username.toLowerCase()
+        pendingUnbanNotices.delete(pendingKey)
+        temporarilyIgnoredPlayers.set(pendingKey, Date.now() + 60000)
+        bot.chat('/msg ' + player.username + ' [Guardian] Ты разблокирован. Я пока не слежу за тобой в течение 1 минуты. Затем наблюдение возобновится.')
+        const ignoreUntil = temporarilyIgnoredPlayers.get(pendingKey)
+        const resumeTimer = setTimeout(() => {
+          if (temporarilyIgnoredPlayers.get(pendingKey) === ignoreUntil) {
+            temporarilyIgnoredPlayers.delete(pendingKey)
+            if (bot && state === 'online' && Object.keys(bot.players || {}).some(name => name.toLowerCase() === pendingKey)) {
+              const currentName = Object.keys(bot.players).find(name => name.toLowerCase() === pendingKey)
+              bot.chat('/msg ' + currentName + ' [Guardian] Минута прошла. Наблюдение за тобой снова включено.')
+            }
+          }
+        }, 60000)
+        if (resumeTimer.unref) resumeTimer.unref()
+      }
       if (player.username && player.username !== bot.username) {
         console.log('[Guardian] player joined: ' + player.username)
         if (!isTemporarilyIgnored(player.username) && player.username.toLowerCase() !== config.adminName.toLowerCase()) {
@@ -722,8 +740,27 @@ function connect () {
           delete playerViolations[targetKey]
           saveJsonFile(VIOLATIONS_FILE, playerViolations)
         }
+        const onlineTarget = bot.players && Object.keys(bot.players).find(name => name.toLowerCase() === targetKey)
+        if (onlineTarget) {
+          temporarilyIgnoredPlayers.set(targetKey, Date.now() + 60000)
+          observedPlayers.delete(onlineTarget)
+          bot.chat('/msg ' + onlineTarget + ' [Guardian] Ты разблокирован. Я пока не слежу за тобой в течение 1 минуты. Затем наблюдение возобновится.')
+          const ignoreUntil = temporarilyIgnoredPlayers.get(targetKey)
+          const resumeTimer = setTimeout(() => {
+            if (temporarilyIgnoredPlayers.get(targetKey) === ignoreUntil) {
+              temporarilyIgnoredPlayers.delete(targetKey)
+              if (bot && state === 'online' && Object.keys(bot.players || {}).some(name => name.toLowerCase() === targetKey)) {
+                const currentName = Object.keys(bot.players).find(name => name.toLowerCase() === targetKey)
+                bot.chat('/msg ' + currentName + ' [Guardian] Минута прошла. Наблюдение за тобой снова включено.')
+              }
+            }
+          }, 60000)
+          if (resumeTimer.unref) resumeTimer.unref()
+        } else {
+          pendingUnbanNotices.add(targetKey)
+        }
         bot.chat('Игрок ' + targetName + ' разблокирован. Счётчик нарушений сброшен.')
-        notifyAdmin('Выполнен ручной разбан игрока ' + targetName + '.')
+        notifyAdmin('Выполнен ручной разбан игрока ' + targetName + '. Сообщение будет отправлено ему при входе.')
         return
       }
       const releaseMatch = text.match(/^Ai-Pong\\s+(?:unblock|release)\\s+([A-Za-z0-9_]{3,16})$/i)
