@@ -191,7 +191,7 @@ function connect () {
     bot.on('chat', async (username, message) => {
       if (username === bot.username) return
       const text = String(message || '').trim()
-      if (/^Ai-Pong\\s+setblockroom-players$/i.test(text)) {
+      if (/^Ai-Pong\s+setblockroom-players$/i.test(text)) {
         if (username.toLowerCase() !== config.adminName.toLowerCase()) {
           bot.chat('Эта команда доступна только администратору.')
           return
