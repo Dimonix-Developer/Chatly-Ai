@@ -250,7 +250,7 @@ function connect () {
         }
         manualShutdown = true
         if (shutdownTimer) { clearTimeout(shutdownTimer); shutdownTimer = null }
-        bot.chat('Chatly Guardian отключается сейчас. Для возвращения напиши: Ai-Pong reconnect')
+        bot.chat('Chatly Guardian отключается сейчас. Чтобы запустить его снова, перезапусти сервис Guardian в Railway.')
         console.log('[Guardian] manual shutdown requested')
         setTimeout(() => {
           if (bot) {
