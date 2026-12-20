@@ -1,4 +1,6 @@
 const http = require('node:http')
+const fs = require('node:fs')
+const path = require('node:path')
 const mineflayer = require('mineflayer')
 
 const config = {
@@ -22,7 +24,16 @@ let monitorTimer = null
 let idleTimer = null
 let noPlayersSince = null
 let idleShutdown = false
+const ROOM_FILE = process.env.GUARDIAN_ROOM_FILE || '/data/player-review-room.json'
 let savedPlayerRoom = null
+try {
+  if (fs.existsSync(ROOM_FILE)) {
+    savedPlayerRoom = JSON.parse(fs.readFileSync(ROOM_FILE, 'utf8'))
+    console.log('[Guardian] restored saved player review room:', JSON.stringify(savedPlayerRoom))
+  }
+} catch (error) {
+  console.error('[Guardian] could not restore player review room:', error.message)
+}
 const EMPTY_SERVER_EXIT_MS = 20 * 60 * 1000
 
 function notifyAdmin (message) {
@@ -210,8 +221,18 @@ function connect () {
           setBy: username,
           savedAt: new Date().toISOString()
         }
-        console.log('[Guardian] player review room set:', JSON.stringify(savedPlayerRoom))
-        bot.chat('Комната проверки запомнена: ' + savedPlayerRoom.x + ' ' + savedPlayerRoom.y + ' ' + savedPlayerRoom.z + '. Пока бот работает; после перезапуска нужно задать заново.')
+        try {
+          fs.mkdirSync(path.dirname(ROOM_FILE), { recursive: true })
+          const tempFile = ROOM_FILE + '.tmp'
+          fs.writeFileSync(tempFile, JSON.stringify(savedPlayerRoom, null, 2), 'utf8')
+          fs.renameSync(tempFile, ROOM_FILE)
+        } catch (error) {
+          console.error('[Guardian] failed to persist player review room:', error.message)
+          bot.chat('Не удалось сохранить комнату на диск: ' + cleanChat(error.message))
+          return
+        }
+        console.log('[Guardian] player review room saved permanently:', JSON.stringify(savedPlayerRoom))
+        bot.chat('Комната проверки сохранена постоянно: ' + savedPlayerRoom.x + ' ' + savedPlayerRoom.y + ' ' + savedPlayerRoom.z + '. Guardian запомнит её после перезапуска.')
         return
       }
       if (/^Ai-Pong$/i.test(text)) {
