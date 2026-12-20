@@ -72,19 +72,22 @@ function handlePlayerGamemodeChange (player) {
   if (!player?.username || player.username === bot?.username) return
   const name = player.username
   const key = name.toLowerCase()
-  if (isTemporarilyIgnored(name)) return
   const currentMode = Number(player.gamemode)
   const previousMode = lastKnownGamemodes.get(key)
   lastKnownGamemodes.set(key, currentMode)
   if (previousMode === undefined || previousMode === currentMode || currentMode !== 1) return
-  if (trustedPlayers.has(key)) return
+
+  // A current ban always takes priority over trust and temporary monitoring pauses.
   const activeBan = temporaryBans[key]
   if (activeBan && activeBan.expiresAt > Date.now()) {
+    temporarilyIgnoredPlayers.delete(key)
     bot.chat('/gamemode survival ' + name)
-    bot.chat('/ban ' + name + ' ' + (activeBan.reason || 'Последи за поведением.'))
-    notifyAdmin('Игрок ' + name + ' находится в бане. Попытка сменить режим отклонена.')
+    notifyAdmin('Игрок ' + name + ' в бане попытался включить креатив. Вернул его в выживание.')
+    console.log('[Guardian] forced banned player back to Survival: ' + name)
     return
   }
+
+  if (isTemporarilyIgnored(name) || trustedPlayers.has(key)) return
   recordViolation(name, 'Попытка включить творческий режим без разрешения.')
   const now = Date.now()
   if (now - (creativeActionCooldowns.get(key) || 0) < 60000) return
