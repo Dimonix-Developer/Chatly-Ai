@@ -168,7 +168,11 @@ function scheduleUnban (username, expiresAt) {
   const timer = setTimeout(() => {
     const current = temporaryBans[username.toLowerCase()]
     if (!current || current.expiresAt !== expiresAt) return
-    if (bot && state === 'online') bot.chat('/pardon ' + username)
+    if (!bot || state !== 'online') {
+      console.log('[Guardian] unban is due but bot is offline; will process it on next spawn: ' + username)
+      return
+    }
+    bot.chat('/pardon ' + username)
     delete temporaryBans[username.toLowerCase()]
     saveJsonFile(TEMP_BANS_FILE, temporaryBans)
     notifyAdmin('Временный бан игрока ' + username + ' закончился. Игрок снова может зайти.')
