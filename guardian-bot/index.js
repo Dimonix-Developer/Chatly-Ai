@@ -241,7 +241,7 @@ function connect () {
     bot.on('chat', async (username, message) => {
       if (username === bot.username) return
       const text = String(message || '').trim()
-      if (/^Ai-Pong\\s+remember\\s+my\\s+house$/i.test(text)) {
+      if (/^Ai-Pong\s+remember\s+my\s+house$/i.test(text)) {
         if (username.toLowerCase() !== config.adminName.toLowerCase()) {
           bot.chat('Эта команда доступна только администратору.')
           return
@@ -273,20 +273,20 @@ function connect () {
         console.log('[Guardian] saved home:', JSON.stringify(savedHome))
         return
       }
-      if (/^Ai-Pong\\s+where\\s+is\\s+my\\s+house\\??$/i.test(text)) {
+      if (/^Ai-Pong\s+where\s+is\s+my\s+house\\??$/i.test(text)) {
         if (username.toLowerCase() !== config.adminName.toLowerCase()) { bot.chat('Эта команда доступна только администратору.'); return }
         if (!savedHome) { bot.chat('Дом ещё не сохранён. Встань внутри него и напиши: Ai-Pong remember my house'); return }
         bot.chat('Твой сохранённый дом: ' + savedHome.x + ' ' + savedHome.y + ' ' + savedHome.z + ' (' + savedHome.dimension + ').')
         return
       }
-      if (/^Ai-Pong\\s+watch\\s+players$/i.test(text)) {
+      if (/^Ai-Pong\s+watch\s+players$/i.test(text)) {
         if (username.toLowerCase() !== config.adminName.toLowerCase()) { bot.chat('Включить наблюдение может только администратор.'); return }
         watchPlayersEnabled = true
         bot.chat('Наблюдение за игроками включено. Буду сообщать о необычных перемещениях; это сигналы для проверки, не доказательство читов.')
         console.log('[Guardian] player movement monitoring enabled')
         return
       }
-      if (/^Ai-Pong\\s+stop\\s+watching$/i.test(text)) {
+      if (/^Ai-Pong\s+stop\s+watching$/i.test(text)) {
         if (username.toLowerCase() !== config.adminName.toLowerCase()) { bot.chat('Отключить наблюдение может только администратор.'); return }
         watchPlayersEnabled = false
         observedPlayers.clear()
