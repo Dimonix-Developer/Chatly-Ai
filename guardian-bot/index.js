@@ -77,6 +77,14 @@ function handlePlayerGamemodeChange (player) {
   lastKnownGamemodes.set(key, currentMode)
   if (previousMode === undefined || previousMode === currentMode || currentMode !== 1) return
   if (trustedPlayers.has(key)) return
+  const activeBan = temporaryBans[key]
+  if (activeBan && activeBan.expiresAt > Date.now()) {
+    bot.chat('/gamemode survival ' + name)
+    bot.chat('/ban ' + name + ' ' + (activeBan.reason || 'Последи за поведением.'))
+    notifyAdmin('Игрок ' + name + ' находится в бане. Попытка сменить режим отклонена.')
+    return
+  }
+  recordViolation(name, 'Попытка включить творческий режим без разрешения.')
   const now = Date.now()
   if (now - (creativeActionCooldowns.get(key) || 0) < 60000) return
   creativeActionCooldowns.set(key, now)
@@ -136,6 +144,83 @@ function createAlert (type, title, details, playerUsername = null) {
   saveAlerts()
   console.log('[Guardian] app alert created:', item.id, item.title)
   return item
+}
+
+const VIOLATIONS_FILE = '/data/guardian-violations.json'
+const TEMP_BANS_FILE = '/data/guardian-temp-bans.json'
+let playerViolations = {}
+let temporaryBans = {}
+try {
+  if (fs.existsSync(VIOLATIONS_FILE)) playerViolations = JSON.parse(fs.readFileSync(VIOLATIONS_FILE, 'utf8')) || {}
+} catch (error) { console.error('[Guardian] violation restore failed:', error.message) }
+try {
+  if (fs.existsSync(TEMP_BANS_FILE)) temporaryBans = JSON.parse(fs.readFileSync(TEMP_BANS_FILE, 'utf8')) || {}
+} catch (error) { console.error('[Guardian] temp-ban restore failed:', error.message) }
+function saveJsonFile (file, value) {
+  try {
+    fs.mkdirSync(path.dirname(file), { recursive: true })
+    fs.writeFileSync(file + '.tmp', JSON.stringify(value, null, 2), 'utf8')
+    fs.renameSync(file + '.tmp', file)
+  } catch (error) { console.error('[Guardian] save failed for ' + file + ':', error.message) }
+}
+function scheduleUnban (username, expiresAt) {
+  const delay = Math.max(0, expiresAt - Date.now())
+  const timer = setTimeout(() => {
+    const current = temporaryBans[username.toLowerCase()]
+    if (!current || current.expiresAt !== expiresAt) return
+    if (bot && state === 'online') bot.chat('/pardon ' + username)
+    delete temporaryBans[username.toLowerCase()]
+    saveJsonFile(TEMP_BANS_FILE, temporaryBans)
+    notifyAdmin('Временный бан игрока ' + username + ' закончился. Игрок снова может зайти.')
+  }, delay)
+  if (timer.unref) timer.unref()
+}
+function applyTemporaryBan (username, reason) {
+  const safeName = String(username || '').replace(/[^A-Za-z0-9_]/g, '')
+  if (!safeName || safeName.toLowerCase() === config.adminName.toLowerCase() || safeName.toLowerCase() === bot?.username?.toLowerCase()) return false
+  const expiresAt = Date.now() + 30 * 60 * 1000
+  temporaryBans[safeName.toLowerCase()] = { username: safeName, expiresAt, reason }
+  saveJsonFile(TEMP_BANS_FILE, temporaryBans)
+  if (bot && state === 'online') bot.chat('/ban ' + safeName + ' ' + reason)
+  createAlert('temporary_ban', 'Игрок ' + safeName + ' заблокирован на 30 минут', 'Причина: ' + reason + '. Можно зайти после окончания срока.', safeName)
+  notifyAdmin('Игрок ' + safeName + ' получил бан на 30 минут. Причина: ' + reason + '. Он сможет зайти через 30 минут.')
+  scheduleUnban(safeName, expiresAt)
+  console.log('[Guardian] temporary ban applied to ' + safeName + ' until ' + new Date(expiresAt).toISOString())
+  return true
+}
+function recordViolation (username, reason) {
+  const safeName = String(username || '').replace(/[^A-Za-z0-9_]/g, '')
+  const key = safeName.toLowerCase()
+  if (!safeName || trustedPlayers.has(key) || key === config.adminName.toLowerCase() || key === bot?.username?.toLowerCase()) return
+  const activeBan = temporaryBans[key]
+  if (activeBan && activeBan.expiresAt > Date.now()) {
+    if (bot && state === 'online') bot.chat('/ban ' + safeName + ' ' + activeBan.reason)
+    return
+  }
+  const count = Number(playerViolations[key]?.count || 0) + 1
+  playerViolations[key] = { username: safeName, count, lastReason: cleanChat(reason), updatedAt: new Date().toISOString() }
+  saveJsonFile(VIOLATIONS_FILE, playerViolations)
+  createAlert('violation', 'Нарушение ' + count + '/5: ' + safeName, cleanChat(reason), safeName)
+  notifyAdmin(safeName + ': нарушение ' + count + ' из 5. Причина: ' + reason)
+  if (count >= 5) {
+    playerViolations[key].count = 0
+    playerViolations[key].updatedAt = new Date().toISOString()
+    saveJsonFile(VIOLATIONS_FILE, playerViolations)
+    applyTemporaryBan(safeName, 'Последи за поведением. Ты можешь зайти через 30 минут.')
+  }
+}
+function restoreTemporaryBans () {
+  for (const ban of Object.values(temporaryBans)) {
+    if (!ban || !ban.username || !Number.isFinite(Number(ban.expiresAt))) continue
+    if (ban.expiresAt <= Date.now()) {
+      if (bot && state === 'online') bot.chat('/pardon ' + ban.username)
+      delete temporaryBans[ban.username.toLowerCase()]
+    } else {
+      scheduleUnban(ban.username, Number(ban.expiresAt))
+      if (bot && state === 'online') bot.chat('/ban ' + ban.username + ' ' + (ban.reason || 'Последи за поведением.'))
+    }
+  }
+  saveJsonFile(TEMP_BANS_FILE, temporaryBans)
 }
 const EMPTY_SERVER_EXIT_MS = 20 * 60 * 1000
 const ADMIN_TRAIL_FILE = '/data/dimonix-location-history.json'
@@ -222,6 +307,7 @@ function startPlayerMonitor () {
         if (now - lastAlert >= 60000) {
           alertCooldowns.set(name, now)
           const details = 'Необычное перемещение: ' + distance.toFixed(1) + ' блока за ' + seconds.toFixed(1) + ' с. Возможны телепорт, транспорт или лаг; это не доказательство нарушения.'
+          recordViolation(name, details)
           createAlert('movement', 'Игрок ' + name, details, name)
           notifyAdmin(name + ': ' + details)
           console.log('[Guardian] movement signal for ' + name + ': ' + distance.toFixed(1) + ' blocks')
@@ -447,6 +533,7 @@ function connect () {
       idleShutdown = false
       console.log('[Guardian] spawned in world')
       startPlayerMonitor()
+      restoreTemporaryBans()
       saveAdminPosition()
       if (adminTrailTimer) clearInterval(adminTrailTimer)
       adminTrailTimer = setInterval(saveAdminPosition, 15000)
@@ -462,6 +549,12 @@ function connect () {
 
     bot.on('playerJoined', player => {
       if (player.username) lastKnownGamemodes.set(player.username.toLowerCase(), Number(player.gamemode))
+      const existingBan = player.username ? temporaryBans[player.username.toLowerCase()] : null
+      if (existingBan && existingBan.expiresAt > Date.now()) {
+        bot.chat('/ban ' + player.username + ' ' + (existingBan.reason || 'Последи за поведением.'))
+        bot.chat('/kick ' + player.username + ' Ты временно заблокирован. Попробуй зайти через 30 минут.')
+        return
+      }
       if (player.username && player.username !== bot.username) {
         console.log('[Guardian] player joined: ' + player.username)
         if (!isTemporarilyIgnored(player.username) && player.username.toLowerCase() !== config.adminName.toLowerCase()) {
