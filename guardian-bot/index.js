@@ -21,6 +21,7 @@ let busy = false
 const observedPlayers = new Map()
 const alertCooldowns = new Map()
 let monitorTimer = null
+let adminTrailTimer = null
 let idleTimer = null
 let noPlayersSince = null
 let idleShutdown = false
@@ -35,6 +36,30 @@ try {
   console.error('[Guardian] could not restore player review room:', error.message)
 }
 const EMPTY_SERVER_EXIT_MS = 20 * 60 * 1000
+const ADMIN_TRAIL_FILE = '/data/dimonix-location-history.json'
+let adminTrail = []
+try { if (fs.existsSync(ADMIN_TRAIL_FILE)) adminTrail = JSON.parse(fs.readFileSync(ADMIN_TRAIL_FILE, 'utf8')).slice(-5000) } catch (error) { console.error('[Guardian] trail restore failed:', error.message) }
+function saveAdminPosition () {
+  const player = bot?.players?.[config.adminName]
+  if (!player?.entity) return
+  const p = player.entity.position
+  const point = { x: Math.floor(p.x), y: Math.floor(p.y), z: Math.floor(p.z), dimension: bot.game?.dimension || 'unknown', at: Date.now() }
+  const last = adminTrail[adminTrail.length - 1]
+  if (last && last.dimension === point.dimension && Math.abs(last.x-point.x)+Math.abs(last.y-point.y)+Math.abs(last.z-point.z) < 8 && Date.now()-last.at < 60000) return
+  adminTrail.push(point)
+  if (adminTrail.length > 5000) adminTrail = adminTrail.slice(-5000)
+  try { fs.mkdirSync('/data', { recursive: true }); fs.writeFileSync(ADMIN_TRAIL_FILE + '.tmp', JSON.stringify(adminTrail)); fs.renameSync(ADMIN_TRAIL_FILE + '.tmp', ADMIN_TRAIL_FILE) } catch (error) { console.error('[Guardian] trail save failed:', error.message) }
+}
+function searchNearbyHouseClues () {
+  if (!bot?.entity) return []
+  const pattern = /chest|barrel|furnace|smoker|blast_furnace|crafting_table|bed|door|trapdoor|ender_chest|lectern|anvil|brewing_stand|bell|composter/i
+  try {
+    return bot.findBlocks({ matching: block => pattern.test(block.name), maxDistance: 128, count: 60 }).slice(0, 20).map(pos => {
+      const block = bot.blockAt(pos)
+      return block ? { block: block.name, x: pos.x, y: pos.y, z: pos.z } : null
+    }).filter(Boolean)
+  } catch (error) { console.error('[Guardian] house scan failed:', error.message); return [] }
+}
 
 function notifyAdmin (message) {
   if (!bot || !bot.player) return
@@ -171,6 +196,10 @@ function connect () {
       idleShutdown = false
       console.log('[Guardian] spawned in world')
       startPlayerMonitor()
+      saveAdminPosition()
+      if (adminTrailTimer) clearInterval(adminTrailTimer)
+      adminTrailTimer = setInterval(saveAdminPosition, 15000)
+      if (adminTrailTimer.unref) adminTrailTimer.unref()
       // The server owner has explicitly granted this bot administrator permissions.
       // Use that permission only for the bot's own spectator mode; never moderate players automatically.
       setTimeout(() => {
@@ -233,6 +262,17 @@ function connect () {
         }
         console.log('[Guardian] player review room saved permanently:', JSON.stringify(savedPlayerRoom))
         bot.chat('Комната проверки сохранена постоянно: ' + savedPlayerRoom.x + ' ' + savedPlayerRoom.y + ' ' + savedPlayerRoom.z + '. Guardian запомнит её после перезапуска.')
+        return
+      }
+      if (/^Ai-Pong\\s+find\\s+my\\s+house$/i.test(text)) {
+        if (username.toLowerCase() !== config.adminName.toLowerCase()) { bot.chat('Поиск доступен только администратору.'); return }
+        const clues = searchNearbyHouseClues()
+        const recent = adminTrail.slice(-10)
+        const clueText = clues.slice(0, 10).map(v => v.block + ' ' + v.x + ' ' + v.y + ' ' + v.z).join('; ')
+        const trailText = recent.map(v => v.x + ' ' + v.y + ' ' + v.z).join('; ')
+        if (!clues.length && !recent.length) { bot.chat('Пока нет данных. Guardian начнёт сохранять твои координаты, когда увидит тебя.'); return }
+        const answer = await askChatly('Помоги найти дом в Minecraft. Не выдумывай координаты. Блоки рядом: ' + (clueText || 'не найдены') + '. История последних позиций: ' + (trailText || 'пока пусто') + '. Дай осторожную подсказку, какие координаты проверить.', username)
+        bot.chat(cleanChat(answer))
         return
       }
       if (/^Ai-Pong$/i.test(text)) {
