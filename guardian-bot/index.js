@@ -114,6 +114,7 @@ function connect () {
       lastError = 'kicked: ' + cleanChat(typeof reason === 'string' ? reason : JSON.stringify(reason))
       console.error('[Guardian]', lastError)
       state = 'offline'
+      scheduleReconnect()
     })
     bot.on('error', error => {
       lastError = error.message
