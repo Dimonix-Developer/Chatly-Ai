@@ -132,13 +132,52 @@ function startPlayerMonitor () {
   if (monitorTimer.unref) monitorTimer.unref()
 }
 
+const crypto = require('node:crypto')
+function sendControlJson (res, status, value) {
+  res.writeHead(status, { 'content-type': 'application/json', 'cache-control': 'no-store' })
+  res.end(JSON.stringify(value))
+}
+function controlAuthorized (req) {
+  const expected = process.env.GUARDIAN_CONTROL_TOKEN || ''
+  const supplied = String(req.headers.authorization || '').replace(/^Bearer\\s+/i, '')
+  if (expected.length < 32 || supplied.length !== expected.length) return false
+  return crypto.timingSafeEqual(Buffer.from(supplied), Buffer.from(expected))
+}
 const server = http.createServer((req, res) => {
   if (req.url === '/health') {
     res.writeHead(200, { 'content-type': 'application/json' })
     return res.end(JSON.stringify({ service: 'Chatly_Guardian', state, minecraft: config.host, username: config.username, lastError }))
   }
+  if (req.url === '/api/control/status' || req.url === '/api/control/monitoring') {
+    if (!process.env.GUARDIAN_CONTROL_TOKEN) return sendControlJson(res, 503, { error: 'Control API is not configured' })
+    if (!controlAuthorized(req)) return sendControlJson(res, 401, { error: 'Unauthorized' })
+    if (req.method === 'GET' && req.url === '/api/control/status') {
+      return sendControlJson(res, 200, { service: 'Chatly_Guardian', state, monitoring: watchPlayersEnabled, username: config.username, lastError })
+    }
+    if (req.method === 'POST' && req.url === '/api/control/monitoring') {
+      let raw = ''
+      req.on('data', chunk => {
+        raw += chunk
+        if (raw.length > 1024) req.destroy()
+      })
+      req.on('end', () => {
+        try {
+          const body = JSON.parse(raw || '{}')
+          if (typeof body.enabled !== 'boolean') return sendControlJson(res, 400, { error: 'enabled must be boolean' })
+          watchPlayersEnabled = body.enabled
+          if (!watchPlayersEnabled) observedPlayers.clear()
+          console.log('[Guardian] monitoring changed through control app: ' + (watchPlayersEnabled ? 'enabled' : 'disabled'))
+          return sendControlJson(res, 200, { monitoring: watchPlayersEnabled })
+        } catch (_) {
+          return sendControlJson(res, 400, { error: 'Invalid JSON body' })
+        }
+      })
+      return
+    }
+    return sendControlJson(res, 405, { error: 'Method not allowed' })
+  }
   res.writeHead(200, { 'content-type': 'text/plain; charset=utf-8' })
-  res.end('Chatly Guardian is running.\n')
+  res.end('Chatly Guardian is running.\\n')
 })
 server.listen(process.env.PORT || 3000, '0.0.0.0')
 
