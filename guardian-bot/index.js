@@ -73,7 +73,7 @@ function handlePlayerGamemodeChange (player) {
   const modeName = 'творческий режим'
   const room = savedPlayerRoom
   if (!room || !Number.isFinite(Number(room.x)) || !Number.isFinite(Number(room.y)) || !Number.isFinite(Number(room.z))) {
-    createAlert('creative_mode', 'Игрок ' + name + ' включил творческий режим', 'Комната проверки не сохранена. Автоматическое перемещение не выполнено.')
+    createAlert('creative_mode', 'Игрок ' + name + ' включил творческий режим', 'Комната проверки не сохранена. Автоматическое перемещение не выполнено.', name)
     notifyAdmin('Внимание: ' + name + ' включил ' + modeName + ', но комната проверки не сохранена.')
     return
   }
@@ -87,7 +87,7 @@ function handlePlayerGamemodeChange (player) {
   const safeName = name.replace(/[^A-Za-z0-9_]/g, '')
   if (!safeName) return
   const command = '/execute in ' + dimension + ' run tp ' + safeName + ' ' + Number(room.x) + ' ' + Number(room.y) + ' ' + Number(room.z)
-  createAlert('creative_mode', 'Игрок ' + name + ' включил творческий режим', 'Guardian отправил игрока в сохранённую комнату проверки.')
+  createAlert('creative_mode', 'Игрок ' + name + ' включил творческий режим', 'Guardian отправил игрока в сохранённую комнату проверки.', name)
   notifyAdmin('Игрок ' + name + ' включил ' + modeName + '. Отправляю его в комнату проверки.')
   try {
     bot.chat(command)
@@ -119,8 +119,8 @@ function saveAlerts () {
     fs.renameSync(ALERTS_FILE + '.tmp', ALERTS_FILE)
   } catch (error) { console.error('[Guardian] alert save failed:', error.message) }
 }
-function createAlert (type, title, details) {
-  const item = { id: crypto.randomUUID(), type, title: cleanChat(title), details: cleanChat(details), createdAt: new Date().toISOString(), decision: 'pending' }
+function createAlert (type, title, details, playerUsername = null) {
+  const item = { id: crypto.randomUUID(), type, title: cleanChat(title), details: cleanChat(details), playerUsername: playerUsername ? String(playerUsername) : null, createdAt: new Date().toISOString(), decision: 'pending' }
   guardianAlerts.push(item)
   if (guardianAlerts.length > 200) guardianAlerts = guardianAlerts.slice(-200)
   saveAlerts()
@@ -211,7 +211,7 @@ function startPlayerMonitor () {
         if (now - lastAlert >= 60000) {
           alertCooldowns.set(name, now)
           const details = 'Необычное перемещение: ' + distance.toFixed(1) + ' блока за ' + seconds.toFixed(1) + ' с. Возможны телепорт, транспорт или лаг; это не доказательство нарушения.'
-          createAlert('movement', 'Игрок ' + name, details)
+          createAlert('movement', 'Игрок ' + name, details, name)
           notifyAdmin(name + ': ' + details)
           console.log('[Guardian] movement signal for ' + name + ': ' + distance.toFixed(1) + ' blocks')
         }
@@ -271,17 +271,20 @@ const server = http.createServer((req, res) => {
             let homeTeleport = 'not_requested'
             if (decision === 'reject') {
               const home = savedHome
-              const adminName = String(config.adminName).replace(/[^A-Za-z0-9_]/g, '')
-              if (home && adminName && [home.x, home.y, home.z].every(value => Number.isFinite(Number(value)))) {
+              const targetName = String(alert.playerUsername || (alert.title.match(/(?:Игрок\\s+|: )([A-Za-z0-9_]{3,16})/i) || [])[1] || '')
+              const safeTarget = targetName.replace(/[^A-Za-z0-9_]/g, '')
+              if (home && safeTarget && [home.x, home.y, home.z].every(value => Number.isFinite(Number(value)))) {
                 const dimension = ({ overworld: 'minecraft:overworld', the_nether: 'minecraft:the_nether', the_end: 'minecraft:the_end' })[home.dimension] || 'minecraft:overworld'
-                if (bot && state === 'online') {
-                  bot.chat('/execute in ' + dimension + ' run tp ' + adminName + ' ' + Number(home.x) + ' ' + Number(home.y) + ' ' + Number(home.z))
-                  homeTeleport = 'requested'
-                } else {
+                if (bot && state === 'online' && bot.players?.[safeTarget]) {
+                  bot.chat('/execute in ' + dimension + ' run tp ' + safeTarget + ' ' + Number(home.x) + ' ' + Number(home.y) + ' ' + Number(home.z))
+                  homeTeleport = 'requested:' + safeTarget
+                } else if (!bot || state !== 'online') {
                   homeTeleport = 'bot_offline'
+                } else {
+                  homeTeleport = 'player_not_online:' + safeTarget
                 }
               } else {
-                homeTeleport = 'home_not_saved'
+                homeTeleport = !home ? 'home_not_saved' : 'player_name_missing'
               }
             }
             console.log('[Guardian] alert ' + id + ' marked ' + decision + '; home teleport: ' + homeTeleport)
@@ -436,7 +439,7 @@ function connect () {
       if (player.username && player.username !== bot.username) {
         console.log('[Guardian] player joined: ' + player.username)
         if (player.username.toLowerCase() !== config.adminName.toLowerCase()) {
-          createAlert('join', 'Игрок подключился: ' + player.username, 'Игрок вошёл на сервер Minecraft.')
+          createAlert('join', 'Игрок подключился: ' + player.username, 'Игрок вошёл на сервер Minecraft.', player.username)
           notifyAdmin('Игрок подключился: ' + player.username)
         }
       }
@@ -452,7 +455,7 @@ function connect () {
         console.log('[Guardian] player left: ' + player.username)
         observedPlayers.delete(player.username)
         if (player.username.toLowerCase() !== config.adminName.toLowerCase()) {
-          createAlert('leave', 'Игрок вышел: ' + player.username, 'Игрок покинул сервер Minecraft.')
+          createAlert('leave', 'Игрок вышел: ' + player.username, 'Игрок покинул сервер Minecraft.', player.username)
           notifyAdmin('Игрок вышел: ' + player.username)
         }
       }
