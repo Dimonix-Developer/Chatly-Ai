@@ -1534,7 +1534,7 @@ async function analyzeGuardianLogs() {
     });
     if(!response.ok)throw new Error("AI API HTTP "+response.status+": "+(await response.text()).slice(0,300));
     const data=await response.json(),raw=data.choices?.[0]?.message?.content||"";
-    const clean=raw.replace(/^\`\`\`(?:json)?/i,"").replace(/\`\`\`$/,"").trim();
+    const clean=raw.replace(/^```(?:json)?/i,"").replace(/```$/,"").trim();
     const parsed=JSON.parse(clean.slice(clean.indexOf("{"),clean.lastIndexOf("}")+1));
     const findings=Array.isArray(parsed.findings)?parsed.findings:[],notes=guardianNotes();let added=0;
     for(const f of findings){
