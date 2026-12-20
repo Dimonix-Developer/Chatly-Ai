@@ -384,11 +384,13 @@ const server = http.createServer((req, res) => {
                   temporarilyIgnoredPlayers.set(ignoreKey, ignoreUntil)
                   observedPlayers.delete(onlineTarget)
                   alertCooldowns.delete(onlineTarget)
-                  notifyAdmin('Игрок ' + onlineTarget + ' отправлен домой. На 1 минуту прекращаю наблюдение за ним.')
+                  bot.chat('/msg ' + onlineTarget + ' [Guardian] Я временно не слежу за тобой в течение 1 минуты. Через минуту наблюдение возобновится.')
+                  notifyAdmin('Игрок ' + onlineTarget + ' отправлен домой. Ему отправлено сообщение: наблюдение приостановлено на 1 минуту.')
                   const resumeTimer = setTimeout(() => {
                     if (temporarilyIgnoredPlayers.get(ignoreKey) === ignoreUntil) {
                       temporarilyIgnoredPlayers.delete(ignoreKey)
                       observedPlayers.delete(onlineTarget)
+                      if (bot && state === 'online' && bot.players && Object.keys(bot.players).some(name => name.toLowerCase() === ignoreKey)) bot.chat('/msg ' + onlineTarget + ' [Guardian] Минута прошла. Наблюдение за тобой снова включено.')
                       notifyAdmin('Минута прошла. Наблюдение за игроком ' + onlineTarget + ' снова включено.')
                     }
                   }, 60000)
