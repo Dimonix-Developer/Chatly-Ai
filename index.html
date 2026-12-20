@@ -166,6 +166,14 @@ button,input,textarea{font:inherit}button{cursor:pointer;color:inherit;border:0}
 .guardian-report input,.guardian-report select,.guardian-report textarea{width:100%;background:#141a1e;border:1px solid #344a49;border-radius:8px;padding:10px;color:var(--text);outline:none}
 .guardian-report textarea{resize:vertical;min-height:64px}
 .guardian-history{display:grid;gap:7px;margin-top:10px}
+.guardian-suspicions{margin:12px 0;padding:12px;border:1px solid #554b37;border-radius:11px;background:#28251d}
+.guardian-suspicion-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
+.guardian-suspicion-item{padding:10px;margin-top:8px;border-radius:9px;background:#1d2022;border:1px solid #49433a;font-size:11px;line-height:1.5}
+.guardian-suspicion-item strong{display:block;font-size:12px;margin-bottom:4px}
+.guardian-suspicion-meta{font-size:10px;color:#b9b2a1;margin-top:5px}
+.guardian-suspicion-item button{margin-top:8px;padding:7px 10px;border-radius:8px;background:#3c493f;color:#e5f3e8}
+.guardian-ai-tag{font-size:10px;padding:3px 7px;border-radius:20px;background:#4b3b20;color:#f6d79a}
+
 .guardian-event{padding:9px;border-radius:9px;background:#202a2d;border:1px solid #344a49;font-size:11px;line-height:1.45}
 .guardian-event strong{display:block;color:#e4eeeb;font-size:12px;margin-bottom:3px}
 .guardian-muted{color:#aab5b2;font-size:10px}
@@ -373,6 +381,11 @@ document.addEventListener("DOMContentLoaded",function(){
      <button id="guardianCopyAddress" type="button">⧉ Скопировать адрес</button>
     </div>
    </div>
+   <section class="guardian-suspicions" aria-labelledby="guardianSuspicionsTitle">
+    <div class="guardian-suspicion-head"><div class="guardian-title" id="guardianSuspicionsTitle">🔎 Подозрения от ИИ</div><span class="guardian-ai-tag" id="guardianSuspicionCount">0 записей</span></div>
+    <p class="guardian-copy">Здесь собраны все отмеченные подозрительные эпизоды. Это очередь для проверки администратором, а не доказательство читов: Chatly AI не наблюдает за игровым процессом напрямую.</p>
+    <div id="guardianSuspicionList" aria-live="polite"><div class="guardian-muted">Подозрений пока нет. Добавь наблюдение ниже.</div></div>
+   </section>
    <div class="guardian-report">
     <div class="guardian-title">📝 Заметка администратора</div>
     <p class="guardian-copy">Записывай подозрительные эпизоды для последующей проверки. Одна заметка или высокий ping не доказывают использование читов.</p>
@@ -1427,17 +1440,36 @@ function guardianNotes() {
   catch { return []; }
 }
 function renderGuardianNotes() {
-  const host=byId("guardianHistory");
-  if(!host) return;
-  host.replaceChildren();
+  const host=byId("guardianHistory"), suspicionHost=byId("guardianSuspicionList");
+  if(!host||!suspicionHost) return;
+  host.replaceChildren(); suspicionHost.replaceChildren();
   const notes=guardianNotes();
-  if(!notes.length){const empty=document.createElement("div");empty.className="guardian-muted";empty.textContent="Пока нет заметок.";host.append(empty);return;}
+  if(!notes.length){const empty=document.createElement("div");empty.className="guardian-muted";empty.textContent="Пока нет заметок.";host.append(empty);}
   notes.slice(0,12).forEach(note=>{
     const item=document.createElement("div");item.className="guardian-event";
     const title=document.createElement("strong");title.textContent=(note.player||"Игрок не указан")+" · "+(note.reason||"Наблюдение");
     const detail=document.createElement("div");detail.textContent=note.details||"Подробности не добавлены.";
     const time=document.createElement("div");time.className="guardian-muted";time.textContent=note.time||"Время неизвестно";
     item.append(title,detail,time);host.append(item);
+  });
+  const suspicions=notes.filter(n=>n.reason==="Подозрительное движение"||n.reason==="Возможное использование читов"||n.suspicion===true);
+  byId("guardianSuspicionCount").textContent=suspicions.length+" записей";
+  if(!suspicions.length){const empty=document.createElement("div");empty.className="guardian-muted";empty.textContent="Подозрений пока нет. Добавь наблюдение ниже.";suspicionHost.append(empty);}
+  suspicions.forEach(note=>{
+    const item=document.createElement("article");item.className="guardian-suspicion-item";
+    const title=document.createElement("strong");title.textContent=(note.player||"Игрок не указан")+" · "+(note.reason||"Подозрительная активность");
+    const detail=document.createElement("div");detail.textContent=note.details||"Нет дополнительных сведений.";
+    const meta=document.createElement("div");meta.className="guardian-suspicion-meta";meta.textContent=(note.time||"Время неизвестно")+" · Статус: "+(note.reviewed?"Проверено администратором":"Ожидает проверки");
+    item.append(title,detail,meta);
+    if(!note.reviewed){
+      const btn=document.createElement("button");btn.type="button";btn.textContent="Отметить проверенным";
+      btn.addEventListener("click",()=>{
+        const all=guardianNotes(),entry=all.find(n=>n.id===note.id);
+        if(entry){entry.reviewed=true;entry.reviewedAt=new Date().toLocaleString("ru-RU");localStorage.setItem(GUARDIAN_NOTES_KEY,JSON.stringify(all));renderGuardianNotes();}
+      });
+      item.append(btn);
+    }
+    suspicionHost.append(item);
   });
 }
 async function checkGuardianServer() {
@@ -1477,7 +1509,7 @@ byId("guardianSaveNote").addEventListener("click",()=>{
   const player=byId("guardianPlayer").value.trim(),details=byId("guardianDetails").value.trim();
   if(!player||!details){alert("Укажи ник игрока и подробности наблюдения.");return;}
   const notes=guardianNotes();
-  notes.unshift({player,reason:byId("guardianReason").value,details,time:new Date().toLocaleString("ru-RU")});
+  notes.unshift({id:Date.now().toString(36)+"-"+Math.random().toString(36).slice(2,8),player,reason:byId("guardianReason").value,details,time:new Date().toLocaleString("ru-RU"),reviewed:false});
   localStorage.setItem(GUARDIAN_NOTES_KEY,JSON.stringify(notes.slice(0,50)));
   byId("guardianPlayer").value="";byId("guardianDetails").value="";
   renderGuardianNotes();
