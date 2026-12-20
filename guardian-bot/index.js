@@ -28,6 +28,58 @@ let idleShutdown = false
 let manualShutdown = false
 let shutdownTimer = null
 const ROOM_FILE = process.env.GUARDIAN_ROOM_FILE || '/data/player-review-room.json'
+const TRUST_FILE = process.env.GUARDIAN_TRUST_FILE || '/data/guardian-trusted-players.json'
+let trustedPlayers = new Set([config.adminName.toLowerCase()])
+try {
+  if (fs.existsSync(TRUST_FILE)) {
+    const saved = JSON.parse(fs.readFileSync(TRUST_FILE, 'utf8'))
+    if (Array.isArray(saved)) for (const name of saved) if (typeof name === 'string') trustedPlayers.add(name.toLowerCase())
+  }
+} catch (error) { console.error('[Guardian] trusted players restore failed:', error.message) }
+function saveTrustedPlayers () {
+  try {
+    fs.mkdirSync(path.dirname(TRUST_FILE), { recursive: true })
+    const names = [...trustedPlayers].filter(name => name !== config.adminName.toLowerCase())
+    fs.writeFileSync(TRUST_FILE + '.tmp', JSON.stringify(names, null, 2), 'utf8')
+    fs.renameSync(TRUST_FILE + '.tmp', TRUST_FILE)
+  } catch (error) { console.error('[Guardian] trusted players save failed:', error.message) }
+}
+const lastKnownGamemodes = new Map()
+const creativeActionCooldowns = new Map()
+function handlePlayerGamemodeChange (player) {
+  if (!player?.username || player.username === bot?.username) return
+  const name = player.username
+  const key = name.toLowerCase()
+  const currentMode = Number(player.gamemode)
+  const previousMode = lastKnownGamemodes.get(key)
+  lastKnownGamemodes.set(key, currentMode)
+  if (previousMode === undefined || previousMode === currentMode || currentMode !== 1) return
+  if (trustedPlayers.has(key)) return
+  const now = Date.now()
+  if (now - (creativeActionCooldowns.get(key) || 0) < 60000) return
+  creativeActionCooldowns.set(key, now)
+  const modeName = 'творческий режим'
+  const room = savedPlayerRoom
+  if (!room || !Number.isFinite(Number(room.x)) || !Number.isFinite(Number(room.y)) || !Number.isFinite(Number(room.z))) {
+    createAlert('creative_mode', 'Игрок ' + name + ' включил творческий режим', 'Комната проверки не сохранена. Автоматическое перемещение не выполнено.')
+    notifyAdmin('Внимание: ' + name + ' включил ' + modeName + ', но комната проверки не сохранена.')
+    return
+  }
+  const dimension = ({ overworld: 'minecraft:overworld', the_nether: 'minecraft:the_nether', the_end: 'minecraft:the_end' })[room.dimension] || 'minecraft:overworld'
+  const safeName = name.replace(/[^A-Za-z0-9_]/g, '')
+  if (!safeName) return
+  const command = '/execute in ' + dimension + ' run tp ' + safeName + ' ' + Number(room.x) + ' ' + Number(room.y) + ' ' + Number(room.z)
+  createAlert('creative_mode', 'Игрок ' + name + ' включил творческий режим', 'Guardian отправил игрока в сохранённую комнату проверки.')
+  notifyAdmin('Игрок ' + name + ' включил ' + modeName + '. Отправляю его в комнату проверки.')
+  try {
+    bot.chat(command)
+    console.log('[Guardian] review-room teleport requested for ' + name + ' after creative mode change')
+  } catch (error) {
+    createAlert('creative_mode_error', 'Не удалось переместить ' + name, cleanChat(error.message))
+    console.error('[Guardian] review-room teleport failed:', error)
+  }
+}
+
 let savedPlayerRoom = null
 try {
   if (fs.existsSync(ROOM_FILE)) {
@@ -346,6 +398,7 @@ function connect () {
     })
 
     bot.on('playerJoined', player => {
+      if (player.username) lastKnownGamemodes.set(player.username.toLowerCase(), Number(player.gamemode))
       if (player.username && player.username !== bot.username) {
         console.log('[Guardian] player joined: ' + player.username)
         if (player.username.toLowerCase() !== config.adminName.toLowerCase()) {
@@ -355,7 +408,12 @@ function connect () {
       }
     })
 
+    bot.on('playerUpdated', player => {
+      handlePlayerGamemodeChange(player)
+    })
+
     bot.on('playerLeft', player => {
+      if (player.username) lastKnownGamemodes.delete(player.username.toLowerCase())
       if (player.username && player.username !== bot.username) {
         console.log('[Guardian] player left: ' + player.username)
         observedPlayers.delete(player.username)
@@ -482,6 +540,27 @@ function connect () {
         observedPlayers.clear()
         bot.chat('Наблюдение за перемещениями выключено.')
         console.log('[Guardian] player movement monitoring disabled')
+        return
+      }
+      const trustMatch = text.match(/^Ai-Pong\s+(trust|untrust)\s+([A-Za-z0-9_]{3,16})$/i)
+      if (trustMatch) {
+        if (username.toLowerCase() !== config.adminName.toLowerCase()) { bot.chat('Эта команда доступна только администратору.'); return }
+        const target = trustMatch[2].toLowerCase()
+        if (target === config.adminName.toLowerCase() || target === bot.username.toLowerCase()) { bot.chat('Этот аккаунт уже защищён.'); return }
+        if (trustMatch[1].toLowerCase() === 'trust') {
+          trustedPlayers.add(target)
+          saveTrustedPlayers()
+          bot.chat(target + ' добавлен в список доверенных.')
+        } else {
+          trustedPlayers.delete(target)
+          saveTrustedPlayers()
+          bot.chat(target + ' удалён из списка доверенных.')
+        }
+        return
+      }
+      if (/^Ai-Pong\s+trusted\s+list$/i.test(text)) {
+        if (username.toLowerCase() !== config.adminName.toLowerCase()) { bot.chat('Эта команда доступна только администратору.'); return }
+        bot.chat('Доверенные: ' + [...trustedPlayers].join(', '))
         return
       }
       if (/^Ai-Pong\s+setblockroom-players$/i.test(text)) {
