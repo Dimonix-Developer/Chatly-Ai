@@ -37,6 +37,26 @@ try {
 } catch (error) {
   console.error('[Guardian] could not restore player review room:', error.message)
 }
+const ALERTS_FILE = process.env.GUARDIAN_ALERTS_FILE || '/data/guardian-alerts.json'
+let guardianAlerts = []
+try {
+  if (fs.existsSync(ALERTS_FILE)) guardianAlerts = JSON.parse(fs.readFileSync(ALERTS_FILE, 'utf8')).slice(-200)
+} catch (error) { console.error('[Guardian] alert restore failed:', error.message) }
+function saveAlerts () {
+  try {
+    fs.mkdirSync(path.dirname(ALERTS_FILE), { recursive: true })
+    fs.writeFileSync(ALERTS_FILE + '.tmp', JSON.stringify(guardianAlerts, null, 2), 'utf8')
+    fs.renameSync(ALERTS_FILE + '.tmp', ALERTS_FILE)
+  } catch (error) { console.error('[Guardian] alert save failed:', error.message) }
+}
+function createAlert (type, title, details) {
+  const item = { id: crypto.randomUUID(), type, title: cleanChat(title), details: cleanChat(details), createdAt: new Date().toISOString(), decision: 'pending' }
+  guardianAlerts.push(item)
+  if (guardianAlerts.length > 200) guardianAlerts = guardianAlerts.slice(-200)
+  saveAlerts()
+  console.log('[Guardian] app alert created:', item.id, item.title)
+  return item
+}
 const EMPTY_SERVER_EXIT_MS = 20 * 60 * 1000
 const ADMIN_TRAIL_FILE = '/data/dimonix-location-history.json'
 const HOME_FILE = '/data/dimonix-home.json'
@@ -120,7 +140,9 @@ function startPlayerMonitor () {
         const lastAlert = alertCooldowns.get(name) || 0
         if (now - lastAlert >= 60000) {
           alertCooldowns.set(name, now)
-          notifyAdmin(name + ': необычно большое перемещение (' + distance.toFixed(1) + ' блока за ' + seconds.toFixed(1) + ' с). Проверь вручную; возможны телепорт, транспорт или лаг.')
+          const details = 'Необычное перемещение: ' + distance.toFixed(1) + ' блока за ' + seconds.toFixed(1) + ' с. Возможны телепорт, транспорт или лаг; это не доказательство нарушения.'
+          createAlert('movement', 'Игрок ' + name, details)
+          notifyAdmin(name + ': ' + details)
           console.log('[Guardian] movement signal for ' + name + ': ' + distance.toFixed(1) + ' blocks')
         }
       }
@@ -154,6 +176,9 @@ const server = http.createServer((req, res) => {
     if (req.method === 'GET' && req.url === '/api/control/status') {
       return sendControlJson(res, 200, { service: 'Chatly_Guardian', state, monitoring: watchPlayersEnabled, username: config.username, lastError, paused: manualShutdown })
     }
+    if (req.method === 'GET' && req.url === '/api/control/alerts') {
+      return sendControlJson(res, 200, { alerts: guardianAlerts.slice().reverse() })
+    }
     if (req.method === 'POST') {
       let raw = ''
       req.on('data', chunk => {
@@ -163,6 +188,19 @@ const server = http.createServer((req, res) => {
       req.on('end', () => {
         try {
           const body = JSON.parse(raw || '{}')
+          if (req.url === '/api/control/alerts/decision') {
+            const id = String(body.id || '')
+            const decision = String(body.decision || '')
+            if (!id || !['accept', 'reject'].includes(decision)) return sendControlJson(res, 400, { error: 'id and decision accept/reject required' })
+            const alert = guardianAlerts.find(item => item.id === id)
+            if (!alert) return sendControlJson(res, 404, { error: 'Alert not found' })
+            if (alert.decision !== 'pending') return sendControlJson(res, 409, { error: 'Alert already reviewed' })
+            alert.decision = decision
+            alert.reviewedAt = new Date().toISOString()
+            saveAlerts()
+            console.log('[Guardian] alert ' + id + ' marked ' + decision)
+            return sendControlJson(res, 200, { success: true, alert })
+          }
           if (req.url === '/api/control/monitoring') {
             if (typeof body.enabled !== 'boolean') return sendControlJson(res, 400, { error: 'enabled must be boolean' })
             watchPlayersEnabled = body.enabled
@@ -311,6 +349,7 @@ function connect () {
       if (player.username && player.username !== bot.username) {
         console.log('[Guardian] player joined: ' + player.username)
         if (player.username.toLowerCase() !== config.adminName.toLowerCase()) {
+          createAlert('join', 'Игрок подключился: ' + player.username, 'Игрок вошёл на сервер Minecraft.')
           notifyAdmin('Игрок подключился: ' + player.username)
         }
       }
@@ -321,6 +360,7 @@ function connect () {
         console.log('[Guardian] player left: ' + player.username)
         observedPlayers.delete(player.username)
         if (player.username.toLowerCase() !== config.adminName.toLowerCase()) {
+          createAlert('leave', 'Игрок вышел: ' + player.username, 'Игрок покинул сервер Minecraft.')
           notifyAdmin('Игрок вышел: ' + player.username)
         }
       }
