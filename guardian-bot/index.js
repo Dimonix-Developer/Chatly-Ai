@@ -722,7 +722,7 @@ function connect () {
         console.log('[Guardian] player movement monitoring disabled')
         return
       }
-      const unbanMatch = text.match(/^Ai-Pong\\s+unban\\s+player\\s+([A-Za-z0-9_]{3,16})$/i)
+      const unbanMatch = text.match(/^Ai-Pong\s+unban\s+player\s+([A-Za-z0-9_]{3,16})$/i)
       if (unbanMatch) {
         if (username.toLowerCase() !== config.adminName.toLowerCase()) { bot.chat('Эта команда доступна только администратору.'); return }
         const targetName = unbanMatch[1]
