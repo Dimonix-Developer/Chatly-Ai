@@ -704,6 +704,28 @@ function connect () {
         console.log('[Guardian] player movement monitoring disabled')
         return
       }
+      const unbanMatch = text.match(/^Ai-Pong\\s+unban\\s+player\\s+([A-Za-z0-9_]{3,16})$/i)
+      if (unbanMatch) {
+        if (username.toLowerCase() !== config.adminName.toLowerCase()) { bot.chat('Эта команда доступна только администратору.'); return }
+        const targetName = unbanMatch[1]
+        const targetKey = targetName.toLowerCase()
+        const activeBan = temporaryBans[targetKey]
+        if (!activeBan) {
+          bot.chat('Игрок ' + targetName + ' не найден в списке временных банов. Если он заблокирован вручную, Guardian всё равно отправит команду разбана.')
+        }
+        bot.chat('/pardon ' + targetName)
+        if (temporaryBans[targetKey]) {
+          delete temporaryBans[targetKey]
+          saveJsonFile(TEMP_BANS_FILE, temporaryBans)
+        }
+        if (playerViolations[targetKey]) {
+          delete playerViolations[targetKey]
+          saveJsonFile(VIOLATIONS_FILE, playerViolations)
+        }
+        bot.chat('Игрок ' + targetName + ' разблокирован. Счётчик нарушений сброшен.')
+        notifyAdmin('Выполнен ручной разбан игрока ' + targetName + '.')
+        return
+      }
       const releaseMatch = text.match(/^Ai-Pong\\s+(?:unblock|release)\\s+([A-Za-z0-9_]{3,16})$/i)
       if (releaseMatch) {
         if (username.toLowerCase() !== config.adminName.toLowerCase()) { bot.chat('Эта команда доступна только администратору.'); return }
