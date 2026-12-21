@@ -19,6 +19,8 @@ let lastError = null
 let reconnectTimer = null
 let busy = false
 const observedPlayers = new Map()
+const afkPlayers = new Map()
+const AFK_TIMEOUT_MS = 5 * 60 * 1000
 const alertCooldowns = new Map()
 let monitorTimer = null
 let adminTrailTimer = null
@@ -276,6 +278,7 @@ function startPlayerMonitor () {
   if (monitorTimer) clearInterval(monitorTimer)
   if (idleTimer) clearInterval(idleTimer)
   observedPlayers.clear()
+  afkPlayers.clear()
   noPlayersSince = null
   monitorTimer = setInterval(() => {
     if (!bot || !bot.entity || !bot.players) return
@@ -293,6 +296,61 @@ function startPlayerMonitor () {
         return
       }
     }
+
+    // AFK enforcement is independent of the optional movement-watch mode.
+    // It applies to every real player, including administrators, and only kicks:
+    // it never creates or extends a ban.
+    for (const [name, player] of Object.entries(bot.players)) {
+      if (!name || name.toLowerCase() === bot.username.toLowerCase()) continue
+      const entity = player && player.entity
+      const pos = entity && entity.position
+      if (!pos) continue
+      const key = name.toLowerCase()
+      const current = {
+        x: Number(pos.x), y: Number(pos.y), z: Number(pos.z),
+        yaw: Number(entity.yaw || 0), pitch: Number(entity.pitch || 0)
+      }
+      let afk = afkPlayers.get(key)
+      if (!afk) {
+        afk = { ...current, lastActiveAt: now, kickIssued: false, username: name }
+        afkPlayers.set(key, afk)
+        continue
+      }
+      const dx = current.x - afk.x
+      const dy = current.y - afk.y
+      const dz = current.z - afk.z
+      const distance = Math.sqrt(dx * dx + dy * dy + dz * dz)
+      const turned = Math.abs(current.yaw - afk.yaw) > 0.015 || Math.abs(current.pitch - afk.pitch) > 0.015
+      if (distance >= 0.2 || turned) {
+        afk.x = current.x
+        afk.y = current.y
+        afk.z = current.z
+        afk.yaw = current.yaw
+        afk.pitch = current.pitch
+        afk.lastActiveAt = now
+        afk.kickIssued = false
+        continue
+      }
+      if (!afk.kickIssued && now - afk.lastActiveAt >= AFK_TIMEOUT_MS) {
+        afk.kickIssued = true
+        const safeName = name.replace(/[^A-Za-z0-9_]/g, '')
+        if (!safeName) continue
+        const reason = 'Ты был AFK 5 минут. Это не бан — можешь зайти снова.'
+        try {
+          bot.chat('/kick ' + safeName + ' ' + reason)
+          createAlert('afk_kick', 'Игрок ' + safeName + ' отключён за AFK', 'Без бана: игрок может сразу подключиться снова.', safeName)
+          notifyAdmin('Игрок ' + safeName + ' отключён за 5 минут AFK. Бана нет.')
+          console.log('[Guardian] AFK kick requested for ' + safeName)
+        } catch (error) {
+          afk.kickIssued = false
+          console.error('[Guardian] AFK kick failed for ' + safeName + ':', error.message)
+        }
+      }
+    }
+    for (const key of afkPlayers.keys()) {
+      if (!Object.keys(bot.players).some(name => name.toLowerCase() === key)) afkPlayers.delete(key)
+    }
+
     if (!watchPlayersEnabled) return
     for (const [name, player] of Object.entries(bot.players)) {
       if (!name || name === bot.username || name.toLowerCase() === config.adminName.toLowerCase()) continue
@@ -609,6 +667,8 @@ function connect () {
 
     bot.on('chat', async (username, message) => {
       if (username === bot.username) return
+      const afkState = afkPlayers.get(String(username || '').toLowerCase())
+      if (afkState) afkState.lastActiveAt = Date.now()
       const text = String(message || '').trim()
       if (/^Ai-Pong\\s+shutdown\\s+now$/i.test(text)) {
         if (username.toLowerCase() !== config.adminName.toLowerCase()) {
