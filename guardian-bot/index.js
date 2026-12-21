@@ -784,7 +784,7 @@ function connect () {
         console.log('[Guardian] saved home:', JSON.stringify(savedHome))
         return
       }
-      if (/^Ai-Pong\s+where\s+is\s+my\s+house\\??$/i.test(text)) {
+      if (/^Ai-Pong\s+where\s+is\s+my\s+house\??$/i.test(text)) {
         if (username.toLowerCase() !== config.adminName.toLowerCase()) { bot.chat('Эта команда доступна только администратору.'); return }
         if (!savedHome) { bot.chat('Дом ещё не сохранён. Встань внутри него и напиши: Ai-Pong remember my house'); return }
         bot.chat('Твой сохранённый дом: ' + savedHome.x + ' ' + savedHome.y + ' ' + savedHome.z + ' (' + savedHome.dimension + ').')
