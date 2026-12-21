@@ -618,17 +618,36 @@ async function connect () {
     // Aternos Java servers publish the live backend host and port through SRV.
     // The .aternos.me A record plus a fixed port can point at a stale backend.
     let endpoint = { host: config.host, port: config.port }
+    const srvName = '_minecraft._tcp.' + config.host
+    let records = []
     try {
-      const records = await dns.resolveSrv('_minecraft._tcp.' + config.host)
-      if (records.length) {
-        records.sort((a, b) => a.priority - b.priority || b.weight - a.weight)
-        endpoint = { host: records[0].name.replace(/\.$/, ''), port: records[0].port }
-        console.log('[Guardian] resolved Minecraft SRV endpoint: ' + endpoint.host + ':' + endpoint.port)
-      } else {
-        console.log('[Guardian] no Minecraft SRV record; using configured host and port')
+      // Prefer DNS-over-HTTPS because Railway's container DNS can return
+      // intermittent SERVFAIL/TIMEOUT for external SRV records.
+      const response = await fetch('https://cloudflare-dns.com/dns-query?name=' + encodeURIComponent(srvName) + '&type=SRV', {
+        headers: { accept: 'application/dns-json' },
+        signal: AbortSignal.timeout(5000)
+      })
+      if (!response.ok) throw new Error('Cloudflare DNS HTTP ' + response.status)
+      const data = await response.json()
+      records = (data.Answer || []).filter(answer => answer.type === 33).map(answer => {
+        const parts = String(answer.data || '').trim().split(/\\s+/)
+        return { priority: Number(parts[0]), weight: Number(parts[1]), port: Number(parts[2]), name: String(parts[3] || '').replace(/\\.$/, '') }
+      }).filter(record => record.name && Number.isInteger(record.port) && record.port > 0)
+      if (!records.length) throw new Error('No SRV answer from Cloudflare DNS')
+    } catch (httpsDnsError) {
+      console.warn('[Guardian] Cloudflare DoH SRV lookup failed: ' + httpsDnsError.message)
+      try {
+        records = await dns.resolveSrv(srvName)
+      } catch (nativeDnsError) {
+        console.warn('[Guardian] native SRV lookup failed: ' + nativeDnsError.message)
       }
-    } catch (srvError) {
-      console.warn('[Guardian] SRV lookup failed; using configured host and port: ' + srvError.message)
+    }
+    if (records.length) {
+      records.sort((a, b) => a.priority - b.priority || b.weight - a.weight)
+      endpoint = { host: records[0].name.replace(/\\.$/, ''), port: records[0].port }
+      console.log('[Guardian] resolved Minecraft SRV endpoint: ' + endpoint.host + ':' + endpoint.port)
+    } else {
+      console.warn('[Guardian] no SRV answer; using configured host and port')
     }
     bot = mineflayer.createBot({
       host: endpoint.host,
