@@ -547,9 +547,13 @@ function cleanChat (value) {
   return String(value || '').replace(/[\u0000-\u001f]/g, ' ').slice(0, 240)
 }
 
+const chatHistories = new Map()
 async function askChatly (question, player) {
+  const playerKey = String(player || 'unknown').toLowerCase()
   if (busy) return 'Я ещё обрабатываю предыдущий вопрос. Попробуй немного позже.'
   busy = true
+  const history = chatHistories.get(playerKey) || []
+  history.push({ role: 'user', content: String(question).slice(0, 500) })
   try {
     const response = await fetch(config.aiUrl, {
       method: 'POST',
@@ -557,11 +561,11 @@ async function askChatly (question, player) {
       body: JSON.stringify({
         model: config.aiModel,
         messages: [
-          { role: 'system', content: 'Ты Chatly Guardian — дружелюбный помощник на Minecraft-сервере. Отвечай по-русски кратко, безопасно и по теме Minecraft. Не утверждай, что можешь банить, телепортировать или видеть скрытые действия игроков. Если данных недостаточно, скажи об этом.' },
-          { role: 'user', content: 'Игрок ' + player + ' спрашивает в Minecraft: ' + question }
+          { role: 'system', content: 'Ты Chatly Guardian — дружелюбный собеседник и помощник на Minecraft-сервере. Общайся естественно, помни предыдущие сообщения этого игрока в текущем разговоре, отвечай по-русски кратко и доброжелательно. Можно обсуждать Minecraft и обычные темы. Не утверждай, что можешь банить, телепортировать или видеть скрытые действия игроков. Если данных недостаточно, скажи об этом.' },
+          ...history.slice(-12).map(item => ({ role: item.role, content: item.content }))
         ],
-        temperature: 0.6,
-        max_tokens: 120
+        temperature: 0.7,
+        max_tokens: 160
       }),
       signal: AbortSignal.timeout(20000)
     })
@@ -569,8 +573,12 @@ async function askChatly (question, player) {
     const data = await response.json()
     const answer = data.choices?.[0]?.message?.content
     if (!answer) throw new Error('Пустой ответ Chatly AI')
-    return cleanChat(answer)
+    const cleaned = cleanChat(answer)
+    history.push({ role: 'assistant', content: cleaned })
+    chatHistories.set(playerKey, history.slice(-12))
+    return cleaned
   } catch (error) {
+    history.pop()
     lastError = error.message
     return 'Сейчас Chatly AI недоступен. Попробуй позже.'
   } finally {
