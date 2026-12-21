@@ -1,6 +1,7 @@
 const http = require('node:http')
 const fs = require('node:fs')
 const path = require('node:path')
+const crypto = require('node:crypto')
 const mineflayer = require('mineflayer')
 
 const config = {
@@ -434,7 +435,7 @@ const server = http.createServer((req, res) => {
             let homeTeleport = 'not_requested'
             if (decision === 'reject') {
               const home = savedHome
-              const targetName = String(alert.playerUsername || (alert.title.match(/(?:Игрок\\s+|: )([A-Za-z0-9_]{3,16})/i) || [])[1] || '')
+              const targetName = String(alert.playerUsername || (alert.title.match(/(?:Игрок\s+|: )([A-Za-z0-9_]{3,16})/i) || [])[1] || '')
               const safeTarget = targetName.replace(/[^A-Za-z0-9_]/g, '')
               if (home && safeTarget && [home.x, home.y, home.z].every(value => Number.isFinite(Number(value)))) {
                 const dimension = ({ overworld: 'minecraft:overworld', the_nether: 'minecraft:the_nether', the_end: 'minecraft:the_end' })[home.dimension] || 'minecraft:overworld'
@@ -510,9 +511,17 @@ const server = http.createServer((req, res) => {
           }
           if (req.url === '/api/control/reconnect') {
             manualShutdown = false
+            idleShutdown = false
             if (shutdownTimer) { clearTimeout(shutdownTimer); shutdownTimer = null }
-            if (!bot) connect()
-            return sendControlJson(res, 200, { state: bot ? state : 'connecting' })
+            if (reconnectTimer) { clearTimeout(reconnectTimer); reconnectTimer = null }
+            const previousBot = bot
+            bot = null
+            state = 'connecting'
+            if (previousBot) {
+              try { previousBot.quit('Manual reconnect requested from control app') } catch (_) {}
+            }
+            setTimeout(() => { if (!bot) connect() }, previousBot ? 1000 : 0)
+            return sendControlJson(res, 200, { state: 'connecting' })
           }
           return sendControlJson(res, 404, { error: 'Unknown control action' })
         } catch (_) {
@@ -524,7 +533,7 @@ const server = http.createServer((req, res) => {
     return sendControlJson(res, 405, { error: 'Method not allowed' })
   }
   res.writeHead(200, { 'content-type': 'text/plain; charset=utf-8' })
-  res.end('Chatly Guardian is running.\\n')
+  res.end('Chatly Guardian is running.\n')
 })
 const httpPort = Number(process.env.PORT || 3000)
 server.on('error', error => {
@@ -536,11 +545,11 @@ server.listen(httpPort, '0.0.0.0', () => {
 })
 
 function scheduleReconnect () {
-  if (manualShutdown || reconnectTimer) return
-  reconnectTimer = setTimeout(() => {
+  if (reconnectTimer) {
+    clearTimeout(reconnectTimer)
     reconnectTimer = null
-    connect()
-  }, 15000)
+  }
+  console.log('[Guardian] automatic reconnect disabled; use Ai-Pong reconnect or the control app')
 }
 
 function cleanChat (value) {
@@ -679,7 +688,7 @@ function connect () {
       const afkState = afkPlayers.get(String(username || '').toLowerCase())
       if (afkState) afkState.lastActiveAt = Date.now()
       const text = String(message || '').trim()
-      if (/^Ai-Pong\\s+shutdown\\s+now$/i.test(text)) {
+      if (/^Ai-Pong\s+shutdown\s+now$/i.test(text)) {
         if (username.toLowerCase() !== config.adminName.toLowerCase()) {
           bot.chat('Эта команда доступна только администратору.')
           return
@@ -695,7 +704,7 @@ function connect () {
         }, 500)
         return
       }
-      const shutdownFor = text.match(/^Ai-Pong\\s+shutdown\\s+for\\s+(\\d+)\\s+minutes?$/i)
+      const shutdownFor = text.match(/^Ai-Pong\s+shutdown\s+for\s+(\d+)\s+minutes?$/i)
       if (shutdownFor) {
         if (username.toLowerCase() !== config.adminName.toLowerCase()) {
           bot.chat('Эта команда доступна только администратору.')
@@ -724,21 +733,23 @@ function connect () {
         if (shutdownTimer.unref) shutdownTimer.unref()
         return
       }
-      if (/^Ai-Pong\\s+reconnect$/i.test(text)) {
+      if (/^Ai-Pong\s+reconnect$/i.test(text)) {
         if (username.toLowerCase() !== config.adminName.toLowerCase()) {
           bot.chat('Эта команда доступна только администратору.')
           return
         }
         manualShutdown = false
+        idleShutdown = false
         if (shutdownTimer) { clearTimeout(shutdownTimer); shutdownTimer = null }
-        bot.chat('Подключаюсь обратно...')
+        bot.chat('Переподключаюсь по команде администратора...')
         console.log('[Guardian] manual reconnect requested')
+        const previousBot = bot
+        bot = null
+        state = 'connecting'
         setTimeout(() => {
+          if (previousBot) { try { previousBot.quit('Reconnect requested') } catch (_) {} }
           if (!bot) connect()
-          else {
-            try { bot.quit('Reconnect requested') } catch (error) { connect() }
-          }
-        }, 500)
+        }, previousBot ? 1000 : 0)
         return
       }
       if (/^Ai-Pong\s+remember\s+my\s+house$/i.test(text)) {
@@ -835,7 +846,7 @@ function connect () {
         notifyAdmin('Выполнен ручной разбан игрока ' + targetName + '. Сообщение будет отправлено ему при входе.')
         return
       }
-      const releaseMatch = text.match(/^Ai-Pong\\s+(?:unblock|release)\\s+([A-Za-z0-9_]{3,16})$/i)
+      const releaseMatch = text.match(/^Ai-Pong\s+(?:unblock|release)\s+([A-Za-z0-9_]{3,16})$/i)
       if (releaseMatch) {
         if (username.toLowerCase() !== config.adminName.toLowerCase()) { bot.chat('Эта команда доступна только администратору.'); return }
         const targetName = releaseMatch[1]
