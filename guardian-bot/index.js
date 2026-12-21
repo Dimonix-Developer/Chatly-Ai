@@ -1,4 +1,5 @@
 const http = require('node:http')
+const dns = require('node:dns/promises')
 const fs = require('node:fs')
 const path = require('node:path')
 const mineflayer = require('mineflayer')
@@ -610,13 +611,28 @@ async function askChatly (question, player) {
   }
 }
 
-function connect () {
+async function connect () {
   state = 'connecting'
   lastError = null
   try {
+    // Aternos Java servers publish the live backend host and port through SRV.
+    // The .aternos.me A record plus a fixed port can point at a stale backend.
+    let endpoint = { host: config.host, port: config.port }
+    try {
+      const records = await dns.resolveSrv('_minecraft._tcp.' + config.host)
+      if (records.length) {
+        records.sort((a, b) => a.priority - b.priority || b.weight - a.weight)
+        endpoint = { host: records[0].name.replace(/\.$/, ''), port: records[0].port }
+        console.log('[Guardian] resolved Minecraft SRV endpoint: ' + endpoint.host + ':' + endpoint.port)
+      } else {
+        console.log('[Guardian] no Minecraft SRV record; using configured host and port')
+      }
+    } catch (srvError) {
+      console.warn('[Guardian] SRV lookup failed; using configured host and port: ' + srvError.message)
+    }
     bot = mineflayer.createBot({
-      host: config.host,
-      port: config.port,
+      host: endpoint.host,
+      port: endpoint.port,
       username: config.username,
       auth: 'offline',
       version: config.version,
