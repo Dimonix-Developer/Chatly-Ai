@@ -658,6 +658,7 @@ function connect () {
       if (player.username && player.username !== bot.username) {
         console.log('[Guardian] player left: ' + player.username)
         observedPlayers.delete(player.username)
+        afkPlayers.delete(player.username.toLowerCase())
         if (!isTemporarilyIgnored(player.username) && player.username.toLowerCase() !== config.adminName.toLowerCase()) {
           createAlert('leave', 'Игрок вышел: ' + player.username, 'Игрок покинул сервер Minecraft.', player.username)
           notifyAdmin('Игрок вышел: ' + player.username)
