@@ -17,6 +17,8 @@ let bot = null
 let state = 'starting'
 let lastError = null
 let reconnectTimer = null
+let reconnectAttempts = 0
+const MAX_RECONNECT_ATTEMPTS = 3
 let busy = false
 const observedPlayers = new Map()
 const afkPlayers = new Map()
@@ -509,6 +511,7 @@ const server = http.createServer((req, res) => {
             return sendControlJson(res, 200, { state: 'paused' })
           }
           if (req.url === '/api/control/reconnect') {
+            reconnectAttempts = 0
             manualShutdown = false
             idleShutdown = false
             if (shutdownTimer) { clearTimeout(shutdownTimer); shutdownTimer = null }
@@ -544,11 +547,24 @@ server.listen(httpPort, '0.0.0.0', () => {
 })
 
 function scheduleReconnect () {
-  if (reconnectTimer) {
-    clearTimeout(reconnectTimer)
-    reconnectTimer = null
+  // A small, bounded retry handles temporary Aternos DNS/network failures.
+  // This is not a keep-alive loop: after three failed attempts, stop and wait
+  // for an administrator to request another connection.
+  if (manualShutdown || idleShutdown || reconnectTimer) return
+  if (reconnectAttempts >= MAX_RECONNECT_ATTEMPTS) {
+    console.log('[Guardian] connection retries exhausted; use the control app or Ai-Pong reconnect')
+    state = 'offline'
+    return
   }
-  console.log('[Guardian] automatic reconnect disabled; use Ai-Pong reconnect or the control app')
+  reconnectAttempts += 1
+  const delay = reconnectAttempts * 15000
+  console.log('[Guardian] retry ' + reconnectAttempts + '/' + MAX_RECONNECT_ATTEMPTS + ' in ' + Math.round(delay / 1000) + 's')
+  reconnectTimer = setTimeout(() => {
+    reconnectTimer = null
+    if (manualShutdown || idleShutdown || bot) return
+    connect()
+  }, delay)
+  if (reconnectTimer.unref) reconnectTimer.unref()
 }
 
 function cleanChat (value) {
@@ -613,6 +629,7 @@ function connect () {
     })
 
     bot.once('spawn', () => {
+      reconnectAttempts = 0
       state = 'online'
       idleShutdown = false
       console.log('[Guardian] spawned in world')
@@ -737,6 +754,8 @@ function connect () {
           bot.chat('Эта команда доступна только администратору.')
           return
         }
+        reconnectAttempts = 0
+        if (reconnectTimer) { clearTimeout(reconnectTimer); reconnectTimer = null }
         manualShutdown = false
         idleShutdown = false
         if (shutdownTimer) { clearTimeout(shutdownTimer); shutdownTimer = null }
