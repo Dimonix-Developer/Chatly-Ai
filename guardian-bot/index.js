@@ -649,8 +649,27 @@ async function connect () {
     } else {
       console.warn('[Guardian] no SRV answer; using configured host and port')
     }
+    // Resolve the selected Aternos SRV target through Cloudflare DNS too.
+    // Rotate through returned IPv4 addresses on bounded reconnect attempts so
+    // a stale/unreachable cached address does not block every attempt.
+    let connectHost = endpoint.host
+    try {
+      const response = await fetch('https://cloudflare-dns.com/dns-query?name=' + encodeURIComponent(endpoint.host) + '&type=A', {
+        headers: { accept: 'application/dns-json' },
+        signal: AbortSignal.timeout(5000)
+      })
+      if (!response.ok) throw new Error('Cloudflare A lookup HTTP ' + response.status)
+      const data = await response.json()
+      const addresses = (data.Answer || []).filter(answer => answer.type === 1).map(answer => String(answer.data || '').trim()).filter(Boolean)
+      if (addresses.length) {
+        connectHost = addresses[reconnectAttempts % addresses.length]
+        console.log('[Guardian] Aternos IPv4 candidates: ' + addresses.join(', ') + '; trying ' + connectHost)
+      }
+    } catch (addressError) {
+      console.warn('[Guardian] direct IPv4 lookup unavailable; using hostname: ' + addressError.message)
+    }
     bot = mineflayer.createBot({
-      host: endpoint.host,
+      host: connectHost,
       port: endpoint.port,
       username: config.username,
       auth: 'offline',
