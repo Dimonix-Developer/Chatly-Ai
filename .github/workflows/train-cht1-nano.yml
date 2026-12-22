@@ -42,7 +42,8 @@ jobs:
       - name: Install PyTorch
         run: |
           python -m pip install --upgrade pip
-          python -m pip install torch
+          python -m pip install numpy
+          python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
       - name: Check dataset and model files
         working-directory: cht-1
         run: |
@@ -59,8 +60,20 @@ jobs:
       - name: Train original CHT-1 Nano
         working-directory: cht-1
         run: |
+          set -o pipefail
           STEPS="${{ github.event.inputs.steps || '600' }}"
           python train_nano.py --data training/cht1-seed.jsonl --steps "$STEPS" --batch-size 2 --out checkpoints/cht1-nano.pt 2>&1 | tee training.log
+          python - <<'PY'
+          from pathlib import Path
+          import torch
+          p = Path("checkpoints/cht1-nano.pt")
+          assert p.is_file(), "Checkpoint was not created"
+          assert p.stat().st_size > 100_000, f"Checkpoint suspiciously small: {p.stat().st_size} bytes"
+          data = torch.load(p, map_location="cpu", weights_only=False)
+          assert "model" in data and "steps" in data, "Checkpoint structure invalid"
+          assert data["steps"] >= 1, "No training steps completed"
+          print(f"Verified checkpoint: {p.stat().st_size} bytes; steps={data['steps']}")
+          PY
       - name: Upload checkpoint and training log
         uses: actions/upload-artifact@v4
         with:
