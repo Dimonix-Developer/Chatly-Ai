@@ -65,7 +65,7 @@ class Handler(BaseHTTPRequestHandler):
             with urlopen(req, timeout=180) as response:
                 data = response.read()
                 self.send_response(response.status)
-                self.send_header("Content-Type", "application/json; charset=utf-8")
+                self.send_header("Content-Type", response.headers.get("Content-Type", "application/json; charset=utf-8"))
                 self.send_header("Content-Length", str(len(data)))
                 self.end_headers()
                 self.wfile.write(data)
