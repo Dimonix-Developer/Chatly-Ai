@@ -1,0 +1,32 @@
+name: Publish CHT-1 weights
+
+on:
+  workflow_dispatch:
+
+permissions:
+  actions: read
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download verified training artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: cht1-nano-cpu-training
+          repository: Dimonix-Developer/Chatly-Ai
+          run-id: 51138948039
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: ./weights
+      - name: Validate checkpoint
+        run: |
+          test -s ./weights/checkpoints/cht1-nano.pt
+          test "$(stat -c%s ./weights/checkpoints/cht1-nano.pt)" -gt 1000000
+          ls -lh ./weights/checkpoints/cht1-nano.pt
+      - name: Publish public model asset
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release view cht1-nano-v1 >/dev/null 2>&1 || gh release create cht1-nano-v1 --title "CHT-1 Nano v1 weights" --notes "Experimental CHT-1 Nano checkpoint trained by the Chatly project."
+          gh release upload cht1-nano-v1 ./weights/checkpoints/cht1-nano.pt --clobber
