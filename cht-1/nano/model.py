@@ -119,6 +119,6 @@ class CHT1Nano(nn.Module):
             probs = F.softmax(logits, dim=-1)
             next_token = torch.multinomial(probs, num_samples=1)
             tokens = torch.cat((tokens, next_token), dim=1)
-            if next_token.item() == 1:  # EOS
+            if next_token.item() == 257:  # EOS token in the UTF-8 byte vocabulary
                 break
         return tokens
