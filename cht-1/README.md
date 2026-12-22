@@ -1,8 +1,17 @@
 # CHT-1 — Chatly Universal AI
 
-**Current stage: CHT-1 Gateway v0.1.0 (prototype).**
+**Current stage: CHT-1 Cloud v0.2.0 (hosted inference gateway).**
 
-CHT-1 is the Chatly model project: a universal assistant identity, behavior layer, and API contract. This first milestone is a local gateway around the existing llama.cpp-compatible model server. It is **not yet a newly trained neural-network checkpoint**. The gateway makes it possible to develop the CHT-1 API and assistant behavior before training or fine-tuning dedicated weights.
+CHT-1 is the Chatly model project: a universal assistant identity, behavior layer, and API contract. The Chatly AI interface now routes CHT-1 requests to the hosted Cloudflare Worker at `https://chatly-ai-cloud.dimasitokhov.workers.dev/v1`. The cloud runtime uses Cloudflare Workers AI with the Gemma model as its current base model, plus a CHT-1 identity and behavior layer. It is **not yet a newly trained neural-network checkpoint**.
+
+## Cloud setup
+
+- API base: `https://chatly-ai-cloud.dimasitokhov.workers.dev/v1`
+- Health: `GET /health` or `GET /v1/health`
+- Models: `GET /models` or `GET /v1/models`
+- Chat: `POST /chat/completions` or `POST /v1/chat/completions`
+- The Chatly AI website selects CHT-1 by default. The other model selector remains available under **Другие модели**.
+- Cloud inference does not depend on the user's PC being powered on.
 
 ## Local setup (Windows)
 
@@ -34,7 +43,7 @@ Example request body:
 
 - [x] CHT-1 identity and initial system behavior
 - [x] Local OpenAI-compatible gateway
-- [ ] Connect Chatly web UI to CHT-1 endpoint
+- [x] Connect Chatly web UI to hosted CHT-1 endpoint
 - [ ] Build evaluation prompts and a Russian-language test set
 - [ ] Select a permissively licensed base model and verify its license
 - [ ] Fine-tune adapters on curated, permitted examples
