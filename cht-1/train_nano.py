@@ -62,6 +62,7 @@ def main():
     random.seed(42)
     torch.manual_seed(42)
     device = "cuda" if torch.cuda.is_available() else "cpu"
+    torch.set_num_threads(min(4, torch.get_num_threads()))
     config = CHT1Config()
     dataset = ChatDataset(args.data, config.context_size)
     loader = DataLoader(dataset, batch_size=args.batch_size, shuffle=True)
