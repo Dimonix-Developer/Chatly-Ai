@@ -4,10 +4,12 @@ on:
   workflow_dispatch:
     inputs:
       steps:
-        description: Training steps
+        description: Training steps (small CPU-safe run)
         required: false
-        default: "1200"
+        default: "600"
   push:
+    branches:
+      - cht-1-lora-bootstrap
     paths:
       - "cht-1/nano/**"
       - "cht-1/train_nano.py"
@@ -17,10 +19,19 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: cht1-nano-training
+  cancel-in-progress: false
+
 jobs:
   train:
+    name: CPU training (from random initialization)
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
+    env:
+      OMP_NUM_THREADS: "2"
+      MKL_NUM_THREADS: "2"
+      PYTHONUNBUFFERED: "1"
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -30,16 +41,33 @@ jobs:
           python-version: "3.11"
           cache: pip
       - name: Install PyTorch
-        run: python -m pip install --upgrade pip torch
-      - name: Train from random initialization
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install torch
+      - name: Check dataset and model files
         working-directory: cht-1
         run: |
-          STEPS="${{ github.event.inputs.steps || '1200' }}"
-          python train_nano.py --data training/cht1-seed.jsonl --steps "$STEPS" --batch-size 4 --out checkpoints/cht1-nano.pt
-      - name: Upload trained checkpoint
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          p = Path("training/cht1-seed.jsonl")
+          rows = [json.loads(x) for x in p.read_text(encoding="utf-8").splitlines() if x.strip()]
+          assert rows, "Dataset is empty"
+          assert all(isinstance(x.get("messages"), list) and x["messages"] for x in rows), "Invalid chat record"
+          assert Path("nano/model.py").is_file(), "Model file is missing"
+          print(f"Validated {len(rows)} training conversations")
+          PY
+      - name: Train original CHT-1 Nano
+        working-directory: cht-1
+        run: |
+          STEPS="${{ github.event.inputs.steps || '600' }}"
+          python train_nano.py --data training/cht1-seed.jsonl --steps "$STEPS" --batch-size 2 --out checkpoints/cht1-nano.pt 2>&1 | tee training.log
+      - name: Upload checkpoint and training log
         uses: actions/upload-artifact@v4
         with:
-          name: cht1-nano-checkpoint
-          path: cht-1/checkpoints/cht1-nano.pt
+          name: cht1-nano-cpu-training
+          path: |
+            cht-1/checkpoints/cht1-nano.pt
+            cht-1/training.log
           if-no-files-found: error
           retention-days: 30
