@@ -63,7 +63,7 @@ def startup():
 
 def check_auth(authorization: str | None):
     if not API_KEY:
-        return
+        raise HTTPException(status_code=503, detail="Server API key is not configured")
     supplied = (authorization or "").removeprefix("Bearer ").strip()
     if supplied != API_KEY:
         raise HTTPException(status_code=401, detail="Invalid or missing API key")
