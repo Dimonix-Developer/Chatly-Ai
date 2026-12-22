@@ -1,7 +1,8 @@
 name: Publish CHT-1 weights
 
 on:
-  workflow_dispatch:
+  push:
+    branches: [cht-1-api-server]
 
 permissions:
   actions: read
