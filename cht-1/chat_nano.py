@@ -1,5 +1,8 @@
 """Interactive text generation from a trained CHT-1 Nano checkpoint."""
 import argparse
+import sys
+from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parent / "nano"))
 import torch
 from model import CHT1Config, CHT1Nano
 
