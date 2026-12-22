@@ -2,7 +2,13 @@
 import argparse
 import json
 import random
+import sys
 from pathlib import Path
+
+# Resolve the original CHT-1 Nano architecture module from cht-1/nano.
+ROOT = Path(__file__).resolve().parent
+sys.path.insert(0, str(ROOT / "nano"))
+
 import torch
 from torch.utils.data import Dataset, DataLoader
 from model import CHT1Config, CHT1Nano
