@@ -1,36 +1,34 @@
-# CHT-1 LoRA training bootstrap
+# CHT-1 training experiments
 
-This folder prepares a first supervised fine-tuning (SFT) dataset for **CHT-1**, a Chatly assistant adapted from Google's Gemma family.
+This folder prepares original training examples and experiments for **CHT-1**, the Chatly assistant.
 
-## What this is — and is not
+## Current plan
 
-- CHT-1's intended identity, response style, and instruction-following behavior belong to Chatly.
-- Gemma remains the pretrained foundation model; the CHT-1 LoRA adapter will contain Chatly-trained parameter updates.
-- The CSV here is a **small seed dataset for pipeline validation**, not enough to claim a production-quality model.
-- No trained weights are included yet. A real run must produce `adapter_model.safetensors` and `adapter_config.json`.
+- **Default Chatly model:** keep the existing Gemma 4 26B route until a trained adapter is available and passes evaluation.
+- **First adapter experiment:** Mistral 7B Instruct v0.2. Cloudflare documents both its AutoTrain training workflow and the matching LoRA inference target. See [training/mistral](./mistral/README.md).
+- **Gemma experiment:** paused for now. The deployed Gemma 4 26B checkpoint has no documented LoRA inference target in the current Cloudflare guide.
 
-## Training route
+## Dataset
 
-Cloudflare's Workers AI documentation describes a Hugging Face AutoTrain LoRA workflow and lists `google/gemma-2b-it` as a supported training base in that tutorial. It uses a CSV with one `text` column. The example notebook recommends an A100 runtime; accelerator use may incur charges. Do not start a paid runtime or enter payment details without a parent/guardian's permission.
+- `cht1_seed.csv` contains 30 original Russian starter examples in a generic Human/Assistant format.
+- `mistral/train.csv` contains the same examples converted to the Mistral `[INST]` instruction format.
+- `validate_dataset.py` checks the generic starter CSV.
+- `mistral/prepare_mistral_dataset.py` regenerates the Mistral-formatted CSV.
 
-1. Review and expand `cht1_seed.csv`. Use examples you have permission to use; do not include passwords, private chats, personal data, or copyrighted text.
-2. Validate the CSV and remove duplicates or contradictory answers.
-3. Run a LoRA SFT job on a compatible Gemma base model. Start with a small test run.
-4. Evaluate the adapter on held-out examples before deploying it.
-5. For Cloudflare Workers AI, verify the chosen base model is listed as LoRA-compatible. Cloudflare currently requires the files `adapter_config.json` and `adapter_model.safetensors`; adapter files must be under 300 MB and rank must meet the platform's limit.
-6. Create a new fine-tune record, upload both adapter files, then update the Worker to pass the fine-tune ID in the `lora` option. Keep the existing Gemma route as rollback until tests pass.
+Thirty examples are only a pipeline smoke test. They are not enough to claim a useful universal assistant. Expand the dataset with diverse, carefully reviewed, original examples before a serious training run. Do not include private conversations, credentials, personal data, or copyrighted material.
 
-## Acceptance checks
+## Training status
 
-- Russian questions receive natural Russian answers.
-- The model does not invent actions, facts, dates, links, or test results.
-- It asks one short clarification when essential information is missing.
-- It follows requested output formats and keeps simple answers concise.
-- It handles ordinary school, coding, and general-knowledge questions accurately.
-- No regression on safety, refusals, or instruction hierarchy.
+**No model weights have been trained yet.** The repository currently contains training data and preparation tools only. A successful training run must produce both `adapter_model.safetensors` and `adapter_config.json`; these files must be validated before any deployment.
+
+Cloudflare's official AutoTrain workflow uses a GPU runtime and notes that it can cost money. Do not start a paid runtime or add payment details without a parent/guardian's permission. The old PC is not a suitable machine for training a 7B model.
+
+## Evaluation before deployment
+
+Compare the trained adapter with the current Gemma 4 model on the same held-out Russian prompts. Check factual accuracy, Russian fluency, coding, instruction following, and safety. Keep Gemma 4 as the rollback/default unless Mistral passes the checks.
 
 ## References
 
-- Cloudflare LoRA adapters: https://developers.cloudflare.com/workers-ai/features/fine-tunes/loras/
-- Cloudflare AutoTrain tutorial: https://developers.cloudflare.com/workers-ai/guides/tutorials/fine-tune-models-with-autotrain/
-- Gemma tuning overview: https://gemma.ai/tuning/
+- [Cloudflare LoRA adapters](https://developers.cloudflare.com/workers-ai/features/fine-tunes/loras/)
+- [Cloudflare AutoTrain tutorial](https://developers.cloudflare.com/workers-ai/guides/tutorials/fine-tune-models-with-autotrain/)
+- [Cloudflare model catalog](https://developers.cloudflare.com/workers-ai/models/)
