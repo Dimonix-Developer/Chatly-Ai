@@ -7,7 +7,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 SOURCE = HERE.parent / "cht1_seed.csv"
 DEST = HERE / "train.csv"
-PATTERN = re.compile(r"^### Human:\\s*(.*?)\\s*### Assistant:\\s*(.*)$", re.DOTALL)
+PATTERN = re.compile(r"^### Human:\s*(.*?)\s*### Assistant:\s*(.*)$", re.DOTALL)
 
 def main():
     with SOURCE.open("r", encoding="utf-8-sig", newline="") as handle:
