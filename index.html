@@ -469,10 +469,10 @@ document.addEventListener("DOMContentLoaded",function(){
  let apiQwen=normalizeDirectApi(localStorage.getItem("chatly_ai_api_qwen")||oldApi.replace(/:8080(?=\/v1$)/,":8081"),8081);
  let keyTiny="",keyQwen="";
  const CLOUD_API="https://chatly-ai-cloud.dimasitokhov.workers.dev/v1";
- const apiForModel=id=>id==="cht1"?"http://127.0.0.1:8091/v1":(id==="cloud"||id==="glm")?CLOUD_API:id==="qwen"?apiQwen:apiTiny;
+ const apiForModel=id=>(id==="cht1"||id==="cloud"||id==="glm")?CLOUD_API:id==="qwen"?apiQwen:apiTiny;
  const requestWithFallback=async(id,init)=>{
   const primary=apiForModel(id);
-  if(id==="cloud"||id==="glm")return fetch(CLOUD_API+"/chat/completions",init);
+  if(id==="cht1"||id==="cloud"||id==="glm")return fetch(CLOUD_API+"/chat/completions",init);
   const parentSignal=init.signal;
   const localController=new AbortController();
   const abortLocal=()=>localController.abort();
