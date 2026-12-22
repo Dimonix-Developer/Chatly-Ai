@@ -28,7 +28,7 @@ button,input,textarea{font:inherit}button{cursor:pointer;color:inherit;border:0}
 .account-logout{background:transparent;color:#ff9da4;border-radius:8px;padding:7px 8px;font-size:12px;flex-shrink:0}.account-logout:hover{background:#4a292f}
 .main{min-width:0;flex:1;display:flex;flex-direction:column;height:100dvh}
 .topbar{height:62px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;padding:0 22px;gap:12px}
-.top-left{display:flex;align-items:center;gap:12px;min-width:0}.model-name{font-weight:650}.model-sub{font-size:11px;color:var(--muted);margin-top:3px}#modelSelect{margin-top:4px;max-width:210px;background:#242630;color:#d9d8e5;border:1px solid #41434e;border-radius:7px;padding:4px 7px;font-size:11px;outline:none}
+.top-left{display:flex;align-items:center;gap:12px;min-width:0}.model-name{font-weight:650}.model-sub{font-size:11px;color:var(--muted);margin-top:3px}#modelSelect{margin-top:4px;max-width:210px;background:#242630;color:#d9d8e5;border:1px solid #41434e;border-radius:7px;padding:4px 7px;font-size:11px;outline:none}.model-switch-btn{display:block;margin-top:5px;background:#292b36;border:1px solid #41434e;border-radius:8px;padding:5px 9px;color:#c9c4ff;font-size:11px}.other-models-hidden{display:none!important}.other-models-visible{display:block!important}
 .icon-btn{background:transparent;border-radius:9px;padding:9px;color:#d4d5dc}.icon-btn:hover{background:var(--panel2)}
 .status{font-size:12px;color:var(--muted);white-space:nowrap}
 .content{width:min(850px,100%);margin:0 auto;flex:1;min-height:0;display:flex;flex-direction:column;padding:0 24px}
@@ -280,7 +280,7 @@ document.addEventListener("DOMContentLoaded",function(){
 <div class="mobile-menu-backdrop" id="mobileMenuBackdrop" aria-hidden="true"></div>
 <main class="main">
   <header class="topbar">
-    <div class="top-left"><button class="icon-btn" id="menuToggle" aria-label="Открыть меню">☰</button><div><div class="model-name">Chatly AI</div><select id="modelSelect" aria-label="Выбрать модель" title="Выбрать доступную модель"><option value="cloud">☁️ Google Gemma 4 · облако</option><option value="glm">🧠 GLM-4.7 Flash · облако</option><option value="qwen">⚡ Qwen 2.5 1.5B</option><option value="tiny">🛟 TinyLlama 1.1B · временная модель</option></select></div></div>
+    <div class="top-left"><button class="icon-btn" id="menuToggle" aria-label="Открыть меню">☰</button><div><div class="model-name">Chatly AI</div><button class="model-switch-btn" id="otherModelsToggle" type="button" aria-expanded="false">Другие модели ▾</button><select id="modelSelect" aria-label="Выбрать модель" title="Выбрать доступную модель" class="other-models-hidden"><option value="cht1">✦ CHT-1 · Chatly</option><option value="cloud">☁️ Google Gemma 4 · облако</option><option value="glm">🧠 GLM-4.7 Flash · облако</option><option value="qwen">⚡ Qwen 2.5 1.5B</option><option value="tiny">🛟 TinyLlama 1.1B · временная модель</option></select></div></div>
 <button class="icon-btn" id="imageGeneratorTop" type="button" title="Открыть генератор изображений" aria-label="Открыть генератор изображений">🎨</button><div class="status" id="status">● Проверяем сервер…</div>
   </header>
   <section class="content"><div class="server-banner" id="serverBanner" role="status" aria-live="polite"></div>
@@ -469,7 +469,7 @@ document.addEventListener("DOMContentLoaded",function(){
  let apiQwen=normalizeDirectApi(localStorage.getItem("chatly_ai_api_qwen")||oldApi.replace(/:8080(?=\/v1$)/,":8081"),8081);
  let keyTiny="",keyQwen="";
  const CLOUD_API="https://chatly-ai-cloud.dimasitokhov.workers.dev/v1";
- const apiForModel=id=>(id==="cloud"||id==="glm")?CLOUD_API:id==="qwen"?apiQwen:apiTiny;
+ const apiForModel=id=>id==="cht1"?"http://127.0.0.1:8091/v1":(id==="cloud"||id==="glm")?CLOUD_API:id==="qwen"?apiQwen:apiTiny;
  const requestWithFallback=async(id,init)=>{
   const primary=apiForModel(id);
   if(id==="cloud"||id==="glm")return fetch(CLOUD_API+"/chat/completions",init);
@@ -501,8 +501,8 @@ document.addEventListener("DOMContentLoaded",function(){
  };
  const headersForModel=()=>({"Content-Type":"application/json"});
  const queueHeadersForModel=id=>headersForModel(id);
- const modelNames={cloud:"☁️ Google Gemma 4 · облако",glm:"🧠 GLM-4.7 Flash · облако",tiny:"⚡ TinyLlama 1.1B · локально",qwen:"⚡ Qwen 2.5 1.5B"};
- let serverStates={cloud:false,glm:false,tiny:false,qwen:false};let serverLoadingStates={cloud:false,glm:false,tiny:false,qwen:false};let serverFallbackStates={cloud:false,glm:false,tiny:false,qwen:false};
+ const modelNames={cht1:"✦ CHT-1 · Chatly",cloud:"☁️ Google Gemma 4 · облако",glm:"🧠 GLM-4.7 Flash · облако",tiny:"⚡ TinyLlama 1.1B · локально",qwen:"⚡ Qwen 2.5 1.5B"};
+ let serverStates={cht1:false,cloud:false,glm:false,tiny:false,qwen:false};let serverLoadingStates={cht1:false,cloud:false,glm:false,tiny:false,qwen:false};let serverFallbackStates={cht1:false,cloud:false,glm:false,tiny:false,qwen:false};
  if(localStorage.getItem("chatly_ai_defaults_v3")!=="1"){localStorage.setItem("chatly_ai_temperature","0.7");localStorage.setItem("chatly_ai_tokens","300");localStorage.setItem("chatly_ai_defaults_v3","1");}
   if(localStorage.getItem("chatly_ai_defaults_v6")!=="1"){localStorage.setItem("chatly_ai_tokens","200");localStorage.setItem("chatly_ai_defaults_v6","1");}
  if(localStorage.getItem("chatly_ai_defaults_v8")!=="1"){localStorage.setItem("chatly_ai_tokens","128");localStorage.setItem("chatly_ai_defaults_v8","1");}
@@ -514,7 +514,7 @@ document.addEventListener("DOMContentLoaded",function(){
  const systemPromptReady=(async()=>{try{const r=await fetch(new URL("system-prompt.txt",location.href),{cache:"no-store"});if(!r.ok)throw Error("HTTP "+r.status);const text=await r.text();if(text.trim())systemPrompt=text.trim();}catch(e){console.warn("Не удалось загрузить system-prompt.txt, используется встроенная инструкция:",e);}})();
  let maxTokens=Number(localStorage.getItem("chatly_ai_tokens")||"1024");
  if(localStorage.getItem("chatly_ai_cloud_default_v1")!=="1"){localStorage.setItem("chatly_ai_model","cloud");localStorage.setItem("chatly_ai_cloud_default_v1","1");}
- let chats=[];let activeId=null;const savedModel=localStorage.getItem("chatly_ai_model");let modelId=savedModel==="tiny"?"tiny":savedModel==="qwen"?"qwen":savedModel==="glm"?"glm":"cloud";let availableModels=[];let controller=null;let busy=false;let replayingPending=false;let pendingRequests=[];try{const savedPending=JSON.parse(localStorage.getItem("chatly_ai_pending")||"[]");if(Array.isArray(savedPending))pendingRequests=savedPending.filter(x=>x&&typeof x.id==="string"&&typeof x.chatId==="string"&&typeof x.text==="string");}catch{pendingRequests=[];}
+ let chats=[];let activeId=null;const savedModel=localStorage.getItem("chatly_ai_model");let modelId=["cht1","tiny","qwen","glm","cloud"].includes(savedModel)?savedModel:"cht1";let availableModels=[];let controller=null;let busy=false;let replayingPending=false;let pendingRequests=[];try{const savedPending=JSON.parse(localStorage.getItem("chatly_ai_pending")||"[]");if(Array.isArray(savedPending))pendingRequests=savedPending.filter(x=>x&&typeof x.id==="string"&&typeof x.chatId==="string"&&typeof x.text==="string");}catch{pendingRequests=[];}
  let selectedApi=apiForModel(modelId);
  const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
  function load(){try{const x=JSON.parse(localStorage.getItem("chatly_ai_chats")||"[]");if(Array.isArray(x))chats=x.filter(c=>c&&typeof c.id==="string"&&Array.isArray(c.messages)).map(c=>({...c,title:typeof c.title==="string"&&c.title.trim()?c.title:"Новый чат",messages:c.messages.filter(m=>m&&typeof m==="object"&&typeof m.content==="string"&&["user","assistant","manager"].includes(m.role))}));}catch{chats=[];}}
@@ -615,12 +615,12 @@ document.addEventListener("DOMContentLoaded",function(){
    }catch{return {online:false,loading:false};}
    finally{clearTimeout(timer);}
   };
-  const states=await Promise.all([probe("cloud",apiForModel("cloud")),probe("tiny",apiForModel("tiny")),probe("qwen",apiForModel("qwen"))]);
-  serverStates.cloud=states[0].online;serverStates.glm=states[0].online;serverStates.tiny=states[1].online;serverStates.qwen=states[2].online;
-  serverLoadingStates.cloud=states[0].loading;serverLoadingStates.glm=states[0].loading;serverLoadingStates.tiny=states[1].loading;serverLoadingStates.qwen=states[2].loading;
-  serverFallbackStates.cloud=false;serverFallbackStates.glm=false;serverFallbackStates.tiny=!states[1].online&&states[0].online;serverFallbackStates.qwen=!states[2].online&&states[0].online;
+  const states=await Promise.all([probe("cht1",apiForModel("cht1")),probe("cloud",apiForModel("cloud")),probe("tiny",apiForModel("tiny")),probe("qwen",apiForModel("qwen"))]);
+  serverStates.cht1=states[0].online;serverStates.cloud=states[1].online;serverStates.glm=states[1].online;serverStates.tiny=states[2].online;serverStates.qwen=states[3].online;
+  serverLoadingStates.cht1=states[0].loading;serverLoadingStates.cloud=states[1].loading;serverLoadingStates.glm=states[1].loading;serverLoadingStates.tiny=states[2].loading;serverLoadingStates.qwen=states[3].loading;
+  serverFallbackStates.cht1=false;serverFallbackStates.cloud=false;serverFallbackStates.glm=false;serverFallbackStates.tiny=!states[2].online&&states[1].online;serverFallbackStates.qwen=!states[3].online&&states[1].online;
   const select=$("modelSelect");select.replaceChildren();
-  for(const id of ["cloud","glm","qwen","tiny"]){
+  for(const id of ["cht1","cloud","glm","qwen","tiny"]){
    const option=document.createElement("option");option.value=id;
    const state=serverStates[id]?"онлайн":serverLoadingStates[id]?"загружается":serverFallbackStates[id]?"резерв Gemma 4":"офлайн";
    option.textContent=modelNames[id]+" · "+state;select.append(option);
@@ -1085,7 +1085,7 @@ document.addEventListener("DOMContentLoaded",function(){
      headers:queueHeadersForModel(modelId),
      signal:controller.signal,
      body:JSON.stringify({
-      model:modelId==="glm"?"glm-4.7-flash":"local-model",
+      model:modelId==="cht1"?"cht-1":modelId==="glm"?"glm-4.7-flash":"local-model",
       messages:requestMessages,
       temperature,
       max_tokens:maxTokens,
@@ -1342,7 +1342,8 @@ document.addEventListener("DOMContentLoaded",function(){
  $("imageGenerate").onclick=generateImage;
 
  $("chatlyLogin").onclick=()=>{const returnUrl=encodeURIComponent(window.location.href);window.location.href="https://dimonix-developer.github.io/chatly-id/?returnUrl="+returnUrl;};
- $("modelSelect").addEventListener("change",()=>{modelId=$("modelSelect").value;localStorage.setItem("chatly_ai_model",modelId);const fallback=!!serverFallbackStates[modelId];setStatus(modelNames[modelId]+(serverStates[modelId]?" · готова":serverLoadingStates[modelId]?" · загружается":fallback?" · резерв Google Gemma 4 доступен":" · сервер не отвечает"),serverStates[modelId]||fallback?"ok":serverLoadingStates[modelId]?"warn":"bad");});$("newChat").onclick=()=>newChat(false);$("newTemporaryChat").onclick=()=>newChat(true);$("archiveToggle").onclick=()=>{showArchived=!showArchived;$("archiveToggle").textContent=showArchived?"↩ Скрыть архив":"🗄 Показать архив";renderList();};$("memoryOpen").onclick=()=>{$("memoryText").value=localStorage.getItem("chatly_ai_memory")||"";$("memoryOverlay").classList.add("open");};const closeMemory=()=>$("memoryOverlay").classList.remove("open");$("memoryX").onclick=closeMemory;$("memoryCancel").onclick=closeMemory;$("memoryOverlay").onclick=e=>{if(e.target===$("memoryOverlay"))closeMemory();};$("memorySave").onclick=()=>{localStorage.setItem("chatly_ai_memory",$("memoryText").value.trim().slice(0,5000));closeMemory();setStatus("Память сохранена на этом устройстве","ok");};$("memoryCloudSync").onclick=async()=>{const value=$("memoryText").value.trim().slice(0,5000);if(typeof window.chatlyAiSyncMemory!=="function"){setStatus("Войди через Chatly ID для синхронизации","warn");return;}const button=$("memoryCloudSync");button.disabled=true;button.textContent="Синхронизирую…";try{await window.chatlyAiSyncMemory(value);localStorage.setItem("chatly_ai_memory",value);setStatus("Память синхронизирована через Chatly ID","ok");}catch(error){console.warn("Chatly memory sync:",error);setStatus("Не удалось синхронизировать: "+String(error.message||error),"bad");}finally{button.disabled=false;button.textContent="☁ Синхронизировать";}};$("memoryClear").onclick=()=>{$("memoryText").value="";localStorage.removeItem("chatly_ai_memory");setStatus("Память очищена","ok");};$("sendBtn").onclick=send;$("stopBtn").onclick=()=>controller?.abort();$("searchChats").oninput=renderList;const mobileBackdrop=$("mobileMenuBackdrop");const closeMobileMenu=()=>{$("sidebar").classList.remove("open");mobileBackdrop?.classList.remove("visible");$("menuToggle").setAttribute("aria-expanded","false");};
+ $("otherModelsToggle").addEventListener("click",()=>{const select=$("modelSelect"),open=select.classList.toggle("other-models-visible");$("otherModelsToggle").setAttribute("aria-expanded",String(open));$("otherModelsToggle").textContent=open?"Скрыть другие модели ▴":"Другие модели ▾";});
+ $("modelSelect").addEventListener("change",()=>{modelId=$("modelSelect").value;$("modelSelect").classList.remove("other-models-visible");$("otherModelsToggle").setAttribute("aria-expanded","false");$("otherModelsToggle").textContent="Другие модели ▾";localStorage.setItem("chatly_ai_model",modelId);const fallback=!!serverFallbackStates[modelId];setStatus(modelNames[modelId]+(serverStates[modelId]?" · готова":serverLoadingStates[modelId]?" · загружается":fallback?" · резерв Google Gemma 4 доступен":" · сервер не отвечает"),serverStates[modelId]||fallback?"ok":serverLoadingStates[modelId]?"warn":"bad");});$("newChat").onclick=()=>newChat(false);$("newTemporaryChat").onclick=()=>newChat(true);$("archiveToggle").onclick=()=>{showArchived=!showArchived;$("archiveToggle").textContent=showArchived?"↩ Скрыть архив":"🗄 Показать архив";renderList();};$("memoryOpen").onclick=()=>{$("memoryText").value=localStorage.getItem("chatly_ai_memory")||"";$("memoryOverlay").classList.add("open");};const closeMemory=()=>$("memoryOverlay").classList.remove("open");$("memoryX").onclick=closeMemory;$("memoryCancel").onclick=closeMemory;$("memoryOverlay").onclick=e=>{if(e.target===$("memoryOverlay"))closeMemory();};$("memorySave").onclick=()=>{localStorage.setItem("chatly_ai_memory",$("memoryText").value.trim().slice(0,5000));closeMemory();setStatus("Память сохранена на этом устройстве","ok");};$("memoryCloudSync").onclick=async()=>{const value=$("memoryText").value.trim().slice(0,5000);if(typeof window.chatlyAiSyncMemory!=="function"){setStatus("Войди через Chatly ID для синхронизации","warn");return;}const button=$("memoryCloudSync");button.disabled=true;button.textContent="Синхронизирую…";try{await window.chatlyAiSyncMemory(value);localStorage.setItem("chatly_ai_memory",value);setStatus("Память синхронизирована через Chatly ID","ok");}catch(error){console.warn("Chatly memory sync:",error);setStatus("Не удалось синхронизировать: "+String(error.message||error),"bad");}finally{button.disabled=false;button.textContent="☁ Синхронизировать";}};$("memoryClear").onclick=()=>{$("memoryText").value="";localStorage.removeItem("chatly_ai_memory");setStatus("Память очищена","ok");};$("sendBtn").onclick=send;$("stopBtn").onclick=()=>controller?.abort();$("searchChats").oninput=renderList;const mobileBackdrop=$("mobileMenuBackdrop");const closeMobileMenu=()=>{$("sidebar").classList.remove("open");mobileBackdrop?.classList.remove("visible");$("menuToggle").setAttribute("aria-expanded","false");};
  $("menuToggle").onclick=()=>{const sidebar=$("sidebar"),mobile=window.matchMedia("(max-width:700px)").matches;const opened=mobile?sidebar.classList.toggle("open"):sidebar.classList.toggle("collapsed");if(mobile)mobileBackdrop?.classList.toggle("visible",opened);$("menuToggle").setAttribute("aria-expanded",String(opened));$("menuToggle").setAttribute("aria-label",opened?(mobile?"Закрыть меню":"Развернуть меню"):"Открыть меню");};
  mobileBackdrop?.addEventListener("click",closeMobileMenu);
  document.addEventListener("pointerdown",e=>{if(window.matchMedia("(max-width:700px)").matches&&$("sidebar").classList.contains("open")&&!$("sidebar").contains(e.target)&&!$("menuToggle").contains(e.target)&&!mobileBackdrop?.contains(e.target))closeMobileMenu();});
