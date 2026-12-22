@@ -28,8 +28,7 @@ Cloudflare's LoRA documentation currently demonstrates a concrete end-to-end inf
 
 See [training/mistral](./mistral/README.md) for the documented fallback experiment.
 
-## Dataset
-
+## Free GPU experiment\n\n- `free_colab_mistral_qlora.ipynb` is a manual, free-tier Colab QLoRA smoke-test notebook for Mistral 7B. It checks for a GPU, uses the 30-example starter CSV, and exports an adapter ZIP. Free GPU access is not guaranteed and may stop at any time. It does not upload anything to Cloudflare or change the live Worker.\n- Open it from [GitHub](./free_colab_mistral_qlora.ipynb) in Colab using File → Open notebook → GitHub, or open the GitHub notebook URL and choose Open in Colab if available.\n\n## Dataset\n
 - `cht1_seed.csv` contains 30 original Russian starter examples in a generic Human/Assistant format.
 - `mistral/train.csv` contains those examples converted to Mistral `[INST]` format.
 - `validate_dataset.py` checks the generic starter CSV.
