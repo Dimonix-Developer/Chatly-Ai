@@ -2,7 +2,9 @@
 import argparse
 import json
 import random
+import sys
 from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parent / "nano"))
 import torch
 from torch.utils.data import Dataset, DataLoader
 from model import CHT1Config, CHT1Nano
