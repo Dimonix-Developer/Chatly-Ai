@@ -12,12 +12,9 @@ from model import CHT1Config, CHT1Nano, resize_checkpoint_context
 BOS, EOS, PAD = 256, 257, 258
 
 
-def encode(text):
-    return [BOS] + list(text.encode("utf-8")) + [EOS]
-
-
 class ChatDataset(Dataset):
     def __init__(self, path, context):
+        self.context = context
         stream = []
         for line in Path(path).read_text(encoding="utf-8").splitlines():
             if not line.strip():
@@ -42,7 +39,7 @@ class ChatDataset(Dataset):
     def __getitem__(self, index):
         ids = self.rows[index]
         x, y = ids[:-1], ids[1:]
-        pad = self.context - len(x) if hasattr(self, "context") else 0
+        pad = self.context - len(x)
         if pad > 0:
             x += [PAD] * pad
             y += [-100] * pad
@@ -67,6 +64,7 @@ def main():
     device = "cuda" if torch.cuda.is_available() else "cpu"
     torch.set_num_threads(min(4, torch.get_num_threads()))
 
+    checkpoint = None
     if args.resume:
         checkpoint = torch.load(args.resume, map_location="cpu", weights_only=False)
         checkpoint = resize_checkpoint_context(checkpoint, args.context_size)
@@ -79,7 +77,6 @@ def main():
         model = CHT1Nano(config)
 
     dataset = ChatDataset(args.data, config.context_size)
-    dataset.context = config.context_size
     loader = DataLoader(dataset, batch_size=args.batch_size, shuffle=True)
     model = model.to(device)
     optimizer = torch.optim.AdamW(model.parameters(), lr=args.lr, weight_decay=0.1)
@@ -101,7 +98,8 @@ def main():
 
     output = Path(args.out)
     output.parent.mkdir(parents=True, exist_ok=True)
-    torch.save({"config": config.__dict__, "model": model.state_dict(), "steps": step + (checkpoint.get("steps", 0) if args.resume else 0)}, output)
+    total_steps = step + (checkpoint.get("steps", 0) if checkpoint else 0)
+    torch.save({"config": config.__dict__, "model": model.state_dict(), "steps": total_steps}, output)
     print(f"Saved CHT-1 Nano checkpoint: {output}")
 
 
