@@ -1,9 +1,10 @@
-"""Train or continue training CHT-1 Nano."""
+"""Train or continue training CHT-1 Nano on assistant responses only."""
 import argparse
 import json
 import random
 import sys
 from pathlib import Path
+
 sys.path.insert(0, str(Path(__file__).resolve().parent / "nano"))
 import torch
 from torch.utils.data import Dataset, DataLoader
@@ -13,37 +14,81 @@ BOS, EOS, PAD = 256, 257, 258
 
 
 class ChatDataset(Dataset):
-    def __init__(self, path, context):
+    """Keep conversations separate and calculate loss only on assistant text.
+
+    The previous implementation concatenated every role into one byte stream,
+    then cut arbitrary chunks. That taught the model to imitate user prompts and
+    role markers just as strongly as answers, and allowed chunks to cross
+    conversation boundaries.
+    """
+    def __init__(self, path, context, stride=None):
         self.context = context
-        stream = []
-        for line in Path(path).read_text(encoding="utf-8").splitlines():
+        self.stride = stride or max(32, context // 2)
+        self.rows = []
+        self.supervised_tokens = 0
+
+        for line_no, line in enumerate(Path(path).read_text(encoding="utf-8").splitlines(), 1):
             if not line.strip():
                 continue
             item = json.loads(line)
-            for message in item["messages"]:
-                role = message["role"]
-                stream.extend(list(f"\n<{role}>\n{message['content']}".encode("utf-8")))
-            stream.append(EOS)
-        if not stream:
-            raise ValueError("No usable training examples found")
-        ids = [BOS] + stream
-        self.rows = []
-        for start in range(0, len(ids) - 1, context):
-            chunk = ids[start:start + context + 1]
-            if len(chunk) >= 2:
-                self.rows.append(chunk)
+            messages = item.get("messages")
+            if not isinstance(messages, list) or not messages:
+                raise ValueError(f"Line {line_no}: expected a non-empty messages array")
+
+            ids = [BOS]
+            learn = [False]
+            for message in messages:
+                role = message.get("role")
+                text = message.get("content")
+                if role not in ("system", "user", "assistant") or not isinstance(text, str):
+                    raise ValueError(f"Line {line_no}: invalid role/content in message")
+                prefix = f"\n<{role}>\n".encode("utf-8")
+                ids.extend(prefix)
+                learn.extend([False] * len(prefix))
+                encoded = list(text.encode("utf-8"))
+                ids.extend(encoded)
+                learn.extend([role == "assistant"] * len(encoded))
+                if role == "assistant":
+                    ids.append(EOS)
+                    learn.append(True)
+
+            if not any(learn):
+                continue
+
+            # Each training row is a window from one conversation only.
+            # labels[i] supervises the next token, not the current input token.
+            last_start = max(0, len(ids) - 2)
+            starts = list(range(0, last_start + 1, self.stride))
+            if starts[-1] != last_start:
+                starts.append(last_start)
+            for start in starts:
+                chunk_ids = ids[start:start + context + 1]
+                chunk_mask = learn[start:start + context + 1]
+                if len(chunk_ids) < 2:
+                    continue
+                x = chunk_ids[:-1]
+                y = [
+                    token if chunk_mask[i + 1] else -100
+                    for i, token in enumerate(chunk_ids[:-1])
+                ]
+                if not any(token != -100 for token in y):
+                    continue
+                self.supervised_tokens += sum(token != -100 for token in y)
+                pad = context - len(x)
+                if pad > 0:
+                    x += [PAD] * pad
+                    y += [-100] * pad
+                self.rows.append((x, y))
+
+        if not self.rows:
+            raise ValueError("No assistant response tokens found in training data")
 
     def __len__(self):
         return len(self.rows)
 
     def __getitem__(self, index):
-        ids = self.rows[index]
-        x, y = ids[:-1], ids[1:]
-        pad = self.context - len(x)
-        if pad > 0:
-            x += [PAD] * pad
-            y += [-100] * pad
-        return torch.tensor(x), torch.tensor(y)
+        x, y = self.rows[index]
+        return torch.tensor(x, dtype=torch.long), torch.tensor(y, dtype=torch.long)
 
 
 def main():
@@ -59,6 +104,9 @@ def main():
 
     if args.context_size < 256 or args.context_size > 8192:
         raise ValueError("--context-size must be between 256 and 8192")
+    if args.steps < 1 or args.batch_size < 1:
+        raise ValueError("--steps and --batch-size must be positive")
+
     random.seed(42)
     torch.manual_seed(42)
     device = "cuda" if torch.cuda.is_available() else "cpu"
@@ -78,14 +126,21 @@ def main():
 
     dataset = ChatDataset(args.data, config.context_size)
     loader = DataLoader(dataset, batch_size=args.batch_size, shuffle=True)
+    print(
+        f"Training conversations as separate windows: {len(dataset)}; "
+        f"assistant target bytes: {dataset.supervised_tokens}; device={device}"
+    )
+
     model = model.to(device)
-    optimizer = torch.optim.AdamW(model.parameters(), lr=args.lr, weight_decay=0.1)
+    optimizer = torch.optim.AdamW(model.parameters(), lr=args.lr, weight_decay=0.01)
     model.train()
     step = 0
     while step < args.steps:
         for x, y in loader:
             x, y = x.to(device), y.to(device)
             _, loss = model(x, y)
+            if not torch.isfinite(loss):
+                raise RuntimeError(f"Non-finite training loss at step {step + 1}")
             optimizer.zero_grad(set_to_none=True)
             loss.backward()
             torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
