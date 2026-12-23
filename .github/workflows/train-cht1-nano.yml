@@ -4,6 +4,7 @@ on:
   push:
     branches: [main]
     paths:
+      - "cht-1/training/cht1-seed.jsonl"
       - "cht-1/training/cht1-dialogues-v2.jsonl"
       - ".github/workflows/train-cht1-nano.yml"
       - "cht-1/train_nano.py"
@@ -13,7 +14,7 @@ on:
       steps:
         description: Additional fine-tuning steps
         required: true
-        default: "1000"
+        default: "5000"
 
 permissions:
   contents: write
@@ -24,7 +25,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
-      - name: Checkout improvement branch
+      - name: Checkout main
         uses: actions/checkout@v4
         with:
           ref: ${{ github.ref_name }}
@@ -45,10 +46,22 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
           python -m pip install numpy
-      - name: Continue training on expanded Russian dataset
+      - name: Combine all reviewed dialogue data
         working-directory: cht-1
         run: |
-          python train_nano.py --data training/cht1-dialogues-v2.jsonl --resume /tmp/cht1-original/cht1-nano.pt --context-size 256 --steps "${{ github.event.inputs.steps || '1000' }}" --batch-size 1 --lr 0.00002 --out checkpoints/cht1-nano-improved.pt
+          cat training/cht1-seed.jsonl training/cht1-dialogues-v2.jsonl > /tmp/cht1-combined.jsonl
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          rows = [json.loads(line) for line in Path("/tmp/cht1-combined.jsonl").read_text(encoding="utf-8").splitlines() if line.strip()]
+          assert len(rows) >= 130, f"Expected both datasets, got {len(rows)}"
+          assert all(isinstance(row.get("messages"), list) and row["messages"] for row in rows)
+          print(f"Validated {len(rows)} dialogue examples from both reviewed datasets")
+          PY
+      - name: Continue training on combined Russian dataset
+        working-directory: cht-1
+        run: |
+          python train_nano.py --data /tmp/cht1-combined.jsonl --resume /tmp/cht1-original/cht1-nano.pt --context-size 256 --steps "${{ github.event.inputs.steps || '5000' }}" --batch-size 2 --lr 0.00001 --out checkpoints/cht1-nano-improved.pt
       - name: Export browser model
         working-directory: cht-1
         run: python export_browser.py --checkpoint checkpoints/cht1-nano-improved.pt --context-size 4096 --out-dir browser
@@ -57,7 +70,7 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add cht-1/browser/model.bin cht-1/browser/model-manifest.json
-          git commit -m "Train and export improved CHT-1 Nano" || exit 0
+          git commit -m "Train CHT-1 on combined dialogue datasets" || exit 0
           git push
       - name: Upload improved checkpoint and browser model
         uses: actions/upload-artifact@v4
