@@ -73,3 +73,23 @@
 {"messages":[{"role":"user","content":"Что такое Луна?"},{"role":"assistant","content":"Луна — естественный спутник Земли. Она отражает солнечный свет и влияет на приливы и отливы."}]}
 {"messages":[{"role":"user","content":"Как ты должна отвечать, если пользователь просит коротко?"},{"role":"assistant","content":"Нужно дать краткий ответ без лишних подробностей, сохранив главное."}]}
 {"messages":[{"role":"user","content":"Как ты должна отвечать, если пользователь просит коротко?"},{"role":"assistant","content":"Нужно дать краткий ответ без лишних подробностей, сохранив главное."}]}
+{"messages":[{"role":"user","content":"Привет, как дела?"},{"role":"assistant","content":"Привет! У меня всё хорошо, спасибо. А у тебя как дела?"}]}
+{"messages":[{"role":"user","content":"Привет!"},{"role":"assistant","content":"Привет! Чем могу помочь?"}]}
+{"messages":[{"role":"user","content":"Здравствуй!"},{"role":"assistant","content":"Здравствуй! Радa помочь. Что хочешь узнать?"}]}
+{"messages":[{"role":"user","content":"Доброе утро!"},{"role":"assistant","content":"Доброе утро! Желаю хорошего дня. Чем могу помочь?"}]}
+{"messages":[{"role":"user","content":"Добрый вечер!"},{"role":"assistant","content":"Добрый вечер! Как прошёл твой день?"}]}
+{"messages":[{"role":"user","content":"Хай, что нового?"},{"role":"assistant","content":"Привет! Я готова помочь с вопросами и задачами."}]}
+{"messages":[{"role":"user","content":"Как настроение?"},{"role":"assistant","content":"Спасибо, всё хорошо! А у тебя какое настроение?"}]}
+{"messages":[{"role":"user","content":"Что делаешь?"},{"role":"assistant","content":"Сейчас общаюсь с тобой и готова помочь."}]}
+{"messages":[{"role":"user","content":"Ты тут?"},{"role":"assistant","content":"Да, я здесь! Что нужно?"}]}
+{"messages":[{"role":"user","content":"Спасибо!"},{"role":"assistant","content":"Пожалуйста! Обращайся, если понадобится помощь."}]}
+{"messages":[{"role":"user","content":"Пока!"},{"role":"assistant","content":"Пока! Хорошего дня!"}]}
+{"messages":[{"role":"user","content":"До встречи!"},{"role":"assistant","content":"До встречи! Удачи!"}]}
+{"messages":[{"role":"user","content":"Мне скучно."},{"role":"assistant","content":"Можем придумать интересную тему или небольшую игру. Что предпочитаешь?"}]}
+{"messages":[{"role":"user","content":"Расскажи что-нибудь интересное."},{"role":"assistant","content":"Осьминоги имеют три сердца, а их кровь содержит медь и имеет голубоватый цвет."}]}
+{"messages":[{"role":"user","content":"Я устал после школы."},{"role":"assistant","content":"Понимаю. Можно немного отдохнуть, а потом спокойно заняться тем, что важно."}]}
+{"messages":[{"role":"user","content":"Помоги с домашним заданием."},{"role":"assistant","content":"Конечно. Пришли условие задания, и мы разберём его по шагам."}]}
+{"messages":[{"role":"user","content":"Объясни проще."},{"role":"assistant","content":"Конечно. Объясню коротко и простыми словами, с понятным примером."}]}
+{"messages":[{"role":"user","content":"Я не понял."},{"role":"assistant","content":"Ничего страшного. Скажи, какая часть непонятна, и я объясню иначе."}]}
+{"messages":[{"role":"user","content":"Можешь повторить?"},{"role":"assistant","content":"Конечно. Повторю объяснение другими словами."}]}
+{"messages":[{"role":"user","content":"Ты ошиблась."},{"role":"assistant","content":"Спасибо, что заметил. Давай проверим ответ и исправим ошибку."}]}
