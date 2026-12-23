@@ -1,43 +1,64 @@
-name: Train CHT-1 Nano
+name: Improve CHT-1 Nano
 
 on:
   workflow_dispatch:
     inputs:
-      context_size:
-        description: Context window (256–8192)
-        required: true
-        default: "4096"
       steps:
-        description: Training steps
+        description: Additional fine-tuning steps
         required: true
-        default: "200"
+        default: "1000"
 
 permissions:
-  contents: read
+  contents: write
+  actions: read
 
 jobs:
-  train:
+  train-and-export:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 90
     steps:
-      - name: Checkout
+      - name: Checkout improvement branch
         uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - name: Install PyTorch
-        run: python -m pip install --upgrade pip torch
-      - name: Train CHT-1 Nano
+      - name: Download original trained checkpoint
+        uses: actions/download-artifact@v4
+        with:
+          name: cht1-nano-checkpoint
+          repository: Dimonix-Developer/Chatly-Ai
+          run-id: 51310801627
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: /tmp/cht1-original
+      - name: Install CPU training dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install numpy
+      - name: Continue training on expanded Russian dataset
         working-directory: cht-1
         run: |
-          CONTEXT_SIZE="${{ github.event.inputs.context_size || '4096' }}"
-          STEPS="${{ github.event.inputs.steps || '200' }}"
-          python train_nano.py --data training/cht1-seed.jsonl --context-size "$CONTEXT_SIZE" --steps "$STEPS" --batch-size 1 --out checkpoints/cht1-nano-context.pt
-      - name: Upload checkpoint
+          python train_nano.py --data training/cht1-dialogues-v2.jsonl --resume /tmp/cht1-original/cht1-nano.pt --context-size 256 --steps "${{ github.event.inputs.steps || '1000' }}" --batch-size 1 --lr 0.00002 --out checkpoints/cht1-nano-improved.pt
+      - name: Export browser model
+        working-directory: cht-1
+        run: python export_browser.py --checkpoint checkpoints/cht1-nano-improved.pt --context-size 4096 --out-dir browser
+      - name: Commit improved browser weights
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add cht-1/browser/model.bin cht-1/browser/model-manifest.json
+          git commit -m "Train and export improved CHT-1 Nano" || exit 0
+          git push
+      - name: Upload improved checkpoint and browser model
         uses: actions/upload-artifact@v4
         with:
-          name: cht1-nano-context-checkpoint
-          path: cht-1/checkpoints/cht1-nano-context.pt
+          name: cht1-nano-improved
+          path: |
+            cht-1/checkpoints/cht1-nano-improved.pt
+            cht-1/browser/model.bin
+            cht-1/browser/model-manifest.json
           if-no-files-found: error
           retention-days: 30
