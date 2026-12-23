@@ -1,8 +1,11 @@
 """Export CHT-1 checkpoint tensors to a compact little-endian float32 binary."""
-import argparse, json, struct
+import argparse, json, sys
 from pathlib import Path
 import torch
-from nano.model import resize_checkpoint_context
+
+ROOT = Path(__file__).resolve().parent
+sys.path.insert(0, str(ROOT / "nano"))
+from model import resize_checkpoint_context
 
 
 def main():
