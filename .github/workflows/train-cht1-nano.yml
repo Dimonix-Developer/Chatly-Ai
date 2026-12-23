@@ -3,16 +3,14 @@ name: Train CHT-1 Nano
 on:
   workflow_dispatch:
     inputs:
+      context_size:
+        description: Context window (256–8192)
+        required: true
+        default: "4096"
       steps:
         description: Training steps
-        required: false
-        default: "1200"
-  push:
-    paths:
-      - "cht-1/nano/**"
-      - "cht-1/train_nano.py"
-      - "cht-1/training/cht1-seed.jsonl"
-      - ".github/workflows/train-cht1-nano.yml"
+        required: true
+        default: "200"
 
 permissions:
   contents: read
@@ -20,7 +18,7 @@ permissions:
 jobs:
   train:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -30,15 +28,16 @@ jobs:
           python-version: "3.11"
       - name: Install PyTorch
         run: python -m pip install --upgrade pip torch
-      - name: Train from random initialization
+      - name: Train CHT-1 Nano
         working-directory: cht-1
         run: |
-          STEPS="${{ github.event.inputs.steps || '1200' }}"
-          python train_nano.py --data training/cht1-seed.jsonl --steps "$STEPS" --batch-size 4 --out checkpoints/cht1-nano.pt
-      - name: Upload trained checkpoint
+          CONTEXT_SIZE="${{ github.event.inputs.context_size || '4096' }}"
+          STEPS="${{ github.event.inputs.steps || '200' }}"
+          python train_nano.py --data training/cht1-seed.jsonl --context-size "$CONTEXT_SIZE" --steps "$STEPS" --batch-size 1 --out checkpoints/cht1-nano-context.pt
+      - name: Upload checkpoint
         uses: actions/upload-artifact@v4
         with:
-          name: cht1-nano-checkpoint
-          path: cht-1/checkpoints/cht1-nano.pt
+          name: cht1-nano-context-checkpoint
+          path: cht-1/checkpoints/cht1-nano-context.pt
           if-no-files-found: error
           retention-days: 30
