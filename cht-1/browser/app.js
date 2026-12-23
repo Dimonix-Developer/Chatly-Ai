@@ -12,7 +12,7 @@ function norm(x,w,b){let mean=0;for(const v of x)mean+=v;mean/=x.length;let vari
 function add(a,b){const o=new Float32Array(a.length);for(let i=0;i<a.length;i++)o[i]=a[i]+b[i];return o}
 function gelu(x){return .5*x*(1+Math.tanh(.7978845608*(x+.044715*x*x*x)))}
 function utf8Allowed(bytes){
- const starters=()=>[...Array(95)].map((_,n)=>n+32).concat([9,10,13],Array.from({length:53},(_,n)=>n+0xC2),[257]);
+ const starters=()=>[...Array(95)].map((_,n)=>n+32).concat([9,10,13],Array.from({length:51},(_,n)=>n+0xC2),[257]);
  let i=bytes.length-1, continuation=0;
  while(i>=0&&bytes[i]>=0x80&&bytes[i]<=0xBF){continuation++;i--}
  if(i<0)return starters();
