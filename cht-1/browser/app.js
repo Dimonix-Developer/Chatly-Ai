@@ -45,17 +45,22 @@ class CHT1 {
  progressEl.textContent="";let answer=new TextDecoder("utf-8",{fatal:false}).decode(new Uint8Array(out));answer=answer.split("\n<user>")[0].split("\n<assistant>")[0].replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g,"").trim();return answer;}
 }
 async function loadModel(){try{const mr=await fetch(new URL("model-manifest.json",BASE));if(!mr.ok)throw Error("Файл описания модели не найден");const manifest=await mr.json();const br=await fetch(new URL("model.bin",BASE));if(!br.ok)throw Error("Файл весов модели не найден");const buf=await br.arrayBuffer();if(buf.byteLength!==manifest.bytes)throw Error("Размер весов не совпадает с описанием");engine=new CHT1(manifest,buf);status("CHT-1 готова","ok");sendBtn.disabled=false}catch(e){console.error(e);status("Модель пока не собрана","bad");progressEl.textContent=e.message}}
-function promptFor(){const recent=history.slice(-2);return "\n<system>\n"+SYSTEM+recent.map(m=>"\n<"+(m.role==="user"?"user":"assistant")+">\n"+m.text).join("")+"\n<assistant>\n"}
-function greetingReply(text){
- const q=text.toLowerCase().trim().replace(/[!?.…]+/g,"").replace(/\\s+/g," ").replace(/^[,\\s]+|[,\\s]+$/g,"");
- // Допускаем обращение по имени: «Кристина, привет!» или «Чатли, как дела?».
- const body=q.replace(/^(?:[а-яёa-z0-9_-]{2,20})[,\\s]+(?=(?:привет|здравствуй|здравствуйте|хай|hello|hi|как\\s+(?:дела|ты|поживаешь))\\b)/i,"").trim();
- const hasGreeting=/(?:^|[,\\s])(?:привет|здравствуй|здравствуйте|хай|hello|hi)(?:$|[,\\s])/i.test(body);
- const asksHow=/как\\s+(?:дела|ты|поживаешь)/i.test(body);
- if(hasGreeting&&asksHow)return "Привет! У меня всё хорошо, спасибо. А у тебя как дела?";
- if(hasGreeting)return "Привет! Чем могу помочь?";
- if(asksHow&&/^(?:как\\s+(?:дела|ты|поживаешь))$/i.test(body))return "Всё хорошо, спасибо! А у тебя как дела?";
- return null;
+const RU_WORDS=["дела","привет","здравствуй","здравствуйте","поживаешь","настроение","помоги","помочь","объясни","почему","зачем","что","такое","сделать","можно","спасибо","пожалуйста","ошибка","компьютер","нейросеть","модель","работает","работать","учиться","школа","домашку","ответ","вопрос","расскажи","покажи","напиши","сегодня","завтра","хорошо","плохо","понятно","непонятно","интернет","сервер","программа","программирование","игра","создать","создай","написать","помощь","сколько","когда","где","который","которая","которое","можешь","умеешь","нужно","надо","будет","есть","делать","делаю","делаешь"];
+function editDistanceOne(a,b){
+ if(a===b)return 0;if(Math.abs(a.length-b.length)>1)return 2;
+ let i=0,j=0,edits=0;
+ while(i<a.length&&j<b.length){if(a[i]===b[j]){i++;j++;continue}if(++edits>1)return 2;if(a.length===b.length){i++;j++}else if(a.length>b.length)i++;else j++}
+ if(i<a.length||j<b.length)edits++;
+ return edits;
 }
-async function send(){if(busy||!engine)return;const text=promptEl.value.trim();if(!text)return;busy=true;sendBtn.disabled=true;promptEl.value="";history.push({role:"user",text});addMessage("user",text);save();try{const quick=greetingReply(text);const answer=quick??await engine.generate(promptFor());const clean=answer||"Я пока не смогла сформировать понятный ответ. Попробуй спросить иначе.";history.push({role:"assistant",text:clean});addMessage("assistant",clean);save()}catch(e){console.error(e);addMessage("assistant","Ошибка генерации: "+e.message)}finally{busy=false;sendBtn.disabled=false;progressEl.textContent=""}}
+function normalizeRussianInput(value){
+ return value.replace(/[А-Яа-яЁё]+/gu,word=>{
+  const w=word.toLowerCase();if(w.length<4||RU_WORDS.includes(w))return word;
+  let best=null,bestD=2,tie=false;
+  for(const candidate of RU_WORDS){const d=editDistanceOne(w,candidate);if(d<bestD){best=candidate;bestD=d;tie=false}else if(d===bestD&&d===1)tie=true}
+  return bestD===1&&!tie?best:word;
+ });
+}
+function promptFor(){const recent=history.slice(-2);return "\n<system>\n"+SYSTEM+recent.map(m=>"\n<"+(m.role==="user"?"user":"assistant")+">\n"+(m.role==="user"?normalizeRussianInput(m.text):m.text)).join("")+"\n<assistant>\n"}
+async function send(){if(busy||!engine)return;const text=promptEl.value.trim();if(!text)return;busy=true;sendBtn.disabled=true;promptEl.value="";history.push({role:"user",text});addMessage("user",text);save();try{const answer=await engine.generate(promptFor());const clean=answer||"Я пока не смогла сформировать понятный ответ. Попробуй спросить иначе.";history.push({role:"assistant",text:clean});addMessage("assistant",clean);save()}catch(e){console.error(e);addMessage("assistant","Ошибка генерации: "+e.message)}finally{busy=false;sendBtn.disabled=false;progressEl.textContent=""}}
 sendBtn.addEventListener("click",send);promptEl.addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();send()}});$("#clear").addEventListener("click",()=>{history=[];save();render()});$("#reset").addEventListener("click",()=>{localStorage.removeItem("cht1-history");history=[];render()});render();loadModel();
