@@ -1,6 +1,13 @@
 name: Improve CHT-1 Nano
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - "cht-1/training/cht1-dialogues-v2.jsonl"
+      - ".github/workflows/train-cht1-nano.yml"
+      - "cht-1/train_nano.py"
+      - "cht-1/nano/model.py"
   workflow_dispatch:
     inputs:
       steps:
