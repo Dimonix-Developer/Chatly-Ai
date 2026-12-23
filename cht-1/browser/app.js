@@ -12,16 +12,17 @@ function norm(x,w,b){let mean=0;for(const v of x)mean+=v;mean/=x.length;let vari
 function add(a,b){const o=new Float32Array(a.length);for(let i=0;i<a.length;i++)o[i]=a[i]+b[i];return o}
 function gelu(x){return .5*x*(1+Math.tanh(.7978845608*(x+.044715*x*x*x)))}
 function utf8Allowed(bytes){
+ const starters=()=>[...Array(95)].map((_,n)=>n+32).concat([9,10,13],Array.from({length:53},(_,n)=>n+0xC2),[257]);
  let i=bytes.length-1, continuation=0;
  while(i>=0&&bytes[i]>=0x80&&bytes[i]<=0xBF){continuation++;i--}
- if(i<0)return Array.from({length:256},(_,n)=>n).filter(n=>n>=0x80&&n<=0xBF);
+ if(i<0)return starters();
  const lead=bytes[i], need=lead>=0xC2&&lead<=0xDF?1:lead>=0xE0&&lead<=0xEF?2:lead>=0xF0&&lead<=0xF4?3:0;
  if(need>continuation){
    let lo=0x80,hi=0xBF;
    if(continuation===0){if(lead===0xE0)lo=0xA0;if(lead===0xED)hi=0x9F;if(lead===0xF0)lo=0x90;if(lead===0xF4)hi=0x8F}
    return Array.from({length:hi-lo+1},(_,n)=>lo+n);
  }
- return Array.from({length:256},(_,n)=>n).filter(n=>n===9||n===10||n===13||(n>=32&&n<=0x7E)||(n>=0xC2&&n<=0xF4));
+ return starters();
 }
 class CHT1 {
  constructor(manifest,buffer){this.cfg=manifest.config;this.max=this.cfg.context_size;this.w={};const f=new Float32Array(buffer);for(const [k,v] of Object.entries(manifest.tensors))this.w[k]=f.subarray(v.offset,v.offset+v.length);this.layers=[];for(let l=0;l<this.cfg.layers;l++)this.layers.push({keys:Array.from({length:this.cfg.heads},()=>new Float32Array(this.max*this.cfg.width/this.cfg.heads)),values:Array.from({length:this.cfg.heads},()=>new Float32Array(this.max*this.cfg.width/this.cfg.heads))});}
@@ -38,7 +39,7 @@ class CHT1 {
    const ranked=allowed.map(id=>({id,score:logits[id]/0.68-(counts.has(id)?0.8*counts.get(id):0)})).filter(x=>Number.isFinite(x.score)).sort((a,b)=>b.score-a.score).slice(0,12);
    if(!ranked.length)break;const max=ranked[0].score,probs=ranked.map(x=>Math.exp(x.score-max));const total=probs.reduce((a,b)=>a+b,0);let r=Math.random()*total,chosen=ranked[0].id;
    for(let j=0;j<ranked.length;j++){r-=probs[j];if(r<=0){chosen=ranked[j].id;break}}
-   if(chosen===257){if(utf8Allowed(out).length!==allowed.length)continue;break}
+   if(chosen===257)break;
    out.push(chosen);logits=this.step(chosen,prompt.length+out.length-1);if(n%8===0){progressEl.textContent="Генерация: "+(n+1);await new Promise(r=>setTimeout(r,0))}
  }
  progressEl.textContent="";let answer=new TextDecoder("utf-8",{fatal:false}).decode(new Uint8Array(out));answer=answer.split("\n<user>")[0].split("\n<assistant>")[0].replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g,"").trim();return answer;}
