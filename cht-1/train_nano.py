@@ -63,7 +63,7 @@ class ChatDataset(Dataset):
                 learn = [False]
                 for message in conversation:
                     role, text = message["role"], message["content"]
-                    prefix = f"\\n<{role}>\\n".encode("utf-8")
+                    prefix = f"\n<{role}>\n".encode("utf-8")
                     ids.extend(prefix)
                     learn.extend([False] * len(prefix))
                     encoded = list(text.encode("utf-8"))
