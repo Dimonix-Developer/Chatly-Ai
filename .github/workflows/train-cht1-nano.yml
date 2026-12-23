@@ -64,7 +64,7 @@ jobs:
           python train_nano.py --data /tmp/cht1-combined.jsonl --resume /tmp/cht1-original/cht1-nano.pt --context-size 256 --steps "${{ github.event.inputs.steps || '5000' }}" --batch-size 2 --lr 0.00001 --out checkpoints/cht1-nano-improved.pt
       - name: Export browser model
         working-directory: cht-1
-        run: python export_browser.py --checkpoint checkpoints/cht1-nano-improved.pt --context-size 4096 --out-dir browser
+        run: python export_browser.py --checkpoint checkpoints/cht1-nano-improved.pt --context-size 256 --out-dir browser
       - name: Commit improved browser weights
         run: |
           git config user.name "github-actions[bot]"
