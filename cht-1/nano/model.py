@@ -23,9 +23,7 @@ class CausalSelfAttention(nn.Module):
         self.head_dim = config.width // config.heads
         self.qkv = nn.Linear(config.width, 3 * config.width, bias=False)
         self.proj = nn.Linear(config.width, config.width, bias=False)
-        self.dropout = nn.Dropout(config.dropout)
-        mask = torch.tril(torch.ones(config.context_size, config.context_size))
-        self.register_buffer("causal_mask", mask.view(1, 1, config.context_size, config.context_size), persistent=False)
+        self.dropout = config.dropout
 
     def forward(self, x):
         batch, length, width = x.shape
@@ -35,17 +33,12 @@ class CausalSelfAttention(nn.Module):
             return t.view(batch, length, self.heads, self.head_dim).transpose(1, 2)
 
         q, k, v = map(split_heads, (q, k, v))
-        # Keep a dynamic fallback so resized context windows are supported.
-        if length <= self.causal_mask.size(-1):
-            mask = self.causal_mask[:, :, :length, :length]
-        else:
-            mask = torch.tril(torch.ones(length, length, device=x.device, dtype=x.dtype))[None, None]
-        scores = (q @ k.transpose(-2, -1)) * (self.head_dim ** -0.5)
-        scores = scores.masked_fill(mask == 0, float("-inf"))
-        weights = self.dropout(F.softmax(scores, dim=-1))
-        out = weights @ v
+        out = F.scaled_dot_product_attention(
+            q, k, v, is_causal=True,
+            dropout_p=self.dropout if self.training else 0.0,
+        )
         out = out.transpose(1, 2).contiguous().view(batch, length, width)
-        return self.dropout(self.proj(out))
+        return F.dropout(self.proj(out), p=self.dropout, training=self.training)
 
 
 class FeedForward(nn.Module):
@@ -133,7 +126,10 @@ def resize_checkpoint_context(checkpoint, new_context_size):
     old_size = int(old_config["context_size"])
     if new_context_size < old_size:
         raise ValueError("New context size must be >= the checkpoint context size")
-    state = dict(checkpoint["model"])
+    state = {
+        key: value for key, value in checkpoint["model"].items()
+        if not key.endswith(".causal_mask")
+    }
     old_positions = state["position_embedding.weight"]
     if old_size != new_context_size:
         expanded = F.interpolate(
