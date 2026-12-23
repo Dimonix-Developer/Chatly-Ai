@@ -2,6 +2,7 @@
 import argparse
 import json
 import random
+import re
 import sys
 from pathlib import Path
 
@@ -14,18 +15,13 @@ BOS, EOS, PAD = 256, 257, 258
 
 
 class ChatDataset(Dataset):
-    """Keep conversations separate and calculate loss only on assistant text.
-
-    The previous implementation concatenated every role into one byte stream,
-    then cut arbitrary chunks. That taught the model to imitate user prompts and
-    role markers just as strongly as answers, and allowed chunks to cross
-    conversation boundaries.
-    """
+    """Assistant-only next-token dataset with one typo-augmented user variant."""
     def __init__(self, path, context, stride=None):
         self.context = context
         self.stride = stride or max(32, context // 2)
         self.rows = []
         self.supervised_tokens = 0
+        self.conversations = 0
 
         for line_no, line in enumerate(Path(path).read_text(encoding="utf-8").splitlines(), 1):
             if not line.strip():
@@ -34,51 +30,71 @@ class ChatDataset(Dataset):
             messages = item.get("messages")
             if not isinstance(messages, list) or not messages:
                 raise ValueError(f"Line {line_no}: expected a non-empty messages array")
-
-            ids = [BOS]
-            learn = [False]
             for message in messages:
-                role = message.get("role")
-                text = message.get("content")
-                if role not in ("system", "user", "assistant") or not isinstance(text, str):
+                if message.get("role") not in ("system", "user", "assistant") or not isinstance(message.get("content"), str):
                     raise ValueError(f"Line {line_no}: invalid role/content in message")
-                prefix = f"\n<{role}>\n".encode("utf-8")
-                ids.extend(prefix)
-                learn.extend([False] * len(prefix))
-                encoded = list(text.encode("utf-8"))
-                ids.extend(encoded)
-                learn.extend([role == "assistant"] * len(encoded))
-                if role == "assistant":
-                    ids.append(EOS)
-                    learn.append(True)
 
-            if not any(learn):
-                continue
+            # Train on the clean prompt and one realistic typo version. The answer
+            # stays identical; only user text is perturbed.
+            variants = [messages]
+            noisy = [dict(message) for message in messages]
+            changed = False
+            for message in noisy:
+                if message["role"] != "user":
+                    continue
+                source = message["content"]
+                if re.search(r"дела", source, flags=re.IGNORECASE):
+                    message["content"] = re.sub(r"дела", lambda m: "щела" if m.group(0).islower() else "Щела", source, count=1, flags=re.IGNORECASE)
+                    changed = True
+                else:
+                    match = re.search(r"[А-Яа-яЁё]{5,}", source)
+                    if match:
+                        word = match.group(0)
+                        cut = max(1, len(word) // 2)
+                        message["content"] = source[:match.start()] + word[:cut] + word[cut + 1:] + source[match.end():]
+                        changed = True
+                if changed:
+                    break
+            if changed:
+                variants.append(noisy)
 
-            # Each training row is a window from one conversation only.
-            # labels[i] supervises the next token, not the current input token.
-            last_start = max(0, len(ids) - 2)
-            starts = list(range(0, last_start + 1, self.stride))
-            if starts[-1] != last_start:
-                starts.append(last_start)
-            for start in starts:
-                chunk_ids = ids[start:start + context + 1]
-                chunk_mask = learn[start:start + context + 1]
-                if len(chunk_ids) < 2:
+            for conversation in variants:
+                ids = [BOS]
+                learn = [False]
+                for message in conversation:
+                    role, text = message["role"], message["content"]
+                    prefix = f"\\n<{role}>\\n".encode("utf-8")
+                    ids.extend(prefix)
+                    learn.extend([False] * len(prefix))
+                    encoded = list(text.encode("utf-8"))
+                    ids.extend(encoded)
+                    learn.extend([role == "assistant"] * len(encoded))
+                    if role == "assistant":
+                        ids.append(EOS)
+                        learn.append(True)
+
+                if not any(learn):
                     continue
-                x = chunk_ids[:-1]
-                y = [
-                    token if chunk_mask[i + 1] else -100
-                    for i, token in enumerate(chunk_ids[:-1])
-                ]
-                if not any(token != -100 for token in y):
-                    continue
-                self.supervised_tokens += sum(token != -100 for token in y)
-                pad = context - len(x)
-                if pad > 0:
-                    x += [PAD] * pad
-                    y += [-100] * pad
-                self.rows.append((x, y))
+                last_start = max(0, len(ids) - 2)
+                starts = list(range(0, last_start + 1, self.stride))
+                if starts[-1] != last_start:
+                    starts.append(last_start)
+                for start in starts:
+                    chunk_ids = ids[start:start + context + 1]
+                    chunk_mask = learn[start:start + context + 1]
+                    if len(chunk_ids) < 2:
+                        continue
+                    x = chunk_ids[:-1]
+                    y = [token if chunk_mask[i + 1] else -100 for i, token in enumerate(chunk_ids[:-1])]
+                    if not any(token != -100 for token in y):
+                        continue
+                    self.supervised_tokens += sum(token != -100 for token in y)
+                    pad = context - len(x)
+                    if pad > 0:
+                        x += [PAD] * pad
+                        y += [-100] * pad
+                    self.rows.append((x, y))
+                self.conversations += 1
 
         if not self.rows:
             raise ValueError("No assistant response tokens found in training data")
@@ -89,7 +105,6 @@ class ChatDataset(Dataset):
     def __getitem__(self, index):
         x, y = self.rows[index]
         return torch.tensor(x, dtype=torch.long), torch.tensor(y, dtype=torch.long)
-
 
 def main():
     parser = argparse.ArgumentParser()
@@ -127,7 +142,7 @@ def main():
     dataset = ChatDataset(args.data, config.context_size)
     loader = DataLoader(dataset, batch_size=args.batch_size, shuffle=True)
     print(
-        f"Training conversations as separate windows: {len(dataset)}; "
+        f"Training windows: {len(dataset)} (clean + typo variants from {dataset.conversations} conversations); "
         f"assistant target bytes: {dataset.supervised_tokens}; device={device}"
     )
 
