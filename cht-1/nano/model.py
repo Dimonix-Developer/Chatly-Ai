@@ -1,8 +1,4 @@
-"""CHT-1 Nano: a small decoder-only Transformer built from scratch.
-
-This is an original architecture implementation, not a wrapper around Gemma,
-Qwen, or another pretrained language model. It starts with random weights.
-"""
+"""CHT-1 Nano: original decoder-only Transformer."""
 from dataclasses import dataclass
 import torch
 from torch import nn
@@ -11,7 +7,7 @@ from torch.nn import functional as F
 
 @dataclass
 class CHT1Config:
-    vocab_size: int = 259  # 256 UTF-8 bytes + BOS, EOS, PAD
+    vocab_size: int = 259
     context_size: int = 256
     width: int = 128
     layers: int = 4
@@ -27,22 +23,22 @@ class CausalSelfAttention(nn.Module):
         self.head_dim = config.width // config.heads
         self.qkv = nn.Linear(config.width, 3 * config.width, bias=False)
         self.proj = nn.Linear(config.width, config.width, bias=False)
-        self.dropout = nn.Dropout(config.dropout)
-        mask = torch.tril(torch.ones(config.context_size, config.context_size))
-        self.register_buffer("causal_mask", mask.view(1, 1, config.context_size, config.context_size))
+        self.dropout = config.dropout
 
     def forward(self, x):
         batch, length, width = x.shape
         q, k, v = self.qkv(x).chunk(3, dim=-1)
+
         def split_heads(t):
             return t.view(batch, length, self.heads, self.head_dim).transpose(1, 2)
+
         q, k, v = map(split_heads, (q, k, v))
-        scores = (q @ k.transpose(-2, -1)) * (self.head_dim ** -0.5)
-        scores = scores.masked_fill(self.causal_mask[:, :, :length, :length] == 0, float("-inf"))
-        weights = self.dropout(F.softmax(scores, dim=-1))
-        out = weights @ v
+        out = F.scaled_dot_product_attention(
+            q, k, v, is_causal=True,
+            dropout_p=self.dropout if self.training else 0.0,
+        )
         out = out.transpose(1, 2).contiguous().view(batch, length, width)
-        return self.dropout(self.proj(out))
+        return F.dropout(self.proj(out), p=self.dropout, training=self.training)
 
 
 class FeedForward(nn.Module):
@@ -96,7 +92,7 @@ class CHT1Nano(nn.Module):
     def forward(self, tokens, targets=None):
         batch, length = tokens.shape
         if length > self.config.context_size:
-            raise ValueError("Sequence exceeds configured context_size")
+            raise ValueError(f"Sequence length {length} exceeds context_size {self.config.context_size}")
         positions = torch.arange(length, device=tokens.device)
         x = self.token_embedding(tokens) + self.position_embedding(positions)[None, :, :]
         x = self.final_norm(self.blocks(x))
@@ -119,6 +115,29 @@ class CHT1Nano(nn.Module):
             probs = F.softmax(logits, dim=-1)
             next_token = torch.multinomial(probs, num_samples=1)
             tokens = torch.cat((tokens, next_token), dim=1)
-            if next_token.item() == 257:  # EOS
+            if next_token.item() == 257:
                 break
         return tokens
+
+
+def resize_checkpoint_context(checkpoint, new_context_size):
+    """Expand learned absolute positions by interpolation; fine-tuning is still required."""
+    old_config = dict(checkpoint["config"])
+    old_size = int(old_config["context_size"])
+    if new_context_size < old_size:
+        raise ValueError("New context size must be >= the checkpoint context size")
+    state = {
+        key: value for key, value in checkpoint["model"].items()
+        if not key.endswith(".causal_mask")
+    }
+    old_positions = state["position_embedding.weight"]
+    if old_size != new_context_size:
+        expanded = F.interpolate(
+            old_positions.T.unsqueeze(0),
+            size=new_context_size,
+            mode="linear",
+            align_corners=True,
+        ).squeeze(0).T.contiguous()
+        state["position_embedding.weight"] = expanded
+    old_config["context_size"] = int(new_context_size)
+    return {"config": old_config, "model": state, "steps": int(checkpoint.get("steps", 0))}

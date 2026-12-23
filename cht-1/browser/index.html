@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#111827">
+<title>CHT-1 — Browser Engine</title>
+<style>
+:root{color-scheme:dark;font:16px system-ui;background:#0b1020;color:#e8ecf5}*{box-sizing:border-box}body{margin:0;min-height:100vh;display:flex;justify-content:center}.app{width:min(900px,100%);min-height:100vh;display:flex;flex-direction:column;padding:18px;gap:14px}.top{display:flex;justify-content:space-between;align-items:center;gap:12px}.brand{font-weight:750;font-size:21px}.muted{color:#9aa7bf;font-size:13px}.status{border:1px solid #33415f;border-radius:20px;padding:6px 10px;font-size:12px}.status.ok{color:#a7f3d0;border-color:#16634e}.status.bad{color:#fca5a5;border-color:#7f1d1d}.panel{background:#121a2d;border:1px solid #26334e;border-radius:16px;padding:14px}.notice{font-size:13px;line-height:1.5;color:#bac6da}.chat{flex:1;min-height:280px;display:flex;flex-direction:column;gap:10px;overflow:auto;padding:6px 0}.msg{max-width:90%;white-space:pre-wrap;overflow-wrap:anywhere;border-radius:14px;padding:11px 13px;line-height:1.45}.user{align-self:flex-end;background:#253b66}.assistant{align-self:flex-start;background:#17243a;border:1px solid #293b5c}.composer{display:flex;gap:8px}.composer textarea{flex:1;resize:vertical;min-height:54px;max-height:180px;border-radius:12px;border:1px solid #35435e;background:#10182a;color:inherit;padding:12px;font:inherit}.composer button,button{background:#315caa;color:white;border:0;border-radius:12px;padding:10px 15px;font:inherit;cursor:pointer}button:disabled{opacity:.45;cursor:default}.actions{display:flex;gap:8px;flex-wrap:wrap}.actions button{background:#26334e;font-size:13px}.small{font-size:12px;color:#93a3bd}
+</style>
+</head>
+<body><main class="app">
+<header class="top"><div><div class="brand">CHT-1 <span class="muted">Browser Engine</span></div><div class="muted">Собственная модель Chatly · локальный запуск</div></div><span id="status" class="status">Проверка модели…</span></header>
+<section class="panel notice">Модель выполняется на устройстве в открытой вкладке. Сайт может быть доступен круглосуточно, но генерация не работает в фоне, если вкладка закрыта. Текущий контекст — 4096 байтовых токенов, а не 4096 обычных слов.</section>
+<div id="chat" class="chat" aria-live="polite"></div>
+<div class="composer"><textarea id="prompt" placeholder="Напиши сообщение CHT-1…" rows="2"></textarea><button id="send" disabled>Отправить</button></div>
+<div class="actions"><button id="clear">Очистить чат</button><button id="reset">Сбросить память</button><span class="small" id="progress"></span></div>
+<footer class="small">Экспериментальная модель. Ответы могут быть неточными. История сохраняется только в этом браузере.</footer>
+</main><script type="module" src="./app.js"></script></body></html>
