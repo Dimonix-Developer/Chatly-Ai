@@ -455,8 +455,7 @@ document.addEventListener("DOMContentLoaded",function(){
   const CLOUD_API="https://chatly-ai-cloud.dimasitokhov.workers.dev/v1";
   const apiForModel=()=>CLOUD_API;
   const requestWithFallback=async(id,init)=>fetch(CLOUD_API+"/chat/completions",init);
-  const headersForModel=()=>({"Content-Type":"application/json"});
-  const queueHeadersForModel=id=>headersForModel(id);
+
  const headersForModel=()=>({"Content-Type":"application/json"});
  const queueHeadersForModel=id=>headersForModel(id);
  const modelNames={cht1:"✦ CHT-1 · Gemma 4 26B",cloud:"☁️ Gemma 4 26B · облако",glm:"🧠 Chatly Reasoning · Gemma 4",tiny:"⚡ Chat Nano · Gemma 4",qwen:"⚡ Chat Nano+ · Gemma 4"};
