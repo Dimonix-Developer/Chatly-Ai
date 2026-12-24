@@ -19,3 +19,15 @@ A Mineflayer bot for a Minecraft Java server. It connects using offline-mode ide
 - Spectator mode requires an administrator to set it on the server. The bot does not have OP by default.
 - It does not automatically ban, kick, or teleport anyone. The Bedrock review room and admin-confirmed teleport still need secure server-side integration and its coordinates or an in-world setup mechanism.
 - It can observe protocol-visible chat/entities, not a player's screen or every client-side action. Movement anomalies alone are not proof of cheating.
+
+## Security activity page
+
+Open `/security` on the deployed Guardian service. Enter the existing `GUARDIAN_CONTROL_TOKEN` to view the latest observed player events. The page uses the token only in the current tab and does not ask for Minecraft account passwords.
+
+The service stores up to 500 events in its persistent `/data` volume:
+- player join and leave;
+- public chat activity (message text is not stored);
+- command names (arguments are not stored);
+- observed game-mode changes.
+
+The history is not a full server audit. Mineflayer can only observe events while the bot is connected. It does not record every block interaction or client-side action. On an offline-mode server, a username is not proof of account ownership; the same nickname can be impersonated. Do not use this history alone to decide who owns an account or to punish a player.
