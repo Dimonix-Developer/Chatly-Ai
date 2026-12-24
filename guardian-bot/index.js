@@ -80,6 +80,10 @@ function handlePlayerGamemodeChange (player) {
   const currentMode = Number(player.gamemode)
   const previousMode = lastKnownGamemodes.get(key)
   lastKnownGamemodes.set(key, currentMode)
+  if (previousMode !== undefined && previousMode !== currentMode) {
+    const modeNames = { 0: 'Выживание', 1: 'Творческий', 2: 'Приключение', 3: 'Наблюдатель' }
+    recordActivity('gamemode', name, 'Игровой режим: ' + (modeNames[currentMode] || 'неизвестен'))
+  }
   if (previousMode === undefined || previousMode === currentMode || currentMode !== 1) return
 
   // A current ban always takes priority over trust and temporary monitoring pauses.
@@ -391,6 +395,27 @@ function startPlayerMonitor () {
 }
 
 const crypto = require('node:crypto')
+const ACTIVITY_FILE = process.env.GUARDIAN_ACTIVITY_FILE || '/data/guardian-activity.json'
+let activityEvents = []
+try {
+  if (fs.existsSync(ACTIVITY_FILE)) {
+    const saved = JSON.parse(fs.readFileSync(ACTIVITY_FILE, 'utf8'))
+    if (Array.isArray(saved)) activityEvents = saved.slice(-500)
+  }
+} catch (error) { console.error('[Guardian] activity history restore failed:', error.message) }
+function recordActivity (type, username, details = '') {
+  const name = String(username || '').trim().slice(0, 16)
+  if (!name || name.toLowerCase() === String(config.username).toLowerCase()) return
+  activityEvents.push({
+    id: crypto.randomUUID(),
+    type: String(type || 'event').slice(0, 32),
+    username: name,
+    details: cleanChat(details).slice(0, 180),
+    createdAt: new Date().toISOString()
+  })
+  if (activityEvents.length > 500) activityEvents = activityEvents.slice(-500)
+  saveJsonFile(ACTIVITY_FILE, activityEvents)
+}
 function sendControlJson (res, status, value) {
   res.writeHead(status, { 'content-type': 'application/json', 'cache-control': 'no-store' })
   res.end(JSON.stringify(value))
@@ -402,6 +427,13 @@ function controlAuthorized (req) {
   return crypto.timingSafeEqual(Buffer.from(supplied), Buffer.from(expected))
 }
 const server = http.createServer((req, res) => {
+  if (req.method === 'GET' && (req.url === '/security' || req.url === '/security.html')) {
+    return fs.readFile(path.join(__dirname, 'security.html'), (error, html) => {
+      if (error) return sendControlJson(res, 404, { error: 'Security dashboard not found' })
+      res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' })
+      res.end(html)
+    })
+  }
   if (req.url === '/health') {
     res.writeHead(200, { 'content-type': 'application/json' })
     return res.end(JSON.stringify({ service: 'Chatly_Guardian', state, minecraft: config.host, username: config.username, lastError }))
@@ -414,6 +446,17 @@ const server = http.createServer((req, res) => {
     }
     if (req.method === 'GET' && req.url === '/api/control/alerts') {
       return sendControlJson(res, 200, { alerts: guardianAlerts.slice().reverse() })
+    }
+    if (req.method === 'GET' && req.url === '/api/control/activity') {
+      const onlinePlayers = bot?.players
+        ? Object.keys(bot.players).filter(name => name.toLowerCase() !== String(config.username).toLowerCase())
+        : []
+      return sendControlJson(res, 200, {
+        events: activityEvents.slice().reverse().slice(0, 300),
+        onlinePlayers,
+        totalStored: activityEvents.length,
+        note: 'Offline-mode usernames are not verified identities. The bot only records events it can observe while connected.'
+      })
     }
     if (req.method === 'POST') {
       let raw = ''
@@ -710,7 +753,10 @@ async function connect () {
     })
 
     bot.on('playerJoined', player => {
-      if (player.username) lastKnownGamemodes.set(player.username.toLowerCase(), Number(player.gamemode))
+      if (player.username) {
+        lastKnownGamemodes.set(player.username.toLowerCase(), Number(player.gamemode))
+        recordActivity('join', player.username, 'Игрок подключился к серверу')
+      }
       const existingBan = player.username ? temporaryBans[player.username.toLowerCase()] : null
       if (existingBan && existingBan.expiresAt > Date.now()) {
         bot.chat('/ban ' + player.username + ' ' + (existingBan.reason || 'Последи за поведением.'))
@@ -748,7 +794,10 @@ async function connect () {
     })
 
     bot.on('playerLeft', player => {
-      if (player.username) lastKnownGamemodes.delete(player.username.toLowerCase())
+      if (player.username) {
+        lastKnownGamemodes.delete(player.username.toLowerCase())
+        recordActivity('leave', player.username, 'Игрок отключился от сервера')
+      }
       if (player.username && player.username !== bot.username) {
         console.log('[Guardian] player left: ' + player.username)
         observedPlayers.delete(player.username)
@@ -765,6 +814,10 @@ async function connect () {
       const afkState = afkPlayers.get(String(username || '').toLowerCase())
       if (afkState) afkState.lastActiveAt = Date.now()
       const text = String(message || '').trim()
+      if (text) {
+        const command = text.match(/^\/([A-Za-z0-9_]+)/)
+        recordActivity(command ? 'command' : 'chat', username, command ? 'Команда /' + command[1] : 'Сообщение в публичном чате')
+      }
       if (/^Ai-Pong\s+shutdown\s+now$/i.test(text)) {
         if (username.toLowerCase() !== config.adminName.toLowerCase()) {
           bot.chat('Эта команда доступна только администратору.')
