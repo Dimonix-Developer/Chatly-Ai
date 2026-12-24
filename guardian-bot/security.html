@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#111318">
+<title>Chatly Guardian · История сервера</title>
+<style>
+:root{color-scheme:dark;--bg:#111318;--panel:#1b1e27;--line:#343845;--text:#f2f3f7;--muted:#a5a9b5;--accent:#b9adff}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at top,#25233a 0,#111318 52%);color:var(--text);font:15px Inter,system-ui,Arial,sans-serif;min-height:100vh}
+main{width:min(920px,100%);margin:auto;padding:28px 16px 48px}.top{display:flex;align-items:center;gap:12px;margin-bottom:22px}.mark{width:44px;height:44px;border-radius:14px;background:linear-gradient(145deg,#c7bcff,#7868e9);display:grid;place-items:center;color:#171522;font-weight:900;font-size:20px}.title{font-size:23px;font-weight:800;letter-spacing:-.5px}.subtitle{color:var(--muted);font-size:12px;margin-top:3px}
+.card{background:#1b1e27eF;border:1px solid var(--line);border-radius:17px;padding:17px;margin:14px 0;box-shadow:0 12px 36px #0003}
+label{display:block;color:var(--muted);font-size:12px;margin-bottom:7px}input{width:100%;background:#101219;border:1px solid #444958;border-radius:10px;padding:12px;color:var(--text);font:inherit;outline:none}input:focus{border-color:var(--accent)}
+button{border:0;border-radius:10px;padding:11px 15px;background:var(--accent);color:#171522;font-weight:750;font:inherit;cursor:pointer}button.secondary{background:#303441;color:var(--text)}button:disabled{opacity:.55;cursor:wait}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.hint{font-size:12px;color:var(--muted);line-height:1.55;margin-top:12px}.warning{border:1px solid #765b31;background:#332a1c;color:#ffe0a6;border-radius:12px;padding:12px;font-size:12px;line-height:1.55;margin:14px 0}
+.stats{display:flex;gap:10px;flex-wrap:wrap;margin:12px 0}.stat{background:#242835;border:1px solid var(--line);border-radius:12px;padding:10px 13px;min-width:130px}.stat b{display:block;font-size:20px}.stat span{font-size:11px;color:var(--muted)}
+.events{display:grid;gap:9px;margin-top:14px}.event{display:grid;grid-template-columns:110px 1fr auto;gap:12px;align-items:center;background:#242833;border:1px solid #363b49;border-radius:12px;padding:12px}.kind{font-size:11px;color:var(--accent);font-weight:750;text-transform:uppercase;letter-spacing:.4px}.who{font-weight:700}.detail{font-size:12px;color:var(--muted);margin-top:4px}.time{font-size:11px;color:var(--muted);text-align:right;white-space:nowrap}.empty{color:var(--muted);padding:24px;text-align:center;border:1px dashed #444958;border-radius:12px}.online{display:flex;gap:7px;flex-wrap:wrap}.chip{font-size:12px;background:#20382e;color:#a8e6c3;border:1px solid #315d49;border-radius:99px;padding:6px 10px}
+@media(max-width:600px){main{padding:18px 12px 32px}.event{grid-template-columns:1fr auto;gap:6px}.kind{grid-column:1/-1}.time{grid-column:2;grid-row:2}.title{font-size:20px}}
+</style>
+</head>
+<body>
+<main>
+  <div class="top"><div class="mark">G</div><div><div class="title">Chatly Guardian</div><div class="subtitle">История входов и активности Minecraft-сервера</div></div></div>
+  <section class="card">
+    <label for="token">Секретный токен панели Guardian</label>
+    <input id="token" type="password" autocomplete="off" placeholder="Вставь токен панели — не пароль Minecraft">
+    <div class="actions"><button id="connect">Подключить</button><button id="refresh" class="secondary" disabled>Обновить</button><button id="clear" class="secondary">Очистить поле</button></div>
+    <div id="status" class="hint">Токен используется только в этой вкладке и не сохраняется.</div>
+  </section>
+  <div class="warning"><b>Важно про offline-mode:</b> если на сервере выключена онлайн-аутентификация, никнейм не подтверждает личность владельца аккаунта. Другой человек может зайти под тем же ником. Эта история показывает наблюдаемые события, но не доказывает, кто именно сидел за аккаунтом. Пароли и IP-адреса панель не собирает.</div>
+  <section class="card">
+    <b>Сейчас на сервере</b><div id="online" class="online" style="margin-top:10px"><span class="hint">Нет данных</span></div>
+    <div class="stats"><div class="stat"><b id="total">—</b><span>Событий сохранено</span></div><div class="stat"><b id="shown">—</b><span>Показано в истории</span></div></div>
+    <div id="events" class="events"><div class="empty">Подключи панель, чтобы загрузить историю.</div></div>
+    <div class="hint">Хранится до 500 последних событий: входы, выходы, сообщения в публичном чате, команды (только название) и смены игрового режима. События записываются, пока бот Guardian подключён к серверу. Это не полный аудит блоков и всех действий клиента.</div>
+  </section>
+</main>
+<script>
+const tokenInput=document.getElementById('token'),connectBtn=document.getElementById('connect'),refreshBtn=document.getElementById('refresh'),clearBtn=document.getElementById('clear'),statusEl=document.getElementById('status'),eventsEl=document.getElementById('events');
+let token='';
+const labels={join:'Вход',leave:'Выход',chat:'Чат',command:'Команда',gamemode:'Режим'};
+function el(tag,cls,text){const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n}
+function setStatus(text){statusEl.textContent=text}
+function render(data){
+ const players=document.getElementById('online');players.replaceChildren();
+ if(data.onlinePlayers?.length){for(const name of data.onlinePlayers)players.append(el('span','chip',name))}
+ else players.append(el('span','hint','Сейчас игроков не видно'));
+ document.getElementById('total').textContent=String(data.totalStored??0);
+ document.getElementById('shown').textContent=String(data.events?.length??0);
+ eventsEl.replaceChildren();
+ if(!data.events?.length){eventsEl.append(el('div','empty','История пока пустая.'));return}
+ for(const item of data.events){
+  const card=el('div','event'),kind=el('div','kind',labels[item.type]||item.type||'Событие'),main=el('div',''),who=el('div','who',item.username||'Неизвестный игрок'),detail=el('div','detail',item.details||''),time=el('div','time','');
+  let date=new Date(item.createdAt);time.textContent=Number.isNaN(date.getTime())?'':date.toLocaleString('ru-RU');
+  main.append(who,detail);card.append(kind,main,time);eventsEl.append(card)
+ }
+}
+async function load(){
+ if(!token){setStatus('Сначала введи токен панели.');return}
+ refreshBtn.disabled=true;connectBtn.disabled=true;setStatus('Загружаю историю…');
+ try{
+  const response=await fetch('/api/control/activity',{headers:{Authorization:'Bearer '+token},cache:'no-store'});
+  const data=await response.json().catch(()=>({}));
+  if(!response.ok)throw new Error(data.error||('HTTP '+response.status));
+  render(data);refreshBtn.disabled=false;setStatus('Подключено. История обновлена.')
+ }catch(error){setStatus('Не удалось подключиться: '+error.message);refreshBtn.disabled=false}
+ finally{connectBtn.disabled=false}
+}
+connectBtn.addEventListener('click',()=>{token=tokenInput.value.trim();load()});
+refreshBtn.addEventListener('click',load);
+clearBtn.addEventListener('click',()=>{token='';tokenInput.value='';refreshBtn.disabled=true;setStatus('Поле очищено. Токен не сохранён.');eventsEl.replaceChildren(el('div','empty','Подключи панель, чтобы загрузить историю.'))});
+tokenInput.addEventListener('keydown',e=>{if(e.key==='Enter'){token=tokenInput.value.trim();load()}});
+</script>
+</body>
+</html>
