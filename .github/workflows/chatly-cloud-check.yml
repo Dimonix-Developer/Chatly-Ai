@@ -1,0 +1,46 @@
+name: Chatly cloud engine checks
+on:
+  push:
+    branches: [main, cht-1-browser-engine]
+    paths:
+      - "index.html"
+      - "cht-1/browser/**"
+      - "README.md"
+      - ".github/workflows/chatly-cloud-check.yml"
+  pull_request:
+    paths:
+      - "index.html"
+      - "cht-1/browser/**"
+jobs:
+  syntax:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Extract inline JavaScript
+        run: |
+          node <<'NODE'
+          const fs = require('node:fs');
+          const html = fs.readFileSync('index.html', 'utf8');
+          const blocks = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)];
+          let count = 0;
+          for (const match of blocks) {
+            const attrs = match[1] || '';
+            const source = match[2] || '';
+            if (!source.trim()) continue;
+            const extension = /type=["']module["']/.test(attrs) ? 'mjs' : 'js';
+            fs.writeFileSync('/tmp/chatly-inline-' + (++count) + '.' + extension, source);
+          }
+          if (!count) throw new Error('No inline scripts found');
+          console.log('Extracted ' + count + ' inline script blocks');
+          NODE
+      - name: Check inline scripts
+        run: |
+          for file in /tmp/chatly-inline-*; do
+            echo "Checking $file"
+            node --check "$file"
+          done
+      - name: Check cloud browser engine
+        run: node --check cht-1/browser/app.js
