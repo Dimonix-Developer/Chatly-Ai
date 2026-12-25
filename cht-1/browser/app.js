@@ -26,7 +26,7 @@ async function send(){
  busy=true;sendBtn.disabled=true;promptEl.value="";
  history.push({role:"user",text});addMessage("user",text);save();
  const pending=addMessage("assistant","");pending.textContent="";pending.classList.add("small");
- progressEl.textContent="Подключаем Gemma 4…";
+ progressEl.textContent="Подключаем облако Chatly…";
  controller=new AbortController();const timer=setTimeout(()=>controller?.abort(),180000);
  try{
   const messages=[{role:"system",content:SYSTEM},...history.slice(-24).map(m=>({role:m.role,content:m.text.slice(0,12000)}))];
@@ -36,7 +36,7 @@ async function send(){
   const answer=data.choices?.[0]?.message?.content;
   if(typeof answer!=="string"||!answer.trim())throw new Error("Модель не вернула текстовый ответ.");
   pending.classList.remove("small");pending.textContent=answer;
-  history.push({role:"assistant",text:answer});save();status("Gemma 4 · ответ получен","ok");
+  history.push({role:"assistant",text:answer});save();status("Облако Chatly · ответ получен","ok");
  }catch(error){
   const message=error.name==="AbortError"?"Превышено время ожидания. Попробуй ещё раз.":"Не удалось получить ответ: "+(error.message||String(error));
   pending.classList.remove("small");pending.textContent=message;status("Ошибка облачного запроса","bad");
