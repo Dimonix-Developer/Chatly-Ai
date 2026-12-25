@@ -1,7 +1,7 @@
 const $=s=>document.querySelector(s);
 const statusEl=$("#status"),chatEl=$("#chat"),promptEl=$("#prompt"),sendBtn=$("#send"),progressEl=$("#progress");
 const API="https://chatly-ai-cloud.dimasitokhov.workers.dev/v1";
-const SYSTEM="Ты — CHT-1, облачный помощник Chatly на базе Gemma 4. Отвечай по-русски, если пользователь не выбрал другой язык. Будь дружелюбным, точным и практичным. Не выдумывай факты и не утверждай, что выполнил действия, которых не делал.";
+const SYSTEM="Ты — CHT-1, облачный помощник Chatly на облачной модели Chatly. Отвечай по-русски, если пользователь не выбрал другой язык. Будь дружелюбным, точным и практичным. Не выдумывай факты и не утверждай, что выполнил действия, которых не делал.";
 let history=[];
 try{const saved=JSON.parse(localStorage.getItem("cht1-history")||"[]");if(Array.isArray(saved))history=saved.filter(m=>m&&["user","assistant"].includes(m.role)&&typeof m.text==="string").slice(-30)}catch{}
 let busy=false,serverReady=false,controller=null;
@@ -16,7 +16,7 @@ async function checkCloud(){
   const response=await fetch(API+"/health",{method:"GET",cache:"no-store",signal:timeout});
   const data=await response.json().catch(()=>({}));
   if(!response.ok||data.status!=="ok")throw new Error(data.error?.message||("HTTP "+response.status));
-  serverReady=true;sendBtn.disabled=false;status("Gemma 4 · облако онлайн","ok");
+  serverReady=true;sendBtn.disabled=false;status("Облако Chatly · онлайн","ok");
  }catch(error){status("Облачный сервер временно недоступен","bad");progressEl.textContent=error.message||"Проверь интернет-соединение."}
 }
 function showError(message){addMessage("assistant",message)}
