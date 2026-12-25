@@ -10,7 +10,7 @@
 </head>
 <body><main class="app">
 <header class="top"><div><div class="brand">CHT-1 <span class="muted">Cloud Browser Engine</span></div><div class="muted">Собственная модель Chatly · локальный запуск</div></div><span id="status" class="status">Проверка модели…</span></header>
-<section class="panel notice">CHT-1 Browser Engine подключён к облачному серверу Cloudflare Workers AI и использует Gemma 4 26B A4B. Домашний компьютер и файл model.bin не нужны: интерфейс загружается с GitHub Pages, а генерация выполняется в облаке при отправке запроса. Для доступа нужен интернет; при достижении лимитов облачного сервиса запросы могут временно приостанавливаться.</section>
+<section class="panel notice">CHT-1 Browser Engine подключён к облачному серверу Cloudflare Workers AI и использует облачную текстовую модель Chatly. Домашний компьютер и файл model.bin не нужны: интерфейс загружается с GitHub Pages, а генерация выполняется в облаке при отправке запроса. Для доступа нужен интернет; при достижении лимитов облачного сервиса запросы могут временно приостанавливаться.</section>
 <div id="chat" class="chat" aria-live="polite"></div>
 <div class="composer"><textarea id="prompt" placeholder="Напиши сообщение CHT-1…" rows="2"></textarea><button id="send" disabled>Отправить</button></div>
 <div class="actions"><button id="clear">Очистить чат</button><button id="reset">Сбросить память</button><span class="small" id="progress"></span></div>
