@@ -280,7 +280,7 @@ document.addEventListener("DOMContentLoaded",function(){
 <div class="mobile-menu-backdrop" id="mobileMenuBackdrop" aria-hidden="true"></div>
 <main class="main">
   <header class="topbar">
-    <div class="top-left"><button class="icon-btn" id="menuToggle" aria-label="Открыть меню">☰</button><div><div class="model-name">Chatly AI</div><button class="model-switch-btn" id="otherModelsToggle" type="button" aria-expanded="false">Другие модели ▾</button><select id="modelSelect" aria-label="Выбрать модель" title="Выбрать доступную модель" class="other-models-hidden"><option value="cht1">✦ CHT-1 · Chatly</option><option value="cloud">☁️ Google Gemma 4 · облако</option><option value="glm">🧠 Gemma 4 · облако</option><option value="qwen">⚡ Qwen 2.5 1.5B</option><option value="tiny">🛟 TinyLlama 1.1B · временная модель</option></select></div></div>
+    <div class="top-left"><button class="icon-btn" id="menuToggle" aria-label="Открыть меню">☰</button><div><div class="model-name">Chatly AI</div><button class="model-switch-btn" id="otherModelsToggle" type="button" aria-expanded="false">Другие модели ▾</button><select id="modelSelect" aria-label="Выбрать модель" title="Выбрать доступную модель" class="other-models-hidden"><option value="cht1">✦ CHT-1 · Chatly</option><option value="cloud">☁️ CHT-1 · облако</option><option value="glm">🧠 CHT-2 · облако</option><option value="qwen">⚡ Qwen 2.5 1.5B</option><option value="tiny">🛟 TinyLlama 1.1B · временная модель</option></select></div></div>
 <button class="icon-btn" id="imageGeneratorTop" type="button" title="Открыть генератор изображений" aria-label="Открыть генератор изображений">🎨</button><div class="status" id="status">● Проверяем сервер…</div>
   </header>
   <section class="content"><div class="server-banner" id="serverBanner" role="status" aria-live="polite"></div>
@@ -414,7 +414,7 @@ document.addEventListener("DOMContentLoaded",function(){
 <div class="overlay" id="settingsOverlay">
  <section class="modal" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
   <div class="modal-head"><h2 id="settingsTitle">Настройки Chatly AI</h2><button class="modal-x" id="settingsX" type="button" aria-label="Закрыть окно">×</button></div>
-   <div class="field"><span>Облачный движок</span><input id="cloudApiDisplay" type="text" readonly value="Cloudflare Workers AI · Gemma 4 26B A4B"></div>
+   <div class="field"><span>Облачный движок</span><input id="cloudApiDisplay" type="text" readonly value="Cloudflare Workers AI · облачная модель"></div>
    <p class="field" style="color:var(--muted);font-size:12px;line-height:1.5">Все режимы Chatly используют один облачный сервер. Домашний компьютер и локальные API больше не требуются.</p>
    <label class="field"><span>Температура ответа</span><input id="temperatureInput" type="number" min="0" max="4" step="0.1"></label>
   <label class="field"><span>Желаемая длина ответа (токены)</span><input id="tokensInput" type="number" min="1" step="1" inputmode="numeric" placeholder="Например, 512"></label>
@@ -458,7 +458,7 @@ document.addEventListener("DOMContentLoaded",function(){
 
  const headersForModel=()=>({"Content-Type":"application/json"});
  const queueHeadersForModel=id=>headersForModel(id);
- const modelNames={cht1:"✦ CHT-1 · Gemma 4 26B",cloud:"☁️ Gemma 4 26B · облако",glm:"🧠 Chatly Reasoning · Gemma 4",tiny:"⚡ Chat Nano · Gemma 4",qwen:"⚡ Chat Nano+ · Gemma 4"};
+ const modelNames={cht1:"✦ CHT-1",cloud:"☁️ CHT-1 · облако",glm:"🧠 CHT-2",tiny:"⚡ CHT Base",qwen:"⚡ CHT Nano"};
  let serverStates={cht1:false,cloud:false,glm:false,tiny:false,qwen:false};let serverLoadingStates={cht1:false,cloud:false,glm:false,tiny:false,qwen:false};let serverFallbackStates={cht1:false,cloud:false,glm:false,tiny:false,qwen:false};
  if(localStorage.getItem("chatly_ai_defaults_v3")!=="1"){localStorage.setItem("chatly_ai_temperature","0.7");localStorage.setItem("chatly_ai_tokens","300");localStorage.setItem("chatly_ai_defaults_v3","1");}
   if(localStorage.getItem("chatly_ai_defaults_v6")!=="1"){localStorage.setItem("chatly_ai_tokens","200");localStorage.setItem("chatly_ai_defaults_v6","1");}
@@ -550,7 +550,7 @@ document.addEventListener("DOMContentLoaded",function(){
   if(showQueueButton)addQueueButton(content);el.append(avatar,body);$("messages").append(el);if(scroll)$("messages").scrollTop=$("messages").scrollHeight;return content;
  }
   async function check(){
-   setStatus("Проверяем облачный сервер Gemma 4…");
+   setStatus("Проверяем облачный сервер Chatly…");
    const probe=async(url)=>{
     const probeController=new AbortController();
     const timer=setTimeout(()=>probeController.abort(),8000);
@@ -591,7 +591,7 @@ document.addEventListener("DOMContentLoaded",function(){
    if(!window.chatlyMaintenanceState?.closed&&!state.online){
     banner.classList.add("visible");banner.replaceChildren();
     const strong=document.createElement("strong");strong.textContent="⛔ Облачный сервер недоступен";
-    const span=document.createElement("span");span.textContent=state.loading?"Gemma 4 подключается. Chatly проверит сервер ещё раз автоматически.":"Облачный сервер Gemma 4 временно не отвечает. Проверь интернет и попробуй позже. Домашний компьютер для генерации не нужен.";
+    const span=document.createElement("span");span.textContent=state.loading?"Облачная модель подключается. Chatly проверит сервер ещё раз автоматически.":"Облачный сервер Chatly временно не отвечает. Проверь интернет и попробуй позже. Домашний компьютер для генерации не нужен.";
     banner.append(strong,span);
    }else if(!window.chatlyMaintenanceState?.closed){banner.classList.remove("visible");banner.textContent="";}
    return state.online;
@@ -1155,7 +1155,7 @@ document.addEventListener("DOMContentLoaded",function(){
    if(activeId===c.id){render();if(infoCardData){const visibleMessage=$("messages").lastElementChild;const messageBody=visibleMessage?.querySelector(".message-body");if(messageBody){const oldCard=messageBody.querySelector(".info-card");if(oldCard)oldCard.remove();const cardHost=document.createElement("div");renderInfoCard(cardHost,infoCardData);const infoCard=cardHost.firstElementChild;const messageText=messageBody.querySelector(".message-text");if(infoCard&&messageText)messageBody.insertBefore(infoCard,messageText);else if(infoCard)messageBody.append(infoCard);}} $("messages").scrollTop=$("messages").scrollHeight;}
    setStatus((modelNames[modelId]||"Модель")+" ответила","ok");
   }catch(e){
-    const message=e.name==="AbortError"?(requestTimedOut?"Облачный сервер не прислал ответ за 180 секунд. Попробуй ещё раз позже.":"Генерация остановлена."):(e instanceof TypeError&&/fetch/i.test(e.message))?"Не удалось связаться с облачным сервером Gemma 4. Проверь интернет-соединение.":"Ошибка: "+(e.message||String(e));
+    const message=e.name==="AbortError"?(requestTimedOut?"Облачный сервер не прислал ответ за 180 секунд. Попробуй ещё раз позже.":"Генерация остановлена."):(e instanceof TypeError&&/fetch/i.test(e.message))?"Не удалось связаться с облачным сервером Chatly. Проверь интернет-соединение.":"Ошибка: "+(e.message||String(e));
    const serverUnavailable=!responseReceived&&((e instanceof TypeError)||/Failed to fetch|NetworkError|Load failed|не удалось связаться с сервером/i.test(String(e.message||e)));
    if(serverUnavailable){
     serverStates[modelId]=false;
@@ -1298,7 +1298,7 @@ document.addEventListener("DOMContentLoaded",function(){
 
  $("chatlyLogin").onclick=()=>{const returnUrl=encodeURIComponent(window.location.href);window.location.href="https://dimonix-developer.github.io/chatly-id/?returnUrl="+returnUrl;};
  $("otherModelsToggle").addEventListener("click",()=>{const select=$("modelSelect"),open=select.classList.toggle("other-models-visible");$("otherModelsToggle").setAttribute("aria-expanded",String(open));$("otherModelsToggle").textContent=open?"Скрыть другие модели ▴":"Другие модели ▾";});
- $("modelSelect").addEventListener("change",()=>{modelId=$("modelSelect").value;$("modelSelect").classList.remove("other-models-visible");$("otherModelsToggle").setAttribute("aria-expanded","false");$("otherModelsToggle").textContent="Другие модели ▾";localStorage.setItem("chatly_ai_model",modelId);const fallback=!!serverFallbackStates[modelId];setStatus(modelNames[modelId]+(serverStates[modelId]?" · готова":serverLoadingStates[modelId]?" · загружается":fallback?" · облачная Gemma 4 доступна":" · сервер не отвечает"),serverStates[modelId]||fallback?"ok":serverLoadingStates[modelId]?"warn":"bad");});$("newChat").onclick=()=>newChat(false);$("newTemporaryChat").onclick=()=>newChat(true);$("archiveToggle").onclick=()=>{showArchived=!showArchived;$("archiveToggle").textContent=showArchived?"↩ Скрыть архив":"🗄 Показать архив";renderList();};$("memoryOpen").onclick=()=>{$("memoryText").value=localStorage.getItem("chatly_ai_memory")||"";$("memoryOverlay").classList.add("open");};const closeMemory=()=>$("memoryOverlay").classList.remove("open");$("memoryX").onclick=closeMemory;$("memoryCancel").onclick=closeMemory;$("memoryOverlay").onclick=e=>{if(e.target===$("memoryOverlay"))closeMemory();};$("memorySave").onclick=()=>{localStorage.setItem("chatly_ai_memory",$("memoryText").value.trim().slice(0,5000));closeMemory();setStatus("Память сохранена на этом устройстве","ok");};$("memoryCloudSync").onclick=async()=>{const value=$("memoryText").value.trim().slice(0,5000);if(typeof window.chatlyAiSyncMemory!=="function"){setStatus("Войди через Chatly ID для синхронизации","warn");return;}const button=$("memoryCloudSync");button.disabled=true;button.textContent="Синхронизирую…";try{await window.chatlyAiSyncMemory(value);localStorage.setItem("chatly_ai_memory",value);setStatus("Память синхронизирована через Chatly ID","ok");}catch(error){console.warn("Chatly memory sync:",error);setStatus("Не удалось синхронизировать: "+String(error.message||error),"bad");}finally{button.disabled=false;button.textContent="☁ Синхронизировать";}};$("memoryClear").onclick=()=>{$("memoryText").value="";localStorage.removeItem("chatly_ai_memory");setStatus("Память очищена","ok");};$("sendBtn").onclick=send;$("stopBtn").onclick=()=>controller?.abort();$("searchChats").oninput=renderList;const mobileBackdrop=$("mobileMenuBackdrop");const closeMobileMenu=()=>{$("sidebar").classList.remove("open");mobileBackdrop?.classList.remove("visible");$("menuToggle").setAttribute("aria-expanded","false");};
+ $("modelSelect").addEventListener("change",()=>{modelId=$("modelSelect").value;$("modelSelect").classList.remove("other-models-visible");$("otherModelsToggle").setAttribute("aria-expanded","false");$("otherModelsToggle").textContent="Другие модели ▾";localStorage.setItem("chatly_ai_model",modelId);const fallback=!!serverFallbackStates[modelId];setStatus(modelNames[modelId]+(serverStates[modelId]?" · готова":serverLoadingStates[modelId]?" · загружается":fallback?" · облако доступно":" · сервер не отвечает"),serverStates[modelId]||fallback?"ok":serverLoadingStates[modelId]?"warn":"bad");});$("newChat").onclick=()=>newChat(false);$("newTemporaryChat").onclick=()=>newChat(true);$("archiveToggle").onclick=()=>{showArchived=!showArchived;$("archiveToggle").textContent=showArchived?"↩ Скрыть архив":"🗄 Показать архив";renderList();};$("memoryOpen").onclick=()=>{$("memoryText").value=localStorage.getItem("chatly_ai_memory")||"";$("memoryOverlay").classList.add("open");};const closeMemory=()=>$("memoryOverlay").classList.remove("open");$("memoryX").onclick=closeMemory;$("memoryCancel").onclick=closeMemory;$("memoryOverlay").onclick=e=>{if(e.target===$("memoryOverlay"))closeMemory();};$("memorySave").onclick=()=>{localStorage.setItem("chatly_ai_memory",$("memoryText").value.trim().slice(0,5000));closeMemory();setStatus("Память сохранена на этом устройстве","ok");};$("memoryCloudSync").onclick=async()=>{const value=$("memoryText").value.trim().slice(0,5000);if(typeof window.chatlyAiSyncMemory!=="function"){setStatus("Войди через Chatly ID для синхронизации","warn");return;}const button=$("memoryCloudSync");button.disabled=true;button.textContent="Синхронизирую…";try{await window.chatlyAiSyncMemory(value);localStorage.setItem("chatly_ai_memory",value);setStatus("Память синхронизирована через Chatly ID","ok");}catch(error){console.warn("Chatly memory sync:",error);setStatus("Не удалось синхронизировать: "+String(error.message||error),"bad");}finally{button.disabled=false;button.textContent="☁ Синхронизировать";}};$("memoryClear").onclick=()=>{$("memoryText").value="";localStorage.removeItem("chatly_ai_memory");setStatus("Память очищена","ok");};$("sendBtn").onclick=send;$("stopBtn").onclick=()=>controller?.abort();$("searchChats").oninput=renderList;const mobileBackdrop=$("mobileMenuBackdrop");const closeMobileMenu=()=>{$("sidebar").classList.remove("open");mobileBackdrop?.classList.remove("visible");$("menuToggle").setAttribute("aria-expanded","false");};
  $("menuToggle").onclick=()=>{const sidebar=$("sidebar"),mobile=window.matchMedia("(max-width:700px)").matches;const opened=mobile?sidebar.classList.toggle("open"):sidebar.classList.toggle("collapsed");if(mobile)mobileBackdrop?.classList.toggle("visible",opened);$("menuToggle").setAttribute("aria-expanded",String(opened));$("menuToggle").setAttribute("aria-label",opened?(mobile?"Закрыть меню":"Развернуть меню"):"Открыть меню");};
  mobileBackdrop?.addEventListener("click",closeMobileMenu);
  document.addEventListener("pointerdown",e=>{if(window.matchMedia("(max-width:700px)").matches&&$("sidebar").classList.contains("open")&&!$("sidebar").contains(e.target)&&!$("menuToggle").contains(e.target)&&!mobileBackdrop?.contains(e.target))closeMobileMenu();});
@@ -1479,7 +1479,7 @@ async function analyzeGuardianLogs() {
   const input=byId("guardianLogInput"),button=byId("guardianAnalyzeLogs"),status=byId("guardianAnalysisStatus");
   const log=input.value.trim();
   if(log.length<20){alert("Вставь журнал сервера (хотя бы несколько строк).");return;}
-  button.disabled=true;button.textContent="ИИ анализирует…";status.textContent="Отправляем журнал в Chatly AI (Gemma 4)…";
+  button.disabled=true;button.textContent="ИИ анализирует…";status.textContent="Отправляем журнал в Chatly AI…";
   try{
     const response=await fetch("https://chatly-ai-cloud.dimasitokhov.workers.dev/v1/chat/completions",{
       method:"POST",headers:{"Content-Type":"application/json"},
@@ -1738,7 +1738,7 @@ byId("accountLogout").addEventListener("click", async () => {
      {role:"system",content:"Ты — Chatly AI Code Engineer, опытный инженер-программист. Анализируй задачу, выбирай подходящую архитектуру, пиши точный, безопасный и запускаемый код. Если пользователь дал существующий код, сначала изучи его и сохрани все функции, API, дизайн и совместимость, не затронутые задачей. Не выдумывай библиотеки и API. Обрабатывай ошибки, пустые состояния, мобильные экраны и граничные случаи. Не используй TODO, заглушки, фиктивные кнопки или пустые обработчики. Перед ответом проверь логику, синтаксис, ссылки на элементы и обработчики. В этой версии Code Studio результатом должен быть один полный самодостаточный HTML-документ с CSS и JavaScript внутри, без Markdown и пояснений; не обещай многофайловый проект, если интерфейс его не поддерживает. Документ должен начинаться с <!doctype html или <html и заканчиваться </html>."},
      {role:"user",content:(existing?"ИЗМЕНИ СУЩЕСТВУЮЩИЙ ПРОЕКТ, СОХРАНИВ ЕГО ФУНКЦИИ:\n"+existing+"\n\n":"СОЗДАЙ НОВЫЙ ПРОЕКТ.\n\n")+"ЗАДАЧА:\n"+idea+"\n\nВерни полный итоговый HTML."}
     ];
-    logActivity("Отправляю задачу модели Gemma 4…");
+    logActivity("Отправляю задачу модели Chatly…");
     const response=await fetch(API,{method:"POST",headers:{"Content-Type":"application/json"},signal:controller.signal,body:JSON.stringify({model:"cht-1",messages,temperature:0.15,max_tokens:8192,stream:false})});
     if(!response.ok){const detail=await response.text().catch(()=>"");throw new Error("Сервер ответил HTTP "+response.status+(detail?" · "+detail.slice(0,180):""));}
     logActivity("Получен ответ модели. Проверяю код…");
