@@ -453,8 +453,9 @@ document.addEventListener("DOMContentLoaded",function(){
 (() => {
  const $=id=>document.getElementById(id);
   const CLOUD_API="https://chatly-ai-cloud.dimasitokhov.workers.dev/v1";
-  const apiForModel=()=>CLOUD_API;
-  const requestWithFallback=async(id,init)=>fetch(CLOUD_API+"/chat/completions",init);
+  const MODEL_API="https://chatly-cloud-api-xvqu.onrender.com/v1";
+  const apiForModel=()=>MODEL_API;
+  const requestWithFallback=async(id,init)=>fetch(MODEL_API+"/chat/completions",init);
 
  const headersForModel=()=>({"Content-Type":"application/json"});
  const queueHeadersForModel=id=>headersForModel(id);
@@ -572,7 +573,7 @@ document.addEventListener("DOMContentLoaded",function(){
     }catch{return {online:false,loading:false};}
     finally{clearTimeout(timer);}
    };
-   const state=await probe(CLOUD_API);
+   const state=await probe(MODEL_API);
    for(const id of ["cht1","cloud","glm","tiny","qwen"]){
     serverStates[id]=state.online;
     serverLoadingStates[id]=state.loading;
@@ -1481,7 +1482,7 @@ async function analyzeGuardianLogs() {
   if(log.length<20){alert("Вставь журнал сервера (хотя бы несколько строк).");return;}
   button.disabled=true;button.textContent="ИИ анализирует…";status.textContent="Отправляем журнал в Chatly AI…";
   try{
-    const response=await fetch("https://chatly-ai-cloud.dimasitokhov.workers.dev/v1/chat/completions",{
+    const response=await fetch("https://chatly-cloud-api-xvqu.onrender.com/v1/chat/completions",{
       method:"POST",headers:{"Content-Type":"application/json"},
       body:JSON.stringify({model:"cht-1",temperature:0.1,max_tokens:1800,stream:false,messages:[
         {role:"system",content:"Ты анализатор логов Minecraft Java. Анализируй только факты из журнала. Не выдумывай игроков или события. Лаги, высокий ping, disconnect и сетевые ошибки сами по себе не доказывают читы. Ник Dimonix — защищённый владелец: никогда не включай его в подозреваемые. Не делай вывод о читах без конкретных повторяющихся признаков. Верни строго JSON без Markdown: {\"summary\":\"краткий итог на русском\",\"findings\":[{\"player\":\"точный ник из лога\",\"reason\":\"категория\",\"details\":\"факты и время\",\"confidence\":\"низкая|средняя|высокая\"}]}. Если подозрений нет, findings=[]. Не рекомендуй баны; решение принимает администратор."},
@@ -1696,7 +1697,7 @@ byId("accountLogout").addEventListener("click", async () => {
  const byId=id=>document.getElementById(id);
  const overlay=byId("codeStudioOverlay"),prompt=byId("codeStudioPrompt"),editor=byId("codeStudioEditor"),preview=byId("codeStudioPreview"),status=byId("codeStudioStatus"),generate=byId("codeStudioGenerate");
  if(!overlay||!byId("codeStudioOpen"))return;
- const API="https://chatly-ai-cloud.dimasitokhov.workers.dev/v1/chat/completions";
+ const API="https://chatly-cloud-api-xvqu.onrender.com/v1/chat/completions";
  byId("codeStudioOpen").addEventListener("click",()=>{const choice=byId("codeStudioChoice");if(choice){choice.classList.add("open");document.body.style.overflow="hidden";}else{overlay.classList.add("open");document.body.style.overflow="hidden";prompt.focus();}});
  const choice=byId("codeStudioChoice");
  const continueBrowser=byId("codeStudioContinueBrowser");
