@@ -1088,6 +1088,34 @@ document.addEventListener("DOMContentLoaded",function(){
       .slice(-8)
       .map(message=>{const content=String(message.content||"").slice(-1200);const images=message.role==="user"&&message.requestId?attachmentImages.get(message.requestId)||[]:[];return {role:message.role,content:images.length?[{type:"text",text:content},...images.map(image=>({type:"image_url",image_url:{url:image.data}}))]:content};})
    ];
+   // Normalize conversation turns before sending them to strict chat templates.
+   // Failed requests leave their user turn in history, so consecutive user
+   // messages can otherwise trigger "Conversation roles must alternate".
+   const normalizedRequestMessages=[];
+   for(const message of requestMessages){
+    if(!message||!["system","user","assistant"].includes(message.role))continue;
+    const previous=normalizedRequestMessages[normalizedRequestMessages.length-1];
+    if(previous&&previous.role===message.role&&["user","assistant"].includes(message.role)){
+     const asParts=value=>Array.isArray(value)?value:[{type:"text",text:String(value??"")}];
+     const left=previous.content,right=message.content;
+     if(typeof left==="string"&&typeof right==="string"){
+      previous.content=left+"\n\n"+right;
+     }else{
+      previous.content=[...asParts(left),...asParts(right)];
+     }
+    }else{
+     normalizedRequestMessages.push({...message});
+    }
+   }
+   // A truncated history may start with an assistant turn. Drop leading
+   // assistant turns until the first user message, as expected by chat templates.
+   while(normalizedRequestMessages.length&&normalizedRequestMessages[0].role==="assistant"){
+    normalizedRequestMessages.shift();
+   }
+   requestMessages.splice(0,requestMessages.length,...normalizedRequestMessages);
+   if(!requestMessages.some(message=>message.role==="user")){
+    throw new Error("В истории чата нет сообщения пользователя. Начни новый запрос.");
+   }
    generationStartedAt=Date.now();
    researchText.textContent="Chatly генерирует ответ";
    setStatus("Chatly");
