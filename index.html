@@ -254,6 +254,61 @@ html.native-app .sidebar{padding-left:max(12px,env(safe-area-inset-left));paddin
 .message{max-width:900px;margin:0 auto 24px;width:100%;padding:0 20px;gap:14px}.message-body{min-width:0;max-width:100%}.message.user .message-body{background:#242630;border:1px solid #343743;border-radius:20px;padding:13px 17px;max-width:min(78%,720px);margin-left:auto}.message.user{justify-content:flex-end}.message.user .avatar{display:none}.message.assistant .message-body{background:transparent;border:0;padding:0;max-width:100%}.message-text{line-height:1.72;overflow-wrap:anywhere}.message-text p{margin:0 0 12px}.message-text p:last-child{margin-bottom:0}.chat-codeblock{margin:14px 0 18px;border:1px solid #3b3e49;border-radius:13px;overflow:hidden;background:#101116}.chat-codehead{display:flex;align-items:center;justify-content:space-between;padding:9px 13px;background:#1d2028;border-bottom:1px solid #343743;color:#c9cbd4;font-size:12px}.chat-codehead button{background:#30333d;border-radius:7px;padding:5px 9px;font-size:11px}.chat-codeblock pre{margin:0;padding:15px;overflow:auto;max-height:520px;font:13px/1.65 ui-monospace,SFMono-Regular,Consolas,monospace;color:#e5e7ee;white-space:pre}.composer-wrap{width:min(850px,calc(100% - 32px));margin:0 auto;padding-bottom:max(14px,env(safe-area-inset-bottom))}.composer{border:1px solid #41444f;border-radius:25px;background:#252730;padding:12px 14px;box-shadow:0 8px 35px #0003}.composer textarea{width:100%;background:transparent;border:0;outline:0;resize:none;max-height:190px;color:var(--text);padding:5px 4px;line-height:1.55}.composer-tools{display:flex;align-items:center;gap:7px;flex-wrap:wrap;padding-top:7px}.composer-tools button{background:#343742;border:1px solid #454955;border-radius:18px;padding:7px 11px;font-size:12px;color:#e5e5eb}.composer-tools button:hover{background:#414552}.attachment-list{display:flex;gap:7px;flex-wrap:wrap;padding:6px 0}.attachment-chip{font-size:11px;color:#ddd;background:#343743;border-radius:9px;padding:6px 9px;max-width:230px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.message-actions button{background:transparent;border-radius:7px;padding:5px 8px;color:#aeb1bd}.message-actions button:hover{background:#292c35;color:white}.disclaimer{text-align:center}
 @media(max-width:650px){.message{padding:0 12px;margin-bottom:19px}.message.user .message-body{max-width:88%}.composer-wrap{width:calc(100% - 18px)}.chat-codeblock pre{font-size:12px}}
 
+
+/* Android 17 expressive surfaces — native app only */
+html.native-app{
+  --bg:#10131b;--panel:#1b202b;--panel2:#262d3a;--line:#3a4353;
+  --text:#f4f2fb;--muted:#b3b8c8;--accent:#c5b8ff;--accent2:#9d8bff;
+  color-scheme:dark;
+}
+html.native-app body{background:radial-gradient(ellipse at 50% -18%,#34304d 0%,#171b27 43%,#10131b 78%);font-family:Roboto,"Google Sans",Inter,Arial,sans-serif}
+html.native-app .topbar{min-height:68px;border:1px solid #ffffff12;border-radius:0 0 25px 25px;background:#1a1e2bdc;box-shadow:0 8px 28px #0003;backdrop-filter:blur(28px) saturate(1.35);-webkit-backdrop-filter:blur(28px) saturate(1.35)}
+html.native-app .brand-mark,html.native-app .welcome-mark{background:linear-gradient(145deg,#e1d7ff,#a99aff 55%,#7d8fff);box-shadow:0 8px 26px #a99aff35}
+html.native-app .sidebar{background:#171c28ed;border-right:1px solid #ffffff18;backdrop-filter:blur(28px);-webkit-backdrop-filter:blur(28px)}
+html.native-app .newchat,html.native-app .side-action,html.native-app .search,html.native-app .chat-item,
+html.native-app .account-card,html.native-app .composer,html.native-app .image-card,html.native-app .music-card{
+  border-radius:20px;border-color:#ffffff19;background:linear-gradient(145deg,#2b3140d9,#202633e8);
+}
+html.native-app .newchat{padding:15px 16px;font-weight:700;color:#e8e1ff}
+html.native-app .side-action{padding:13px 14px}
+html.native-app .chat-item{border-radius:15px}
+html.native-app .chat-item.active{background:#51476e;color:#fff}
+html.native-app .search{min-height:48px;padding:13px 16px}
+html.native-app .model-name{font-size:17px;letter-spacing:-.3px}
+html.native-app .model-switch-btn{border-radius:18px;padding:7px 12px;background:#353047;border-color:#ffffff20}
+html.native-app .icon-btn{width:44px;height:44px;border-radius:16px;background:#ffffff0b}
+html.native-app .welcome{padding:36px 18px}
+html.native-app .welcome-mark{border-radius:25px}
+html.native-app .welcome h1{font-weight:750;letter-spacing:-1px}
+html.native-app .messages{gap:26px}
+html.native-app .message.user .message-body{border-radius:23px 23px 7px 23px;background:linear-gradient(145deg,#3b3654,#2c3041);border:1px solid #ffffff19}
+html.native-app .avatar{border-radius:14px;background:#35324a;color:#e1d8ff}
+html.native-app .composer-wrap{width:min(900px,calc(100% - 22px));padding-bottom:max(16px,env(safe-area-inset-bottom))}
+html.native-app .composer{border-radius:27px;background:#252b39eF;border:1px solid #ffffff24;box-shadow:0 14px 40px #0005,inset 0 1px #ffffff12;backdrop-filter:blur(25px);-webkit-backdrop-filter:blur(25px);padding:13px 15px}
+html.native-app #prompt{font-size:16px;min-height:48px;padding:9px 7px}
+html.native-app .composer-tools button{border-radius:18px;background:#353b4b;border:1px solid #ffffff16;padding:9px 13px}
+html.native-app .round-btn{width:46px;height:46px;flex-basis:46px;border-radius:17px;background:#3a4050}
+html.native-app .send-btn{background:linear-gradient(145deg,#e0d5ff,#a99aff);color:#211b35}
+html.native-app .overlay{background:#080b13a8;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
+html.native-app .modal{border-radius:28px;border:1px solid #ffffff24;background:linear-gradient(145deg,#2b3040f5,#1c2230f7);box-shadow:0 24px 80px #0008;padding:22px}
+html.native-app .modal-head{margin-bottom:20px}
+html.native-app .modal h2{font-size:21px;letter-spacing:-.4px}
+html.native-app .modal-x{width:40px;height:40px;border-radius:15px;background:#3a4050}
+html.native-app .field input,html.native-app .field textarea,html.native-app .field select,
+html.native-app .modal select{min-height:48px;border-radius:16px;border:1px solid #ffffff20;background:#171d29;padding:12px 14px}
+html.native-app .modal-actions button{min-height:46px;border-radius:17px;padding:11px 17px;background:#3a4050}
+html.native-app .modal-actions .primary{background:linear-gradient(145deg,#e0d5ff,#a99aff);color:#211b35}
+html.native-app .chatly-announcement,html.native-app .server-banner{border-radius:22px}
+html.native-app button{transition:transform .16s ease,background .18s ease,box-shadow .18s ease}
+html.native-app button:active{transform:scale(.97)}
+@media(max-width:700px){
+ html.native-app .topbar{padding-top:max(8px,env(safe-area-inset-top));padding-bottom:7px;border-radius:0 0 23px 23px}
+ html.native-app .sidebar{border-radius:0 28px 28px 0}
+ html.native-app .content{padding-left:12px;padding-right:12px}
+ html.native-app .composer-wrap{width:calc(100% - 16px)}
+ html.native-app .modal{border-radius:27px 27px 17px 17px}
+}
+
 </style>
 <script>
 document.addEventListener("DOMContentLoaded",function(){
