@@ -5,8 +5,8 @@
 ## Облачный движок чата
 
 - **Интерфейс Chatly AI:** GitHub Pages — `https://dimonix-developer.github.io/Chatly-Ai/`.
-- **Единый API:** `https://chatly-ai-cloud.dimasitokhov.workers.dev/v1`.
-- **Облачная текстовая модель:** через Cloudflare Workers AI.
+- **Текстовый API Chatly:** `https://chatly-cloud-api-xvqu.onrender.com/v1` (Render, Gemma 3 270M, бесплатный тариф).
+- **Поиск, генерация изображений и GitHub Device Flow:** отдельные функции остаются на Cloudflare Worker `https://chatly-ai-cloud.dimasitokhov.workers.dev`.
 - **Режимы CHT-1, CHT-2, CHT Base и CHT Nano** используют общий облачный API. Названия режимов — интерфейсные профили, а не отдельные обученные веса. Названия режимов и сохранённые настройки интерфейса остаются раздельными.
 - **Локальные Qwen/TinyLlama отключены в маршрутизации интерфейса.** Домашний компьютер и локальные порты 8080/8081 не нужны.
 - **CHT-1 Cloud Browser Engine:** `https://dimonix-developer.github.io/Chatly-Ai/cht-1/browser/`. Это лёгкая браузерная оболочка, отправляющая запросы на тот же облачный API; веса модели не скачиваются в браузер и файл `model.bin` не требуется.
