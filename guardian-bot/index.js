@@ -9,8 +9,8 @@ const config = {
   port: Number(process.env.MC_PORT || 22774),
   username: process.env.MC_USERNAME || 'Chatly_Guardian',
   version: process.env.MC_VERSION || '1.21.11',
-  aiUrl: (process.env.CHATLY_AI_URL || 'https://chatly-ai-cloud.dimasitokhov.workers.dev/v1/chat/completions').replace(/\/$/, ''),
-  aiModel: process.env.CHATLY_AI_MODEL || 'glm-4.7-flash',
+  aiUrl: (process.env.CHATLY_AI_URL || 'https://chatly-cloud-api-xvqu.onrender.com/v1/chat/completions').replace(/\/$/, ''),
+  aiModel: process.env.CHATLY_AI_MODEL || 'cht-1',
   adminName: process.env.GUARDIAN_ADMIN || 'Dimonix'
 }
 
