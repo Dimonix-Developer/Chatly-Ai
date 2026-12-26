@@ -323,6 +323,7 @@ public class ChatlyAssistantActivity extends Activity {
                 c.setReadTimeout(60000);
                 c.setDoOutput(true);
                 c.setRequestProperty("Content-Type", "application/json; charset=utf-8");
+                c.setRequestProperty("Origin", "https://dimonix-developer.github.io");
                 byte[] bytes = body.toString().getBytes(StandardCharsets.UTF_8);
                 c.setFixedLengthStreamingMode(bytes.length);
                 try (OutputStream out = c.getOutputStream()) { out.write(bytes); }
