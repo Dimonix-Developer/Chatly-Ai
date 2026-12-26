@@ -1,6 +1,6 @@
 const $=s=>document.querySelector(s);
 const statusEl=$("#status"),chatEl=$("#chat"),promptEl=$("#prompt"),sendBtn=$("#send"),progressEl=$("#progress");
-const API="https://chatly-ai-cloud.dimasitokhov.workers.dev/v1";
+const API="https://chatly-cloud-api-xvqu.onrender.com/v1";
 const SYSTEM="Ты — CHT-1, облачный помощник Chatly на облачной модели Chatly. Отвечай по-русски, если пользователь не выбрал другой язык. Будь дружелюбным, точным и практичным. Не выдумывай факты и не утверждай, что выполнил действия, которых не делал.";
 let history=[];
 try{const saved=JSON.parse(localStorage.getItem("cht1-history")||"[]");if(Array.isArray(saved))history=saved.filter(m=>m&&["user","assistant"].includes(m.role)&&typeof m.text==="string").slice(-30)}catch{}
