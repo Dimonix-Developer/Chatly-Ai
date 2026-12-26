@@ -108,7 +108,7 @@
 <div id="newDialog" class="dialog"><div class="dialog-card"><div class="dialog-head"><b>Создать новый проект</b><button id="closeNewDialog">✕</button></div><label>Название проекта</label><input id="newProjectName" placeholder="например, my-awesome-app" maxlength="80"/><label>Описание (необязательно)</label><input id="newProjectDescription" placeholder="Что будет в проекте?"/><div class="dialog-actions"><button id="createLocal" class="primary">Создать</button><button id="createAndGithub">Создать и импортировать в GitHub</button></div><p class="dialog-note">«Создать» откроет проект в редакторе. Второй вариант дополнительно создаст репозиторий GitHub.</p></div></div></main>
 <script>
 (()=>{"use strict";
-const $=id=>document.getElementById(id),API="https://chatly-ai-cloud.dimasitokhov.workers.dev/v1/chat/completions",STORE="chatly_agent_workspace_v1";
+const $=id=>document.getElementById(id),API="https://chatly-cloud-api-xvqu.onrender.com/v1/chat/completions",STORE="chatly_agent_workspace_v1";
 let files={"index.html":"<!doctype html>\n<html lang=\"ru\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>Мой проект</title></head><body><h1>Мой проект</h1></body></html>"},active="index.html",history=[],busy=false;
 const safePath=p=>typeof p==="string"&&p.length>0&&p.length<180&&!p.startsWith("/")&&!p.includes("\\")&&!p.split("/").some(x=>!x||x==="."||x==="..")&&!/[<>:"|?*\u0000-\u001f]/.test(p);
 function status(t,bad=false){$("status").textContent=t;$("status").style.color=bad?"var(--red)":"var(--accent)"}
