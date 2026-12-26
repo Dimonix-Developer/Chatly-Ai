@@ -37,7 +37,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 public class ChatlyAssistantActivity extends Activity {
-    private static final String API = "https://chatly-ai-cloud.dimasitokhov.workers.dev/v1/chat/completions";
+    private static final String API = "https://chatly-cloud-api-xvqu.onrender.com/v1/chat/completions";
     private static final int MIC_PERMISSION = 731;
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
     private EditText input;
