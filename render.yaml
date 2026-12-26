@@ -1,0 +1,12 @@
+services:
+  - type: web
+    name: chatly-cloud-api
+    runtime: docker
+    plan: free
+    dockerfilePath: ./cloud-api/Dockerfile
+    dockerContext: ./cloud-api
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: PORT
+        value: "10000"
