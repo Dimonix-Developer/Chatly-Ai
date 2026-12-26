@@ -2,7 +2,7 @@
 
 **Current stage: CHT-1 Cloud v0.3.0 (memory + character + training preparation).**
 
-CHT-1 is the Chatly model project: a universal assistant identity, behavior layer, and API contract. The Chatly AI interface now routes CHT-1 requests to the hosted Cloudflare Worker at `https://chatly-ai-cloud.dimasitokhov.workers.dev/v1`. The cloud runtime uses Cloudflare Workers AI with the Gemma model as its current base model, plus a CHT-1 identity and behavior layer. It is **not yet a newly trained neural-network checkpoint**.
+CHT-1 is the Chatly assistant identity, behavior layer, and API contract. Chatly text inference now runs on the Render service at `https://chatly-cloud-api-xvqu.onrender.com/v1`, using the Gemma 3 270M IT GGUF model through llama.cpp. It is **not a newly trained neural-network checkpoint**.
 
 ## Cloud setup
 
