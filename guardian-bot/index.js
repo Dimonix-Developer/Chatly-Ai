@@ -625,7 +625,7 @@ async function askChatly (question, player) {
   try {
     const response = await fetch(config.aiUrl, {
       method: 'POST',
-      headers: { 'content-type': 'application/json' },
+      headers: { 'content-type': 'application/json', origin: 'https://dimonix-developer.github.io' },
       body: JSON.stringify({
         model: config.aiModel,
         messages: [
