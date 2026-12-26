@@ -106,6 +106,7 @@ public class ChatlyAssistantActivity extends Activity {
 
     private LinearLayout panel;
     private TextView islandTitle;
+    private Button closeButton;
     private SiriWave wave;
     private boolean expanded = false;
 
@@ -136,11 +137,12 @@ public class ChatlyAssistantActivity extends Activity {
         titleParams.leftMargin = dp(9);
         header.addView(islandTitle, titleParams);
 
-        Button close = button("×");
-        close.setTextSize(19);
-        close.setVisibility(View.GONE);
-        close.setOnClickListener(v -> setExpanded(false));
-        header.addView(close);
+        closeButton = button("×");
+        closeButton.setTextSize(19);
+        closeButton.setVisibility(View.GONE);
+        closeButton.setOnClickListener(v -> setExpanded(false));
+        header.addView(closeButton);
+        header.setOnClickListener(v -> { if (!expanded) setExpanded(true); });
         panel.addView(header);
 
         details = new LinearLayout(this);
@@ -213,14 +215,16 @@ public class ChatlyAssistantActivity extends Activity {
         expanded = value;
         final int fromW = getWindow().getAttributes().width;
         final int fromH = getWindow().getAttributes().height;
-        final int toW = dp(value ? 350 : 232);
-        final int toH = dp(value ? 330 : 66);
+        final int toW = dp(value ? 360 : 232);
+        final int toH = dp(value ? 420 : 66);
         if (value) {
             details.setVisibility(View.VISIBLE);
             islandTitle.setText("Chatly Assistant");
+            if (closeButton != null) closeButton.setVisibility(View.VISIBLE);
         } else {
             details.setVisibility(View.GONE);
             islandTitle.setText("Chatly");
+            if (closeButton != null) closeButton.setVisibility(View.GONE);
             if (input != null) {
                 android.view.inputmethod.InputMethodManager imm =
                     (android.view.inputmethod.InputMethodManager)getSystemService(INPUT_METHOD_SERVICE);
@@ -376,12 +380,14 @@ public class ChatlyAssistantActivity extends Activity {
                 islandTitle.setText("Думаю…");
             }
             @Override public void onError(int e) {
-                status.setText("Не расслышал. Попробуй ещё раз.");
+                setExpanded(true);
+                status.setText("Не расслышал. Нажми «Голос» и попробуй ещё раз.");
                 islandTitle.setText("Chatly");
             }
             @Override public void onResults(Bundle b) {
                 ArrayList<String> values = b.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
                 if (values != null && !values.isEmpty()) {
+                    setExpanded(true);
                     input.setText(values.get(0));
                     input.setSelection(input.length());
                     sendMessage();
