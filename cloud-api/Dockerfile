@@ -13,4 +13,4 @@ EXPOSE 10000
 
 # Render's free instance is limited to 512 MB RAM and 0.1 CPU.
 # Keep context, batch size, and concurrency deliberately small.
-CMD ["-m", "/models/google_gemma-3-270m-it-Q4_K_M.gguf", "--host", "0.0.0.0", "--port", "10000", "--alias", "cht-1", "--ctx-size", "2048", "--threads", "1", "--batch-size", "64", "--ubatch-size", "32", "--parallel", "1", "--cors-origins", "https://dimonix-developer.github.io"]
+CMD ["-m", "/models/google_gemma-3-270m-it-Q4_K_M.gguf", "--host", "0.0.0.0", "--port", "10000", "--alias", "cht-1", "--ctx-size", "2048", "--threads", "1", "--batch-size", "64", "--ubatch-size", "32", "--parallel", "1", "--cors-origins", "*"]
