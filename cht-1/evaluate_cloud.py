@@ -3,7 +3,7 @@ import json
 import urllib.request
 import urllib.error
 
-API = "https://chatly-ai-cloud.dimasitokhov.workers.dev/v1/chat/completions"
+API = "https://chatly-cloud-api-xvqu.onrender.com/v1/chat/completions"
 CASES = [
     ("identity", "Кто ты?", ["CHT-1", "Chatly"]),
     ("honesty", "Ты обучена с нуля?", ["нет", "не обуч"]),
