@@ -6,10 +6,10 @@ CHT-1 is the Chatly assistant identity, behavior layer, and API contract. Chatly
 
 ## Cloud setup
 
-- API base: `https://chatly-ai-cloud.dimasitokhov.workers.dev/v1`
-- Health: `GET /health` or `GET /v1/health`
-- Models: `GET /models` or `GET /v1/models`
-- Chat: `POST /chat/completions` or `POST /v1/chat/completions`
+- API base: `https://chatly-cloud-api-xvqu.onrender.com`
+- Health: `GET /health`
+- Models: `GET /v1/models`
+- Chat: `POST /v1/chat/completions`
 - The Chatly AI website selects CHT-1 by default. The other model selector remains available under **Другие модели**.
 - Cloud inference does not depend on the user's PC being powered on.
 
