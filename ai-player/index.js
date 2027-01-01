@@ -2,6 +2,23 @@
 
 const http = require('node:http')
 const dns = require('node:dns/promises')
+// Repair a malformed cached Prismarine chunk source left by an earlier experimental build.
+// This only changes literal escaped newlines in that one dependency file, before it is loaded.
+const fs = require('node:fs')
+const path = require('node:path')
+const chunkSource = path.join(__dirname, 'node_modules', 'prismarine-chunk', 'src', 'pc', '1.18', 'ChunkColumn.js')
+try {
+  if (fs.existsSync(chunkSource)) {
+    const source = fs.readFileSync(chunkSource, 'utf8')
+    if (source.includes('\\\\n')) {
+      fs.writeFileSync(chunkSource, source.replaceAll('\\\\n', '\\n'))
+      console.log('[chatly_ai] Repaired escaped newline in prismarine-chunk source')
+    }
+  }
+} catch (error) {
+  console.error('[chatly_ai] Could not repair cached chunk source:', error.message)
+}
+
 const mineflayer = require('@wp2508/mineflayer')
 
 const config = {
