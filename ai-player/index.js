@@ -386,12 +386,38 @@ async function ensureCraftingTable () {
     if (!recipe) return null
     await bot.craft(recipe, 1, null)
   }
-  const support = bot.blockAt(bot.entity.position.offset(0, -1, 0))
-  if (!support || support.boundingBox !== 'block') return null
+  const Vec3 = require('vec3')
+  const origin = bot.entity.position
+  const candidates = []
+  const baseY = Math.floor(origin.y) - 1
+  for (let radius = 0; radius <= 3; radius++) {
+    for (let dx = -radius; dx <= radius; dx++) {
+      for (let dz = -radius; dz <= radius; dz++) {
+        if (Math.max(Math.abs(dx), Math.abs(dz)) !== radius) continue
+        for (let dy = -1; dy <= 1; dy++) {
+          const support = bot.blockAt(new Vec3(Math.floor(origin.x) + dx, baseY + dy, Math.floor(origin.z) + dz))
+          if (!support || support.boundingBox !== 'block') continue
+          const targetPos = support.position.offset(0, 1, 0)
+          const target = bot.blockAt(targetPos)
+          if (!target || !['air','cave_air','void_air'].includes(target.name)) continue
+          const distance = origin.distanceTo(support.position.offset(0.5, 1, 0.5))
+          if (distance <= 4.5) candidates.push({ support, distance })
+        }
+      }
+    }
+    if (candidates.length) break
+  }
+  candidates.sort((a, b) => a.distance - b.distance)
+  const spot = candidates[0]
+  if (!spot) {
+    log('No clear, solid spot nearby for crafting table')
+    return null
+  }
   const item = findInventoryItem(['crafting_table'])
   if (!item) return null
   await bot.equip(item, 'hand')
-  await bot.placeBlock(support, new (require('vec3'))(0, 1, 0))
+  await bot.lookAt(spot.support.position.offset(0.5, 1, 0.5), true)
+  await bot.placeBlock(spot.support, new Vec3(0, 1, 0))
   await new Promise(resolve => setTimeout(resolve, 300))
   table = getCraftingTable()
   if (table) log('Placed crafting table at', table.position)
