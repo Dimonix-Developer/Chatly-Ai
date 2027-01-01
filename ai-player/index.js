@@ -264,7 +264,7 @@ async function connect () {
         .trim()
       log('Owner command:', JSON.stringify(ownerCommand))
       const mobSearch = parseMobSearchTarget(ownerCommand)
-      const continueMobSearch = !mobSearch && lastMobSearchTarget && isMobSearchContinuation(ownerCommand)
+      const continueMobSearch = !!lastMobSearchTarget && isMobSearchContinuation(ownerCommand) && (!mobSearch || mobSearch.names[0] === lastMobSearchTarget.names[0])
       if (continueMobSearch && mobSearchActive) {
         mobSearchRegion = Math.min(mobSearchRegion + 1, 6)
         survivalTask = 'расширяю поиск: ' + lastMobSearchTarget.label + ', район ' + (mobSearchRegion + 1)
@@ -273,12 +273,9 @@ async function connect () {
       }
       if (mobSearch || continueMobSearch) {
         const target = mobSearch || lastMobSearchTarget
-        if (mobSearch) {
-          lastMobSearchTarget = mobSearch
-          mobSearchRegion = 0
-        } else {
-          mobSearchRegion = Math.min(mobSearchRegion + 1, 6)
-        }
+        if (mobSearch) lastMobSearchTarget = mobSearch
+        if (mobSearch && !continueMobSearch) mobSearchRegion = 0
+        else mobSearchRegion = Math.min(mobSearchRegion + 1, 6)
         mode = 'stay'
         followingEntity = null
         woodTaskToken++
