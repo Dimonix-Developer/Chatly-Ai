@@ -146,7 +146,11 @@ async function connect () {
       if (/^(chatly_ai[, :]*)?(иди ко мне|ко мне|come here)$/i.test(text)) {
         mode = 'follow'; say('Иду к тебе.'); return
       }
+      // Owner messages are sent to Chatly AI even without the "chatly_ai" prefix.
+      answerWithChatly(username, text)
+      return
     }
+    // Other players can address the bot explicitly by its nickname.
     if (lower.startsWith('chatly_ai') || lower.startsWith('chatly ai')) {
       const question = text.replace(/^chatly[_ ]ai[, :]*/i, '').trim()
       if (question) answerWithChatly(username, question)
