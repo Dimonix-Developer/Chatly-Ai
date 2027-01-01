@@ -1,11 +1,11 @@
 'use strict'
 
 const http = require('node:http')
+const dns = require('node:dns/promises')
 const mineflayer = require('@wp2508/mineflayer')
 
 const config = {
   host: process.env.MC_HOST || 'chatlyserver.mcsh.gg',
-  port: Number(process.env.MC_PORT || 10915),
   username: process.env.MC_USERNAME || 'chatly_ai',
   version: process.env.MC_VERSION || '26.4.1',
   owner: (process.env.BOT_OWNER || 'Dimonix').toLowerCase(),
@@ -43,17 +43,53 @@ function scheduleReconnect () {
   }, reconnectDelay)
   reconnectDelay = Math.min(reconnectDelay * 1.5, 30000)
 }
-function connect () {
+async function resolveMinecraftServer () {
+  const recordName = '_minecraft._tcp.' + config.host.replace(/\\.$/, '')
+  const records = await dns.resolveSrv(recordName)
+  if (!records.length) throw new Error('No SRV records found for ' + recordName)
+  const minPriority = Math.min(...records.map(record => record.priority))
+  const candidates = records.filter(record => record.priority === minPriority)
+  const totalWeight = candidates.reduce((sum, record) => sum + record.weight, 0)
+  let selected = candidates[0]
+  if (totalWeight > 0) {
+    let pick = Math.random() * totalWeight
+    for (const record of candidates) {
+      pick -= record.weight
+      if (pick <= 0) { selected = record; break }
+    }
+  } else {
+    selected = candidates[Math.floor(Math.random() * candidates.length)]
+  }
+  const targetHost = selected.name.replace(/\\.$/, '')
+  if (!targetHost || targetHost === '.') throw new Error('Minecraft SRV record has no target host')
+  if (!Number.isInteger(selected.port) || selected.port < 1 || selected.port > 65535) {
+    throw new Error('Minecraft SRV record contains an invalid port')
+  }
+  return { host: targetHost, port: selected.port, recordName }
+}
+async function connect () {
   if (bot) {
     try { bot.removeAllListeners(); bot.quit('Reconnecting') } catch {}
     bot = null
   }
+  state = 'resolving'
+  log('Looking up Minecraft SRV record for', config.host)
+  let target
+  try {
+    target = await resolveMinecraftServer()
+  } catch (error) {
+    lastError = 'SRV lookup failed: ' + error.message
+    state = 'error'
+    log(lastError)
+    scheduleReconnect()
+    return
+  }
   state = 'connecting'
-  log('Connecting to', config.host + ':' + config.port, 'as', config.username)
+  log('Connecting to', target.host + ':' + target.port, 'resolved through', target.recordName, 'as', config.username)
   try {
     bot = mineflayer.createBot({
-      host: config.host,
-      port: config.port,
+      host: target.host,
+      port: target.port,
       username: config.username,
       auth: 'offline',
       version: config.version,
@@ -188,7 +224,8 @@ const server = http.createServer((req, res) => {
       bot: config.username,
       state,
       mode,
-      server: config.host + ':' + config.port,
+      server: config.host,
+      connection: 'DNS SRV (_minecraft._tcp)',
       version: config.version,
       lastError
     }))
