@@ -35,7 +35,7 @@ try {
   constants = constants.replace('const MIN_BITS_PER_BIOME = 1', 'const MIN_BITS_PER_BIOME = 4')
   constants = constants.replace('const MAX_BITS_PER_BIOME = 3', 'const MAX_BITS_PER_BIOME = 8')
   fs.writeFileSync(constantsFile, constants)
-  column = column.replace(/function toBiomePos\(pos, minY\) \{\s+return \{ x: pos\.x >> 2, y: \(\(pos\.y - minY\) & 0xF\) >> 2, z: pos\.z >> 2 \}\s+\}/, 'function toBiomePos (pos, minY) { return { x: pos.x, y: (pos.y - minY) & 0xF, z: pos.z } }')
+  column = column.replace(/function toBiomePos\s*\(pos, minY\) \{\s+return \{ x: pos\.x >> 2, y: \(\(pos\.y - minY\) & 0xF\) >> 2, z: pos\.z >> 2 \}\s+\}/, 'function toBiomePos (pos, minY) { return { x: pos.x, y: (pos.y - minY) & 0xF, z: pos.z } }')
   fs.writeFileSync(columnFile, column)
   // Minecraft 26.x adds a second u16 fluid counter after solidBlockCount.
   // Normalize both the original conditional reader and any partially patched form
@@ -304,15 +304,6 @@ async function answerWithChatly (username, question) {
     const key = userKey
     const history = conversationHistory.get(key) || []
     const observation = describeBotState()
-    if (/(почему|чего|что) (ты )?не двига|не ид[её]шь|не следуешь/.test(normalizedQuestion)) {
-      const status = bot?.entity && findOwnerEntity()
-        ? 'Я тебя вижу. Сейчас проверяю загрузку мира и движение; пока не буду притворяться, что уже иду.'
-        : 'Я пока не вижу твоего персонажа. Когда ты появишься в загруженной области, смогу попробовать идти за тобой.'
-      history.push({ role: 'user', content: question }, { role: 'assistant', content: status })
-      conversationHistory.set(key, history.slice(-16))
-      say(status)
-      return
-    }
     const messages = [
       {
         role: 'system',
@@ -321,6 +312,7 @@ async function answerWithChatly (username, question) {
           'Общайся естественно, тепло и по-русски, как игрок в чате: не повторяй приветствие в каждом сообщении, не говори канцеляритом, отвечай кратко и по делу.',
           'Ты играешь вместе с Dimonix. Помни предыдущие реплики диалога и используй их, чтобы сохранять тему.',
           'Не выдумывай действия, предметы, события, координаты и то, чего не наблюдаешь. Если не можешь выполнить действие в игре, честно скажи об этом.',
+          'Не повторяй дословно предыдущий ответ. Если игрок повторяет вопрос, ответь по-новому и сообщи только то, что изменилось или что ещё мешает.',
           'Ты можешь описывать только реально доступное наблюдение. Сейчас состояние бота: ' + observation,
           'Текущий режим движения: ' + mode + '. Команды владельца: «следуй за мной», «исследуй», «стой».',
           'Не утверждай, что добыла ресурсы, построила дом или победила мобов, если это не подтверждено состоянием игры.'
