@@ -250,17 +250,24 @@ async function connect () {
         .trim()
       log('Owner command:', JSON.stringify(ownerCommand))
       const woodRequest = /(?:добудь|добывай|добыть|собери|собрать|наруби|нарубать)/i.test(ownerCommand) && /(?:дерев|древесин|бревн)/i.test(ownerCommand)
-      const mentionsHome = /\\bдом(?:а|ик)?\\b/i.test(ownerCommand)
+      const mentionsHome = /дом(?:а|ик)?/i.test(ownerCommand)
       const asksToRememberHome = mentionsHome &&
-        !/(?:построй|строй|построить|строить|сделай|возведи)\\w*/i.test(ownerCommand) &&
-        /(?:запомни|запоминай|запомнить|это|вот|наш|мой|тут|здесь|наше место)/i.test(ownerCommand)
+        !/(?:построй|строй|построить|строить|сделай|возведи)/i.test(ownerCommand) &&
+        /(?:запомни|запоминай|запомнить|это|вот|наш|мой|тут|здесь|наше место|стой|оставайся|не ломай)/i.test(ownerCommand)
       if (asksToRememberHome) {
         const ownerPosition = findOwnerEntity()?.position
         const p = ownerPosition || bot.entity?.position
         if (p) {
           homeMemory = { x: Math.round(p.x), y: Math.round(p.y), z: Math.round(p.z), dimension: bot.game?.dimension || 'unknown', savedAt: Date.now() }
-          log('Saved home location from', ownerPosition ? 'owner position' : 'bot position', homeMemory)
-          say('Запомнила! Это наш дом. Записала координаты: ' + homeMemory.x + ', ' + homeMemory.y + ', ' + homeMemory.z + '.')
+          mode = 'stay'
+          followingEntity = null
+          woodTaskToken++
+          try { bot.stopDigging() } catch {}
+          try { bot.pathfinder?.setGoal(null) } catch {}
+          stopMovement()
+          survivalTask = 'остаюсь у сохранённого дома и не ломаю блоки'
+          log('Saved home and entered protected stay mode from', ownerPosition ? 'owner position' : 'bot position', homeMemory)
+          say('Поняла. Запомнила наш дом и остановилась здесь. Больше не буду добывать блоки без твоей команды.')
         } else {
           say('Сейчас не могу определить координаты дома.')
         }
@@ -924,7 +931,7 @@ let lastWoodAnnouncementAt = 0
 let greetedThisProcess = false
 
 async function requestGamePlan () {
-  if (!bot || state !== 'online' || !bot.entity || !bot.pathfinder || plannerBusy) return
+  if (mode !== 'survival' || !bot || state !== 'online' || !bot.entity || !bot.pathfinder || plannerBusy) return
   plannerBusy = true
   try {
     const p = bot.entity.position
@@ -980,6 +987,8 @@ async function requestGamePlan () {
       const normalized = raw.toLowerCase().replace(/[^a-z_]/g, ' ')
       selectedAction = allowed.find(action => new RegExp('(?:^|\\s)' + action + '(?:$|\\s)').test(normalized))
     }
+    // A player command may have changed the mode while the planner request was in flight.
+    if (mode !== 'survival' || !bot || state !== 'online') return
     // CHT-1 sometimes echoes the enum schema instead of selecting an action.
     if (!selectedAction && /gather_wood\s*\|\s*explore\s*\|\s*follow/.test(raw)) selectedAction = 'gather_wood'
     if (!selectedAction) throw new Error('Planner returned no recognized action: ' + raw.slice(0, 100))
@@ -1029,8 +1038,8 @@ function startExploreRoute () {
 
 function startSurvivalLoop () {
   clearInterval(survivalTimer)
-  // CHT-1 now chooses the bot's next in-game action from live world observations.
-  requestGamePlan()
+  // CHT-1 plans only while the bot is explicitly in survival mode.
+  if (mode === 'survival') requestGamePlan()
   survivalTimer = setInterval(() => {
     if (mode === 'survival' && Date.now() - lastPlannerAt > 10000 && !plannerBusy) {
       lastPlannerAt = Date.now()
