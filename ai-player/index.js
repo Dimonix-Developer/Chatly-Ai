@@ -551,23 +551,21 @@ async function findMobForOwner (target, token) {
       }
       const p = bot.entity.position
       const angle = Math.random() * Math.PI * 2
-      // Follow-up requests increase the radius to search a genuinely different area.
-      const searchRadius = 18 + Math.min(mobSearchRegion, 6) * 24
+      // Use short, reachable exploration hops. Large GoalXZ searches can make
+      // Pathfinder spend too long calculating and leave the bot at the doorway.
+      const searchRadius = 8 + Math.min(mobSearchRegion, 6) * 8
       const x = Math.floor(p.x + Math.cos(angle) * searchRadius)
       const z = Math.floor(p.z + Math.sin(angle) * searchRadius)
       try {
-        // Search over X/Z, letting the pathfinder choose the correct terrain height.
-        // A fixed Y goal often fails on hills, stairs and house exits.
-        const searchGoal = pathfinderApi.goals.GoalXZ
-          ? new pathfinderApi.goals.GoalXZ(x, z)
-          : new pathfinderApi.goals.GoalNear(x, Math.floor(p.y), z, 4)
-        await gotoGoal(searchGoal, 25000)
+        const searchGoal = new pathfinderApi.goals.GoalNear(
+          x, Math.floor(p.y), z, 5
+        )
+        await gotoGoal(searchGoal, 14000)
       } catch (error) {
-        log('Mob search exploration route failed:', error.message)
-        // Do not hammer the same unreachable random goal every second.
+        log('Mob search exploration hop failed; trying another direction:', error.message)
         try { bot.pathfinder?.setGoal(null) } catch {}
         stopMovement()
-        await new Promise(resolve => setTimeout(resolve, 4500))
+        await new Promise(resolve => setTimeout(resolve, 1800))
       }
     }
     await new Promise(resolve => setTimeout(resolve, 1200))
@@ -771,12 +769,14 @@ async function exitHomeThroughDoor () {
             await new Promise(resolve => setTimeout(resolve, 100))
             const current = bot.entity.position
             const distanceToExit = current.distanceTo(target)
-            if (distanceToExit <= 1.15) {
+            // The bot must reach the clear space outside, not merely the doorway threshold.
+            if (distanceToExit <= 0.45) {
               crossed = true
               break
             }
-            // If movement is blocked, do not keep pushing indefinitely.
-            if (Date.now() - walkStarted > 900 && current.distanceTo(beforeCrossing) < 0.22) break
+            // If movement is blocked, allow a little time to clear the door frame,
+            // then stop rather than pushing against the house.
+            if (Date.now() - walkStarted > 1400 && current.distanceTo(beforeCrossing) < 0.22) break
           }
         } finally {
           bot.setControlState('forward', false)
@@ -786,11 +786,20 @@ async function exitHomeThroughDoor () {
         const destinationDistance = afterCrossing.distanceTo(target)
         const displacement = beforeCrossing.distanceTo(afterCrossing)
         log('Door crossing verification:', { before: beforeCrossing, after: afterCrossing, destination: target, destinationDistance, displacement, crossed })
-        if (!crossed || destinationDistance > 1.4 || displacement < 0.7) {
-          throw new Error('Could not physically walk through the doorway')
+        if (!crossed || destinationDistance > 0.65 || displacement < 1.0) {
+          throw new Error('Bot did not reach clear space outside the doorway')
         }
-        log('Verified physical walk through wooden doorway')
-        return true
+        log('Verified physical walk completely clear of wooden doorway')
+        // Give the bot a short, safe step away from the threshold before searching.
+        const clearPoint = target.clone()
+        try {
+          await gotoGoal(new pathfinderApi.goals.GoalNear(
+            Math.floor(clearPoint.x), Math.floor(clearPoint.y), Math.floor(clearPoint.z), 1
+          ), 8000)
+        } catch (error) {
+          log('Could not take the extra step away from the doorway:', error.message)
+        }
+        return bot.entity.position.distanceTo(target) <= 1.5
       } catch (error) {
         log('Door exit candidate failed:', candidate.door.name, error.message)
         try { bot.pathfinder.setGoal(null) } catch {}
