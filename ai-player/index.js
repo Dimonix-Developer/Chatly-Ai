@@ -281,3 +281,36 @@ async function answerWithChatly (username, question) {
     aiBusy = false
   }
 }
+
+const server = http.createServer((req, res) => {
+  res.setHeader('content-type', 'application/json; charset=utf-8')
+  res.setHeader('cache-control', 'no-store')
+  if (req.url === '/health' || req.url === '/') {
+    res.writeHead(200)
+    res.end(JSON.stringify({
+      service: 'Chatly AI Player',
+      bot: config.username,
+      state,
+      mode,
+      server: config.host,
+      connection: 'DNS SRV (_minecraft._tcp)',
+      version: config.version,
+      lastError
+    }))
+    return
+  }
+  res.writeHead(404)
+  res.end(JSON.stringify({ error: 'not found' }))
+})
+const port = Number(process.env.PORT || 3000)
+server.listen(port, '0.0.0.0', () => log('Health server listening on', port))
+connect()
+
+process.on('SIGTERM', () => {
+  state = 'stopping'
+  clearInterval(moveTimer)
+  clearTimeout(reconnectTimer)
+  stopMovement()
+  try { bot?.quit('Service stopping') } catch {}
+  server.close(() => process.exit(0))
+})
