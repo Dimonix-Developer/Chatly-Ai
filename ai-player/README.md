@@ -2,13 +2,12 @@
 
 A separate Mineflayer-based player for the Dimonix Fabric Java server.
 
-## Railway
+## Render / Railway
 
-Set the service root directory to `/ai-player` and start command to `npm start`.
+Set the service root directory to `ai-player` and start command to `npm start`.
 
 Variables:
-- `MC_HOST=chatlyserver.mcsh.gg`
-- `MC_PORT=10915`
+- `MC_HOST=chatlyserver.mcsh.gg` (the bot discovers the endpoint using the `_minecraft._tcp` DNS SRV record; no manual port variable is used)
 - `MC_USERNAME=chatly_ai`
 - `MC_VERSION=26.4.1`
 - `BOT_OWNER=Dimonix`
