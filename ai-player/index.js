@@ -23,6 +23,7 @@ let reconnectDelay = 5000
 let aiBusy = false
 let lastChatAt = 0
 const conversationHistory = new Map()
+const lastQuestionByUser = new Map()
 let lastLookAt = 0
 let idleLookUntil = 0
 
@@ -233,13 +234,27 @@ function describeBotState () {
     '. Игрок Dimonix: ' + distance + '.'
 }
 async function answerWithChatly (username, question) {
+  const userKey = username.toLowerCase()
+  const normalizedQuestion = question.toLowerCase().replace(/[^\\p{L}\\p{N}]+/gu, ' ').trim()
+  const previous = lastQuestionByUser.get(userKey)
+  if (previous && previous.text === normalizedQuestion && Date.now() - previous.at < 20000) return
+  lastQuestionByUser.set(userKey, { text: normalizedQuestion, at: Date.now() })
   if (aiBusy || Date.now() - lastChatAt < 1200) return
   aiBusy = true
   lastChatAt = Date.now()
   try {
-    const key = username.toLowerCase()
+    const key = userKey
     const history = conversationHistory.get(key) || []
     const observation = describeBotState()
+    if (/(почему|чего|что) (ты )?не двига|не ид[её]шь|не следуешь/.test(normalizedQuestion)) {
+      const status = bot?.entity && findOwnerEntity()
+        ? 'Я тебя вижу, но пока не могу нормально идти: сервер присылает чанки в формате, который мой игровой модуль сейчас не разбирает. Я не хочу делать вид, что двигаюсь. Нужно исправить совместимость протокола.'
+        : 'Я пока не вижу твоего персонажа в мире, поэтому не могу следовать за тобой. Подойди поближе или проверь, что ты в сети.'
+      history.push({ role: 'user', content: question }, { role: 'assistant', content: status })
+      conversationHistory.set(key, history.slice(-16))
+      say(status)
+      return
+    }
     const messages = [
       {
         role: 'system',
@@ -273,7 +288,7 @@ async function answerWithChatly (username, question) {
     history.push({ role: 'user', content: question }, { role: 'assistant', content: answer })
     conversationHistory.set(key, history.slice(-16))
     // Minecraft chat has a short line limit; keep the answer readable.
-    say(username + ', ' + answer.slice(0, 170))
+    say(answer.slice(0, 170))
   } catch (error) {
     log('Chatly AI request failed:', error.message)
     say(username + ', сейчас не могу связаться с Chatly AI. Попробуй чуть позже.')
