@@ -268,12 +268,7 @@ function startMovementLoop () {
     const owner = findOwnerEntity()
     const now = Date.now()
 
-    // Keep eye contact even when standing still or already close to the owner.
-    if (owner?.position && now - lastLookAt > 650) {
-      lastLookAt = now
-      const target = owner.position.offset(0, 1.55, 0)
-      bot.lookAt(target, true).catch(() => {})
-    }
+    // Do not continuously stare at the owner; keep the bot's view focused on its task.
 
     if (mode === 'survival') {
       // Pathfinder owns movement controls in survival mode; never clear them here.
