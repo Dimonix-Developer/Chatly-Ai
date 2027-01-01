@@ -89,6 +89,8 @@ let mcData = null
 let pathfinderApi = null
 let lastSurvivalActionAt = 0
 let survivalTask = 'подготовка к выживанию'
+let nextExploreAt = 0
+let lastFailedTarget = new Map()
 
 function log (...args) { console.log('[chatly_ai]', ...args) }
 function stopMovement () {
@@ -274,7 +276,7 @@ function startMovementLoop () {
     }
 
     if (mode === 'survival') {
-      stopMovement()
+      // Pathfinder owns movement controls in survival mode; never clear them here.
       return
     }
 
@@ -495,9 +497,9 @@ async function huntForFood () {
   const animal = foodAnimals[0]
   if (!animal) return false
   survivalTask = 'добываю еду'
-  await bot.pathfinder.goto(new pathfinderApi.goals.GoalNear(
+  await gotoGoal(new pathfinderApi.goals.GoalNear(
     Math.floor(animal.position.x), Math.floor(animal.position.y), Math.floor(animal.position.z), 2
-  ))
+  ), 15000)
   const weapon = findInventoryItem(['stone_sword','iron_sword','wooden_sword'])
   if (weapon) await bot.equip(weapon, 'hand')
   for (let hit = 0; hit < 5 && bot.entities[animal.id]; hit++) {
@@ -590,14 +592,20 @@ async function survivalStep () {
       }
     }
 
-    // Keep progressing deliberately rather than picking a random direction every tick.
-    survivalTask = 'исследую окрестности в поисках ресурсов'
-    const pos = bot.entity.position
-    const theta = Math.random() * Math.PI * 2
-    log('Exploring for the next survival resource')
-    bot.pathfinder.setGoal(new pathfinderApi.goals.GoalNear(
-      Math.floor(pos.x + Math.cos(theta) * 10), Math.floor(pos.y), Math.floor(pos.z + Math.sin(theta) * 10), 3
-    ))
+    // Explore only when the previous route is finished; don't replace the goal every cycle.
+    if (Date.now() >= nextExploreAt && !bot.pathfinder.isMoving()) {
+      survivalTask = 'ищу ресурсы поблизости'
+      const pos = bot.entity.position
+      const theta = Math.random() * Math.PI * 2
+      const target = {
+        x: Math.floor(pos.x + Math.cos(theta) * 10),
+        y: Math.floor(pos.y),
+        z: Math.floor(pos.z + Math.sin(theta) * 10)
+      }
+      bot.pathfinder.setGoal(new pathfinderApi.goals.GoalNear(target.x, target.y, target.z, 3))
+      nextExploreAt = Date.now() + 18000
+      log('Started one short resource-search route', target)
+    }
   } catch (error) {
     log('Survival action failed:', error.message)
     try { bot.pathfinder.setGoal(null) } catch {}
