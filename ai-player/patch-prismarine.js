@@ -25,6 +25,12 @@ replaceOnce(
 
 replaceOnce(
   sectionFile,
+  'static read (smartBuffer, maxBitsPerBlock = constants.GLOBAL_BITS_PER_BLOCK, noSizePrefix, hasFluidCount) {\\n      const solidBlockCount',
+  'static read (smartBuffer, maxBitsPerBlock = constants.GLOBAL_BITS_PER_BLOCK, noSizePrefix, hasFluidCount) {\\n      hasFluidCount = true\\n      const solidBlockCount'
+)
+
+replaceOnce(
+  sectionFile,
   'if (bitsPerBlock > 16) throw new Error(`Bits per block is too big: ${bitsPerBlock}`)',
   'if (bitsPerBlock > Math.max(16, maxBitsPerBlock)) throw new Error(`Bits per block is too big: ${bitsPerBlock}`)'
 )
