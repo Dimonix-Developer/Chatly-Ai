@@ -298,13 +298,13 @@ async function connect () {
       const woodRequest = /(?:добудь|добывай|добыть|собери|собрать|наруби|нарубать)/i.test(ownerCommand) && /(?:дерев|древесин|бревн)/i.test(ownerCommand)
       // A statement about the player's location is conversation, not a command
       // to claim that the bot is home or to overwrite the saved home position.
-      if (/^(?:я|мы)\\s+(?:уже\\s+)?дома[.!? ]*$/i.test(ownerCommand)) {
+      if (/^(?:я|мы)\s+(?:уже\s+)?дома[.!? ]*$/i.test(ownerCommand)) {
         say('Поняла, ты дома. Я не буду путать твоё местоположение со своим. Скажи, если нужно подойти к тебе.')
         return
       }
       // "Иди домой" always uses the canonical saved home; it never learns a new one.
-      if (/^(?:(?:пожалуйста|ну)[, ]*)?(?:иди|возвращайся|вернись|пойдём|пойдем)\\s+(?:домой|к\\s+нам|к\\s+нашему\\s+дому)[.!? ]*$/i.test(ownerCommand) ||
-          /^(?:иди|возвращайся|вернись)\\s+в\\s+(?:наш|мой)\\s+дом[.!? ]*$/i.test(ownerCommand)) {
+      if (/^(?:(?:пожалуйста|ну)[, ]*)?(?:иди|возвращайся|вернись|пойдём|пойдем)\s+(?:домой|к\s+нам|к\s+нашему\s+дому)[.!? ]*$/i.test(ownerCommand) ||
+          /^(?:иди|возвращайся|вернись)\s+в\s+(?:наш|мой)\s+дом[.!? ]*$/i.test(ownerCommand)) {
         if (!homeMemory) {
           say('Я пока не знаю координаты нашего дома. Покажи его и скажи: «запомни, это наш дом».')
           return
@@ -366,7 +366,7 @@ async function connect () {
         }
         return
       }
-      if (/(?:где|покажи|найди).*(?:наш|мой)?\\s*дом|(?:наш|мой)\\s+дом/i.test(ownerCommand) && homeMemory) {
+      if (/(?:где|покажи|найди).*(?:наш|мой)?\s*дом|(?:наш|мой)\s+дом/i.test(ownerCommand) && homeMemory) {
         say('Наш дом находится на координатах ' + homeMemory.x + ', ' + homeMemory.y + ', ' + homeMemory.z + '.')
         return
       }
@@ -1586,7 +1586,7 @@ async function requestGamePlan () {
     let selectedAction = plan?.action
     if (typeof selectedAction !== 'string' || !allowed.includes(selectedAction)) {
       const normalized = raw.toLowerCase().replace(/[^a-z_]/g, ' ')
-      selectedAction = allowed.find(action => new RegExp('(?:^|\\s)' + action + '(?:$|\\s)').test(normalized))
+      selectedAction = allowed.find(action => new RegExp('(?:^|\s)' + action + '(?:$|\s)').test(normalized))
     }
     // A player command may have changed the mode while the planner request was in flight.
     if (mode !== 'survival' || !bot || state !== 'online') return
