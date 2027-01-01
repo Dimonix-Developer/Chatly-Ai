@@ -484,6 +484,15 @@ function inspectPossibleBuild (position) {
 
 async function digSafely (block) {
   if (!block || !bot) return false
+  // Absolute no-break list: crafted/player-style building parts are never valid
+  // survival resources, even when a structure heuristic misses the house.
+  const protectedBuildPart = /(?:_planks|_stairs|_slab|_fence|_fence_gate|_door|_trapdoor|_glass|_glass_pane|_wall|_bricks|_terracotta|_concrete|_wool|_carpet|_bed|_banner|_sign|_pressure_plate|_button)$/.test(block.name) ||
+    /^(?:chest|trapped_chest|barrel|crafting_table|furnace|smoker|blast_furnace|lectern|bookshelf|bell|campfire|ladder|scaffolding)$/.test(block.name)
+  if (protectedBuildPart) {
+    log('Absolute protection: refusing to break a building part:', block.name, block.position)
+    say('Это похоже на часть постройки. Я не буду это ломать.')
+    return false
+  }
   if (isInsideHomeProtection(block.position)) {
     log('Blocked mining inside protected home area:', block.name, block.position)
     say('Не буду ломать блоки рядом с нашим домом. Ищу дерево подальше.')
