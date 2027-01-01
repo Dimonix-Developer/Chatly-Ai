@@ -546,12 +546,19 @@ async function survivalStep () {
       survivalTask = 'ищу деревья и добываю древесину'
       const collected = await collectNearbyLogs()
       if (collected) { say('Я добыла древесину. Сейчас сделаю доски и инструменты.'); return }
+      // Do not replace an active path every 3 seconds: that continually
+      // resets pathfinder before the bot can reach its destination.
+      if (bot.pathfinder.isMoving()) {
+        log('Continuing current tree-search route')
+        return
+      }
       const p = bot.entity.position
       const angle = Math.random() * Math.PI * 2
-      log('No tree nearby; searching for trees')
-      bot.pathfinder.setGoal(new pathfinderApi.goals.GoalNear(
+      const target = new pathfinderApi.goals.GoalNear(
         Math.floor(p.x + Math.cos(angle) * 9), Math.floor(p.y), Math.floor(p.z + Math.sin(angle) * 9), 3
-      ))
+      )
+      bot.pathfinder.setGoal(target)
+      log('Started tree-search route from', p, 'toward nearby area')
       return
     }
 
