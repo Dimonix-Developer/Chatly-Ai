@@ -864,8 +864,8 @@ async function requestGamePlan () {
       body: JSON.stringify({
         model: config.aiModel,
         messages: [{ role: 'system', content: 'Ты игровой планировщик. Отвечай строго JSON.' }, { role: 'user', content: prompt }],
-        max_tokens: 110,
-        temperature: 0.35
+        max_tokens: 220,
+        temperature: 0.25
       }),
       signal: AbortSignal.timeout(60000)
     })
@@ -877,7 +877,7 @@ async function requestGamePlan () {
     const allowed = ['gather_wood','explore','follow','look_around','wait']
     if (!allowed.includes(plan.action)) throw new Error('Planner returned unsupported action: ' + plan.action)
     log('AI chose game action:', plan.action, plan.say || '')
-    if (plan.say) say(String(plan.say).slice(0, 120))
+    if (typeof plan.say === 'string' && plan.say.trim() && plan.say.trim().length > 2 && !/короткая фраза|пустая строка/i.test(plan.say)) say(plan.say.trim().slice(0, 120))
     if (plan.action === 'gather_wood') {
       survivalTask = 'ИИ решила добывать древесину'
       const collected = await collectNearbyLogs()
