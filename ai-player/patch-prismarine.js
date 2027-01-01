@@ -20,7 +20,7 @@ function replaceOnce (file, before, after) {
 replaceOnce(
   columnFile,
   "const hasFluidCount = mcData.version['>=']('26.1')",
-  "const hasFluidCount = mcData.version['>=']('26.1') || Number(mcData.version.version) >= 775 || /^26\\./.test(String(mcData.version.minecraftVersion || ''))"
+  "const hasFluidCount = true"
 )
 
 replaceOnce(
