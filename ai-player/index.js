@@ -197,7 +197,7 @@ async function connect () {
     } catch (error) { log('Pathfinder setup failed:', error.message) }
     log('Spawned in world')
     if (!greetedThisProcess) {
-      say('Привет! Я chatly_ai. Я снова в игре и продолжаю наши дела.')
+      say('Я вернулась в игру. Продолжаю наши дела.')
       greetedThisProcess = true
     }
     startMovementLoop()
@@ -876,8 +876,9 @@ async function requestGamePlan () {
     const plan = JSON.parse(raw)
     const allowed = ['gather_wood','explore','follow','look_around','wait']
     if (!allowed.includes(plan.action)) throw new Error('Planner returned unsupported action: ' + plan.action)
-    log('AI chose game action:', plan.action, plan.say || '')
-    if (typeof plan.say === 'string' && plan.say.trim() && plan.say.trim().length > 2 && !/короткая фраза|пустая строка/i.test(plan.say)) say(plan.say.trim().slice(0, 120))
+    // The planner is machine-readable control output, never player-facing chat.
+    // Do not forward plan.say: CHT-1 can put prompt placeholders there.
+    log('AI chose game action:', plan.action)
     if (plan.action === 'gather_wood') {
       survivalTask = 'ИИ решила добывать древесину'
       const collected = await collectNearbyLogs()
