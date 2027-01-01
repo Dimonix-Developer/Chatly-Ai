@@ -37,7 +37,7 @@ try {
   throw error
 }
 
-const mineflayer = require('@wp2508/mineflayer')
+let mineflayer = null
 
 const config = {
   host: process.env.MC_HOST || 'chatlyserver.mcsh.gg',
@@ -353,8 +353,33 @@ const server = http.createServer((req, res) => {
   res.end(JSON.stringify({ error: 'not found' }))
 })
 const port = Number(process.env.PORT || 3000)
-server.listen(port, '0.0.0.0', () => log('Health server listening on', port))
-connect()
+server.listen(port, '0.0.0.0', () => {
+  log('Health server listening on', port)
+  log('Loading Minecraft protocol module...')
+  try {
+    mineflayer = require('@wp2508/mineflayer')
+    log('Minecraft protocol module loaded')
+    connect()
+  } catch (error) {
+    lastError = 'Mineflayer load failed: ' + error.message
+    state = 'error'
+    log(lastError)
+    log(error.stack || '')
+    const retryLoad = setTimeout(() => {
+      log('Retrying Minecraft protocol module load...')
+      try {
+        mineflayer = require('@wp2508/mineflayer')
+        log('Minecraft protocol module loaded')
+        connect()
+      } catch (retryError) {
+        lastError = 'Mineflayer load failed: ' + retryError.message
+        log(lastError)
+        log(retryError.stack || '')
+      }
+    }, 10000)
+    retryLoad.unref?.()
+  }
+})
 
 process.on('SIGTERM', () => {
   state = 'stopping'
