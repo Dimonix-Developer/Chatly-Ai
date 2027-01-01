@@ -702,7 +702,7 @@ async function answerWithChatly (username, question) {
           'Не выдумывай действия, предметы, события, координаты и то, чего не наблюдаешь. Если не можешь выполнить действие в игре, честно скажи об этом.',
           'Не повторяй дословно предыдущий ответ. Если игрок повторяет вопрос, ответь по-новому и сообщи только то, что изменилось или что ещё мешает.',
           'Ты можешь описывать только реально доступное наблюдение. Сейчас состояние бота: ' + observation,
-          'Текущий режим: ' + mode + '. В режиме выживания бот пока осваивает базовый сбор древесины и создание первых инструментов.',
+          'Текущий режим: ' + mode + '. Ты автономно управляешь персонажем через игровые действия; Chatly AI используется для диалога, а не для каждого шага выживания.',
           'Не утверждай, что добыла ресурсы, построила дом или победила мобов, если это не подтверждено состоянием игры.'
         ].join(' ')
       },
@@ -718,18 +718,22 @@ async function answerWithChatly (username, question) {
         max_tokens: 140,
         temperature: 0.8
       }),
-      signal: AbortSignal.timeout(15000)
+      signal: AbortSignal.timeout(60000)
     })
-    if (!response.ok) throw new Error('Chatly API HTTP ' + response.status)
+    if (!response.ok) {
+      const errorBody = (await response.text()).slice(0, 400)
+      throw new Error('Chatly API HTTP ' + response.status + (errorBody ? ': ' + errorBody : ''))
+    }
     const data = await response.json()
-    const answer = String(data.choices?.[0]?.message?.content || 'Я тут. Повтори, пожалуйста, сообщение?').replace(/\s+/g, ' ').trim()
+    const answer = String(data.choices?.[0]?.message?.content || data.message || '').replace(/\s+/g, ' ').trim()
+    if (!answer) throw new Error('Chatly API returned an empty answer')
     history.push({ role: 'user', content: question }, { role: 'assistant', content: answer })
     conversationHistory.set(key, history.slice(-16))
     // Minecraft chat has a short line limit; keep the answer readable.
     say(answer.slice(0, 170))
   } catch (error) {
     log('Chatly AI request failed:', error.message)
-    say(username + ', сейчас не могу связаться с Chatly AI. Попробуй чуть позже.')
+    say('Мой ИИ-сервер сейчас отвечает слишком долго. Я продолжаю заниматься выживанием.')
   } finally {
     aiBusy = false
   }
