@@ -222,6 +222,11 @@ async function connect () {
     const text = String(message || '').trim()
     const lower = text.toLowerCase()
     if (username.toLowerCase() === config.owner) {
+      if (/^(статус|что делаешь|как дела|инвентарь)$/i.test(text)) {
+        const items = bot.inventory.items().slice(0, 10).map(item => item.name + ' x' + item.count).join(', ') || 'пока пусто'
+        say('Сейчас: ' + survivalTask + '. Здоровье ' + Math.round(bot.health) + '/20, сытость ' + bot.food + '/20. В инвентаре: ' + items)
+        return
+      }
       if (/^(chatly_ai[, :]*)?(выживай|играй сам|играй самостоятельно|survival)$/i.test(text)) {
         mode = 'survival'; say('Перехожу в самостоятельное выживание. Буду собирать ресурсы и готовить инструменты.'); return
       }
@@ -329,9 +334,42 @@ function findInventoryItem (names) {
   }
   return null
 }
+async function gotoGoal (goal, timeoutMs = 12000) {
+  if (!bot?.pathfinder) throw new Error('Pathfinder is unavailable')
+  let timer
+  try {
+    return await Promise.race([
+      bot.pathfinder.goto(goal),
+      new Promise((_, reject) => {
+        timer = setTimeout(() => reject(new Error('Pathfinding timed out')), timeoutMs)
+      })
+    ])
+  } catch (error) {
+    try { bot.pathfinder.setGoal(null) } catch {}
+    throw error
+  } finally {
+    clearTimeout(timer)
+  }
+}
+async function digSafely (block) {
+  if (!block || !bot) return false
+  let timer
+  try {
+    await Promise.race([
+      bot.dig(block, true),
+      new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('Mining timed out')), 9000) })
+    ])
+    return true
+  } catch (error) {
+    try { bot.stopDigging() } catch {}
+    throw error
+  } finally {
+    clearTimeout(timer)
+  }
+}
 async function moveNearBlock (block, range = 3) {
   if (!block || !bot.pathfinder || !pathfinderApi) return false
-  await bot.pathfinder.goto(new pathfinderApi.goals.GoalNear(block.position.x, block.position.y, block.position.z, range))
+  await gotoGoal(new pathfinderApi.goals.GoalNear(block.position.x, block.position.y, block.position.z, range))
   return true
 }
 function getCraftingTable () {
@@ -382,14 +420,14 @@ async function collectNearbyLogs () {
   blocks.sort((a, b) => a.y - b.y)
   for (const position of blocks) {
     try {
-      await bot.pathfinder.goto(new pathfinderApi.goals.GoalNear(position.x, position.y, position.z, 3))
+      await gotoGoal(new pathfinderApi.goals.GoalNear(position.x, position.y, position.z, 3))
       const current = bot.blockAt(position)
       if (!current || !current.name.endsWith('_log')) continue
       if (bot.entity.position.distanceTo(current.position.offset(0.5, 0.5, 0.5)) > 4.5) continue
       const axe = findInventoryItem(['wooden_axe','stone_axe','iron_axe','diamond_axe','netherite_axe'])
       if (axe) await bot.equip(axe, 'hand')
       await bot.lookAt(current.position.offset(0.5, 0.5, 0.5), true)
-      await bot.dig(current, true)
+      await digSafely(current)
       log('Collected', current.name, 'at', position)
       return true
     } catch (error) {
@@ -519,7 +557,7 @@ async function survivalStep () {
         if (pick) await bot.equip(pick, 'hand')
         if (target?.name === 'stone' && bot.entity.position.distanceTo(target.position.offset(0.5,0.5,0.5)) <= 4.5) {
           await bot.lookAt(target.position.offset(0.5,0.5,0.5), true)
-          await bot.dig(target, true)
+          await digSafely(target)
           log('Mined stone')
           return
         }
