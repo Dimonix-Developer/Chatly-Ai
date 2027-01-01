@@ -452,6 +452,15 @@ async function findMobForOwner (target, token) {
   const maxSearchMs = 180000
   const startedAt = Date.now()
   let announcedSearch = false
+  if (isBotInsideHome()) {
+    say('Сначала выйду из дома через дверь, потом продолжу поиск.')
+    const exited = await exitHomeThroughDoor()
+    if (!exited) {
+      survivalTask = 'не удалось найти безопасный выход из дома'
+      say('Не получилось найти проходимую дверь. Я не буду ломать дом.')
+      return
+    }
+  }
   while (Date.now() - startedAt < maxSearchMs && token === huntTaskToken && bot && state === 'online') {
     const found = nearestLoadedMob(target.names)
     if (found) {
@@ -486,6 +495,10 @@ async function findMobForOwner (target, token) {
         await gotoGoal(new pathfinderApi.goals.GoalNear(x, Math.floor(p.y), z, 4), 25000)
       } catch (error) {
         log('Mob search exploration route failed:', error.message)
+        // Do not hammer the same unreachable random goal every second.
+        try { bot.pathfinder?.setGoal(null) } catch {}
+        stopMovement()
+        await new Promise(resolve => setTimeout(resolve, 4500))
       }
     }
     await new Promise(resolve => setTimeout(resolve, 1200))
@@ -503,6 +516,8 @@ function findOwnerEntity () {
   return entry?.[1]?.entity || null
 }
 let lastDoorInteractionAt = 0
+let doorExitBusy = false
+let followExitBusy = false
 let lastOwnerHomeScanAt = 0
 let lastOwnerPositionForHome = null
 function rememberOwnerHomeFromDoor () {
@@ -538,6 +553,7 @@ function rememberOwnerHomeFromDoor () {
   lastOwnerPositionForHome = owner.position.clone()
 }
 async function openDoorAhead () {
+  if (doorExitBusy) return false
   if (!bot?.entity || state !== 'online' || !bot.pathfinder || mode === 'stay') return false
   if (Date.now() - lastDoorInteractionAt < 1200) return false
   let moving = false
@@ -579,6 +595,94 @@ async function openDoorAhead () {
   return false
 }
 
+
+function isBotInsideHome () {
+  if (!bot?.entity || !homeMemory || !isInsideHomeProtection(bot.entity.position)) return false
+  const p = bot.entity.position
+  let blockedSides = 0
+  for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+    const feet = bot.blockAt(p.offset(dx, 0, dz))
+    const head = bot.blockAt(p.offset(dx, 1, dz))
+    if (feet && head && feet.boundingBox !== 'empty' && head.boundingBox !== 'empty') blockedSides++
+  }
+  return blockedSides >= 3 || inspectPossibleBuild(p).isHouse
+}
+
+async function exitHomeThroughDoor () {
+  if (!bot?.entity || !bot.pathfinder || !pathfinderApi || !mcData) return false
+  if (doorExitBusy) return false
+  doorExitBusy = true
+  try {
+    const doorIds = Object.keys(mcData.blocksByName)
+      .filter(name => /_door$/.test(name) && !/iron_door$/.test(name))
+      .map(name => mcData.blocksByName[name]?.id)
+      .filter(id => id !== undefined)
+    const doorPositions = bot.findBlocks({ matching: doorIds, maxDistance: 18, count: 32, point: bot.entity.position })
+    const candidates = []
+    for (const pos of doorPositions) {
+      let door = bot.blockAt(pos)
+      if (!door || !/_door$/.test(door.name) || /iron_door$/.test(door.name)) continue
+      const props = door.getProperties?.() || {}
+      if (props.half === 'upper') {
+        const lower = bot.blockAt(door.position.offset(0, -1, 0))
+        if (lower?.name === door.name) door = lower
+      }
+      const sides = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([dx, dz]) => {
+        const side = door.position.offset(dx, 0, dz)
+        const feet = bot.blockAt(side)
+        const head = bot.blockAt(side.offset(0, 1, 0))
+        const floor = bot.blockAt(side.offset(0, -1, 0))
+        const clear = feet && head && floor &&
+          feet.boundingBox === 'empty' && head.boundingBox === 'empty' &&
+          floor.boundingBox !== 'empty'
+        return clear ? { dx, dz, side, distance: bot.entity.position.distanceTo(side) } : null
+      }).filter(Boolean).sort((a, b) => a.distance - b.distance)
+      if (sides.length >= 2) candidates.push({ door, sides })
+    }
+    candidates.sort((a, b) => a.sides[0].distance - b.sides[0].distance)
+    if (!candidates.length) {
+      log('Safe home exit: no reachable-looking wooden door found within 18 blocks')
+      return false
+    }
+
+    // Approach the nearest clear side first; then explicitly open the door and
+    // path to the opposite side. Never dig, push forward blindly, or break furniture.
+    for (const candidate of candidates.slice(0, 5)) {
+      const [insideSide, outsideSide] = candidate.sides
+      try {
+        bot.pathfinder.setGoal(null)
+        stopMovement()
+        await gotoGoal(new pathfinderApi.goals.GoalNear(
+          Math.floor(insideSide.side.x), Math.floor(insideSide.side.y), Math.floor(insideSide.side.z), 0
+        ), 18000)
+
+        let door = bot.blockAt(candidate.door.position) || candidate.door
+        let properties = door.getProperties?.() || {}
+        if (!(properties.open === true || properties.open === 'true')) {
+          await bot.activateBlock(door)
+          await new Promise(resolve => setTimeout(resolve, 450))
+          door = bot.blockAt(candidate.door.position) || door
+          properties = door.getProperties?.() || {}
+          log('Explicitly activated home exit door:', door.name, door.position, properties)
+        }
+
+        await gotoGoal(new pathfinderApi.goals.GoalNear(
+          Math.floor(outsideSide.side.x), Math.floor(outsideSide.side.y), Math.floor(outsideSide.side.z), 0
+        ), 18000)
+        log('Successfully navigated through a wooden door')
+        return true
+      } catch (error) {
+        log('Door exit candidate failed:', candidate.door.name, error.message)
+        try { bot.pathfinder.setGoal(null) } catch {}
+        stopMovement()
+      }
+    }
+    return false
+  } finally {
+    doorExitBusy = false
+  }
+}
+
 function startMovementLoop () {
   clearInterval(moveTimer)
   moveTimer = setInterval(() => {
@@ -616,6 +720,28 @@ function startMovementLoop () {
       // Use Mineflayer Pathfinder's moving-entity goal, not forward-only steering.
       // GoalFollow recalculates the route as the owner moves and navigates around obstacles.
       if (bot.pathfinder && pathfinderApi && followingEntity !== owner) {
+        if (isBotInsideHome()) {
+          if (!followExitBusy) {
+            followExitBusy = true
+            stopMovement()
+            try { bot.pathfinder.setGoal(null) } catch {}
+            log('Owner follow requested while bot is inside protected home; finding door exit first')
+            exitHomeThroughDoor().then(exited => {
+              if (!exited) {
+                say('Я пока не нашла безопасный выход из дома. Не буду ломать стены или толкаться в дверь.')
+                return
+              }
+              if (mode === 'follow' && bot?.pathfinder && owner?.position) {
+                bot.pathfinder.setGoal(new pathfinderApi.goals.GoalFollow(owner, 2), true)
+                followingEntity = owner
+                log('Exited home; now following Dimonix')
+              }
+            }).catch(error => {
+              log('Home exit before follow failed:', error.message)
+            }).finally(() => { followExitBusy = false })
+          }
+          return
+        }
         try {
           stopMovement()
           bot.pathfinder.setGoal(new pathfinderApi.goals.GoalFollow(owner, 2), true)
