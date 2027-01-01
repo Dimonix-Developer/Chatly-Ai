@@ -19,6 +19,24 @@ try {
 
   let section = fs.readFileSync(sectionFile, 'utf8')
   section = section.replaceAll('\\n', '\n')
+  // Confirm the Minecraft 26.x section reader consumes both u16 counters.
+  section = section.replace(/const solidBlockCount = smartBuffer\.readInt16BE\(\)\s+let fluidCount\s+if \(hasFluidCount\) \{\s+fluidCount = smartBuffer\.readInt16BE\(\)\s+\}/, 'const solidBlockCount = smartBuffer.readInt16BE()\\n      const fluidCount = smartBuffer.readInt16BE()')
+  if (!/const solidBlockCount = smartBuffer\.readInt16BE\(\)\s+const fluidCount = smartBuffer\.readInt16BE\(\)/.test(section)) throw new Error('fluidCount parser patch was not applied')
+  const biomeFile = path.join(chunkRoot, 'src/pc/common/PaletteBiome.js')
+  let biome = fs.readFileSync(biomeFile, 'utf8')
+  biome = biome.replace('return (pos.y << 4) | (pos.z << 2) | pos.x', 'return (pos.y << 8) | (pos.z << 4) | pos.x')
+  biome = biome.replaceAll('capacity: constants.BIOME_SECTION_VOLUME', 'capacity: constants.BLOCK_SECTION_VOLUME')
+  biome = biome.replaceAll('maxBits: constants.MAX_BITS_PER_BIOME', 'maxBits: 8')
+  biome = biome.replace('bitsPerValue: bitsPerBiome,', 'bitsPerValue: Math.max(4, bitsPerBiome),')
+  fs.writeFileSync(biomeFile, biome)
+  const constantsFile = path.join(chunkRoot, 'src/pc/common/constants.js')
+  let constants = fs.readFileSync(constantsFile, 'utf8')
+  constants = constants.replace('const BIOME_SECTION_VOLUME = BLOCK_SECTION_VOLUME / (4 * 4 * 4) | 0', 'const BIOME_SECTION_VOLUME = BLOCK_SECTION_VOLUME')
+  constants = constants.replace('const MIN_BITS_PER_BIOME = 1', 'const MIN_BITS_PER_BIOME = 4')
+  constants = constants.replace('const MAX_BITS_PER_BIOME = 3', 'const MAX_BITS_PER_BIOME = 8')
+  fs.writeFileSync(constantsFile, constants)
+  column = column.replace(/function toBiomePos\(pos, minY\) \{\s+return \{ x: pos\.x >> 2, y: \(\(pos\.y - minY\) & 0xF\) >> 2, z: pos\.z >> 2 \}\s+\}/, 'function toBiomePos (pos, minY) { return { x: pos.x, y: (pos.y - minY) & 0xF, z: pos.z } }')
+  fs.writeFileSync(columnFile, column)
   // Minecraft 26.x adds a second u16 fluid counter after solidBlockCount.
   // Normalize both the original conditional reader and any partially patched form
   // to exactly one declaration, and always consume the counter on 26.4.1.
@@ -274,11 +292,12 @@ function describeBotState () {
 }
 async function answerWithChatly (username, question) {
   const userKey = username.toLowerCase()
-  const normalizedQuestion = question.toLowerCase().replace(/[^\\p{L}\\p{N}]+/gu, ' ').trim()
+  const normalizedQuestion = question.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim()
   const previous = lastQuestionByUser.get(userKey)
   if (previous && previous.text === normalizedQuestion && Date.now() - previous.at < 20000) return
-  lastQuestionByUser.set(userKey, { text: normalizedQuestion, at: Date.now() })
+  // Do not mark a question as handled until the AI is actually ready to process it.
   if (aiBusy || Date.now() - lastChatAt < 1200) return
+  lastQuestionByUser.set(userKey, { text: normalizedQuestion, at: Date.now() })
   aiBusy = true
   lastChatAt = Date.now()
   try {
@@ -287,8 +306,8 @@ async function answerWithChatly (username, question) {
     const observation = describeBotState()
     if (/(почему|чего|что) (ты )?не двига|не ид[её]шь|не следуешь/.test(normalizedQuestion)) {
       const status = bot?.entity && findOwnerEntity()
-        ? 'Я тебя вижу, но пока не могу нормально идти: сервер присылает чанки в формате, который мой игровой модуль сейчас не разбирает. Я не хочу делать вид, что двигаюсь. Нужно исправить совместимость протокола.'
-        : 'Я пока не вижу твоего персонажа в мире, поэтому не могу следовать за тобой. Подойди поближе или проверь, что ты в сети.'
+        ? 'Я тебя вижу. Сейчас проверяю загрузку мира и движение; пока не буду притворяться, что уже иду.'
+        : 'Я пока не вижу твоего персонажа. Когда ты появишься в загруженной области, смогу попробовать идти за тобой.'
       history.push({ role: 'user', content: question }, { role: 'assistant', content: status })
       conversationHistory.set(key, history.slice(-16))
       say(status)
