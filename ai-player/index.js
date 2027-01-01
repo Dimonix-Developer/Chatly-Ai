@@ -422,7 +422,7 @@ const MOB_SEARCH_TARGETS = [
   { label: 'паука', names: ['spider'], words: /паук|паука/iu }
 ]
 function parseMobSearchTarget (command) {
-  if (!/(?:найди|отыщи|поищи|ищи)\\b/i.test(command)) return null
+  if (!/(?:найди|отыщи|поищи|ищи)\b/i.test(command)) return null
   return MOB_SEARCH_TARGETS.find(target => target.words.test(command)) || null
 }
 function nearestLoadedMob (names) {
