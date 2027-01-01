@@ -19,13 +19,17 @@ try {
 
   let section = fs.readFileSync(sectionFile, 'utf8')
   section = section.replaceAll('\\n', '\n')
-  const conditionalFluidRead = /const solidBlockCount = smartBuffer\.readInt16BE\(\)\s+let fluidCount\s+if \(hasFluidCount\) \{\s+fluidCount = smartBuffer\.readInt16BE\(\)\s+\}/
-  if (conditionalFluidRead.test(section)) {
-    section = section.replace(
-      conditionalFluidRead,
-      'const solidBlockCount = smartBuffer.readInt16BE()\n      const fluidCount = smartBuffer.readInt16BE()'
-    )
-  }
+  // Minecraft 26.x adds a second u16 fluid counter after solidBlockCount.
+  // Normalize both the original conditional reader and any partially patched form
+  // to exactly one declaration, and always consume the counter on 26.4.1.
+  section = section.replace(
+    /const solidBlockCount = smartBuffer\.readInt16BE\(\)\s+const fluidCount = smartBuffer\.readInt16BE\(\)\s+let fluidCount\s+if \(hasFluidCount\) \{\s+fluidCount = smartBuffer\.readInt16BE\(\)\s+\}/,
+    'const solidBlockCount = smartBuffer.readInt16BE()\\n      const fluidCount = smartBuffer.readInt16BE()'
+  )
+  section = section.replace(
+    /const solidBlockCount = smartBuffer\.readInt16BE\(\)\s+let fluidCount\s+if \(hasFluidCount\) \{\s+fluidCount = smartBuffer\.readInt16BE\(\)\s+\}/,
+    'const solidBlockCount = smartBuffer.readInt16BE()\\n      const fluidCount = smartBuffer.readInt16BE()'
+  )
   section = section.replace(
     'if (bitsPerBlock > 16) throw new Error(\`Bits per block is too big: \${bitsPerBlock}\`)',
     'if (bitsPerBlock > Math.max(16, maxBitsPerBlock)) throw new Error(\`Bits per block is too big: \${bitsPerBlock}\`)'
