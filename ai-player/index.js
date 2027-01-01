@@ -549,22 +549,58 @@ async function collectNearbyLogs () {
   const logIds = logNames.map(name => mcData.blocksByName[name]?.id).filter(Boolean)
   const blocks = bot.findBlocks({ matching: logIds, maxDistance: 24, count: 16 })
   if (!blocks.length) return false
-  // Prefer low, reachable trunks over leaves or high canopy blocks.
+  // Select one exact trunk at a time; never dig whatever happens to be in front.
   blocks.sort((a, b) => a.y - b.y)
   for (const position of blocks) {
     try {
       await gotoGoal(new pathfinderApi.goals.GoalNear(position.x, position.y, position.z, 3))
       const current = bot.blockAt(position)
       if (!current || !current.name.endsWith('_log')) continue
-      if (bot.entity.position.distanceTo(current.position.offset(0.5, 0.5, 0.5)) > 4.5) continue
+      if (bot.entity.position.distanceTo(current.position.offset(0.5, 0.5, 0.5)) > 4.2) continue
       const axe = findInventoryItem(['wooden_axe','stone_axe','iron_axe','diamond_axe','netherite_axe'])
       if (axe) await bot.equip(axe, 'hand')
-      await bot.lookAt(current.position.offset(0.5, 0.5, 0.5), true)
-      await digSafely(current)
-      log('Collected', current.name, 'at', position)
+
+      // Try a few viewing angles. Dig only if the raycast hits this exact block.
+      let aimedAtTarget = false
+      for (let attempt = 0; attempt < 4; attempt++) {
+        const fresh = bot.blockAt(position)
+        if (!fresh || fresh.type !== current.type || !fresh.name.endsWith('_log')) break
+        const eyeTarget = fresh.position.offset(0.5, 0.5, 0.5)
+        await bot.lookAt(eyeTarget, true)
+        await new Promise(resolve => setTimeout(resolve, 120))
+        const hit = bot.blockAtCursor(5)
+        if (hit && hit.position.equals(position)) {
+          aimedAtTarget = true
+          break
+        }
+        const yaw = bot.entity.yaw + Math.PI / 2
+        await bot.look(yaw, bot.entity.pitch, true)
+      }
+      if (!aimedAtTarget) {
+        log('Skipped log: target is not directly visible at', position)
+        continue
+      }
+
+      // Re-read the exact coordinates immediately before starting the dig.
+      const target = bot.blockAt(position)
+      const hit = bot.blockAtCursor(5)
+      if (!target || target.type !== current.type || !target.name.endsWith('_log') ||
+          !hit || !hit.position.equals(position)) {
+        log('Skipped log: target changed or raycast no longer matches', position)
+        continue
+      }
+      await digSafely(target)
+      await new Promise(resolve => setTimeout(resolve, 250))
+      const after = bot.blockAt(position)
+      if (after && after.type === target.type) {
+        log('Dig finished but target block remains; not counting as collected', target.name, position)
+        continue
+      }
+      log('Collected exact log', target.name, 'at', position)
       return true
     } catch (error) {
-      log('Could not collect log at', position, error.message)
+      log('Could not collect exact log at', position, error.message)
+      try { bot.stopDigging() } catch {}
       try { bot.pathfinder.setGoal(null) } catch {}
     }
   }
