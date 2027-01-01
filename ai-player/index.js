@@ -201,7 +201,9 @@ async function connect () {
       if (bot.pathfinder) {
         const movements = new pathfinderApi.Movements(bot, mcData)
         movements.allowSprinting = true
-        movements.canDig = true
+        // Pathfinder may walk around obstacles, but must never break blocks by itself.
+        // All resource mining goes through digSafely() and its strict whitelist.
+        movements.canDig = false
         bot.pathfinder.setMovements(movements)
         log('Survival pathfinder ready')
       } else {
@@ -239,7 +241,10 @@ async function connect () {
     bot = null
     scheduleReconnect()
   })
-  bot.on('physicsTick', () => { openDoorAhead().catch(error => log('Door interaction failed:', error.message)) })
+  bot.on('physicsTick', () => {
+    rememberOwnerHomeFromDoor()
+    openDoorAhead().catch(error => log('Door interaction failed:', error.message))
+  })
   bot.on('chat', (username, message) => {
     if (!username || username.toLowerCase() === config.username.toLowerCase()) return
     const text = String(message || '').trim()
@@ -377,6 +382,40 @@ function findOwnerEntity () {
   return entry?.[1]?.entity || null
 }
 let lastDoorInteractionAt = 0
+let lastOwnerHomeScanAt = 0
+let lastOwnerPositionForHome = null
+function rememberOwnerHomeFromDoor () {
+  if (!bot?.entity || !mcData || Date.now() - lastOwnerHomeScanAt < 2500) return
+  lastOwnerHomeScanAt = Date.now()
+  const owner = findOwnerEntity()
+  if (!owner?.position) return
+  const doorIds = Object.keys(mcData.blocksByName)
+    .filter(name => /_door$/.test(name))
+    .map(name => mcData.blocksByName[name]?.id)
+    .filter(id => id !== undefined)
+  if (!doorIds.length) return
+  const doors = bot.findBlocks({ matching: doorIds, maxDistance: 6, count: 16, point: owner.position })
+  const nearbyDoor = doors
+    .map(pos => bot.blockAt(pos))
+    .filter(block => block && /_door$/.test(block.name) && !/iron_door$/.test(block.name))
+    .map(block => ({ block, distance: owner.position.distanceTo(block.position.offset(0.5, 0.5, 0.5)) }))
+    .filter(entry => entry.distance <= 4.5)
+    .sort((a, b) => a.distance - b.distance)[0]
+  if (!nearbyDoor) {
+    lastOwnerPositionForHome = owner.position.clone()
+    return
+  }
+  const door = nearbyDoor.block
+  const anchor = { x: Math.round(door.position.x), y: Math.round(door.position.y), z: Math.round(door.position.z), dimension: bot.game?.dimension || 'unknown', savedAt: Date.now(), radius: 20, source: 'owner-near-door' }
+  const alreadyKnown = [...protectedHomes, ...(homeMemory ? [homeMemory] : [])].some(home => Math.hypot(home.x - anchor.x, home.z - anchor.z) <= 8)
+  if (!alreadyKnown) {
+    protectedHomes.push(anchor)
+    while (protectedHomes.length > 30) protectedHomes.shift()
+    homeMemory = anchor
+    log('Remembered a protected home entrance because Dimonix approached its door:', anchor)
+  }
+  lastOwnerPositionForHome = owner.position.clone()
+}
 async function openDoorAhead () {
   if (!bot?.entity || state !== 'online' || !bot.pathfinder || mode === 'stay') return false
   if (Date.now() - lastDoorInteractionAt < 1200) return false
@@ -570,6 +609,23 @@ function inspectPossibleBuild (position) {
 
 async function digSafely (block) {
   if (!block || !bot) return false
+  // Strict mining whitelist: never let an uncertain block become a resource target.
+  // Logs are allowed only when nearby leaves indicate a natural tree; ores and stone
+  // are allowed only after the structure/home checks below.
+  const isLog = /^(?:oak|birch|spruce|jungle|acacia|dark_oak|mangrove|cherry|pale_oak|crimson|warped)_(?:log|wood|stem|hyphae)$/.test(block.name)
+  const isOreOrStone = block.name === 'stone' || block.name === 'deepslate' || /_ore$/.test(block.name)
+  if (!isLog && !isOreOrStone) {
+    log('Strict protection: refusing to mine a non-resource or uncertain block:', block.name, block.position)
+    return false
+  }
+  if (isLog) {
+    const leafIds = Object.keys(mcData?.blocksByName || {}).filter(name => name.endsWith('_leaves')).map(name => mcData.blocksByName[name]?.id).filter(id => id !== undefined)
+    const nearbyLeaves = leafIds.length ? bot.findBlocks({ matching: leafIds, maxDistance: 7, count: 80, point: block.position }).some(pos => pos.distanceTo(block.position) <= 6) : false
+    if (!nearbyLeaves) {
+      log('Strict protection: log has no nearby leaves; treating it as possible building material:', block.position)
+      return false
+    }
+  }
   // Absolute no-break list: crafted/player-style building parts are never valid
   // survival resources, even when a structure heuristic misses the house.
   const protectedBuildPart = /(?:_planks|_stairs|_slab|_fence|_fence_gate|_door|_trapdoor|_glass|_glass_pane|_wall|_bricks|_terracotta|_concrete|_wool|_carpet|_bed|_banner|_sign|_pressure_plate|_button)$/.test(block.name) ||
@@ -905,7 +961,8 @@ async function mineNearbyBlock (names, maxDistance = 28, toolNames = ['stone_pic
   const tool = findInventoryItem(toolNames)
   if (tool) await bot.equip(tool, 'hand')
   await bot.lookAt(current.position.offset(0.5, 0.5, 0.5), true)
-  await digSafely(current)
+  const mined = await digSafely(current)
+  if (!mined) return false
   log('Mined resource block:', current.name)
   return true
 }
@@ -1027,7 +1084,8 @@ async function survivalStep () {
         if (pick) await bot.equip(pick, 'hand')
         if (target?.name === 'stone' && bot.entity.position.distanceTo(target.position.offset(0.5,0.5,0.5)) <= 4.5) {
           await bot.lookAt(target.position.offset(0.5,0.5,0.5), true)
-          await digSafely(target)
+          const mined = await digSafely(target)
+          if (!mined) return
           log('Mined stone')
           return
         }
@@ -1113,6 +1171,8 @@ async function requestGamePlan () {
     }
     const prompt = [
       'Ты управляешь игровым персонажем chatly_ai в Minecraft. Выбери СЛЕДУЮЩЕЕ одно действие по текущему наблюдению.',
+      'Правило абсолютной осторожности: никогда не ломай блоки для прохода или ради удобства. Pathfinder настроен без автоматического разрушения. Добывать разрешено только явно распознанные природные брёвна с листьями рядом, камень и руды; двери, люки, ступени, плиты, заборы, стекло, сундуки, верстаки, печи, кровати, факелы, кнопки, рычаги и любые сомнительные блоки не являются ресурсами.',
+      'Если Dimonix подходит к двери, считай ближайшую область вокруг этой двери потенциальным домом и сохраняй её как защищённую. Если не уверен, что блок природный, выбирай wait или explore в безопасном направлении, но не добычу.',
       'Верни только один JSON-объект без Markdown и без поля say: {"action":"gather_wood|explore|follow|look_around|wait"}. Не добавляй пояснения.',
       'gather_wood — подойти к ближайшему дереву и добыть древесину; explore — пройти к новой безопасной точке; follow — подойти к Dimonix; look_around — осмотреться; wait — остановиться.',
       'Не выдумывай предметы и события. Не выбирай несуществующие действия. Не повторяй одно и то же действие бесконечно: учитывай наблюдение и текущую задачу. Если rememberedHome не null, считай это сохранённым домом Dimonix: не забывай его координаты, не называй случайное место домом и по возможности не уходи слишком далеко без необходимости.',
