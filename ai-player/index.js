@@ -344,6 +344,17 @@ async function connect () {
       if (/^(chatly_ai[, :]*)?(иди ко мне|ко мне|come here)$/i.test(text)) {
         mode = 'follow'; followingEntity = null; try { bot.pathfinder?.setGoal(null) } catch {}; say('Иду к тебе.'); return
       }
+      // A conversation with the owner must never leave autonomous survival running.
+      // Pause movement/mining before answering questions, so a factual chat message
+      // cannot coincide with the planner choosing a resource block near a house.
+      mode = 'stay'
+      followingEntity = null
+      woodTaskToken++
+      try { bot.stopDigging() } catch {}
+      try { bot.pathfinder?.setGoal(null) } catch {}
+      stopMovement()
+      survivalTask = 'остановилась, чтобы поговорить с Dimonix'
+      log('Paused autonomous survival for owner conversation')
       // Owner messages are sent to Chatly AI even without the "chatly_ai" prefix.
       answerWithChatly(username, text)
       return
