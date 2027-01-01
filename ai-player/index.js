@@ -558,48 +558,51 @@ function rememberOwnerHomeFromDoor () {
   lastOwnerPositionForHome = owner.position.clone()
 }
 async function openDoorAhead () {
-  if (doorExitBusy) return false
-  if (!bot?.entity || state !== 'online' || !bot.pathfinder || mode === 'stay') return false
+  if (doorExitBusy || !bot?.entity || state !== 'online' || !bot.pathfinder || mode === 'stay') return false
   if (Date.now() - lastDoorInteractionAt < 1200) return false
   let moving = false
   try { moving = bot.pathfinder.isMoving() } catch {}
   if (!moving && !bot.getControlState('forward')) return false
 
-  // Minecraft yaw: forward is (-sin(yaw), -cos(yaw)).
+  // Only interact with a door that is genuinely in front of the bot's heading.
   const yaw = bot.entity.yaw
-  const forwardX = -Math.sin(yaw)
-  const forwardZ = -Math.cos(yaw)
+  const forward = { x: -Math.sin(yaw), z: -Math.cos(yaw) }
   const origin = bot.entity.position
-  for (const distance of [1, 1.7, 2.3]) {
-    for (const side of [0, -0.35, 0.35]) {
-      const x = Math.floor(origin.x + forwardX * distance + Math.cos(yaw) * side)
-      const z = Math.floor(origin.z + forwardZ * distance + Math.sin(yaw) * side)
-      for (const y of [Math.floor(origin.y), Math.floor(origin.y + 1)]) {
-        const block = bot.blockAt(origin.offset(x - origin.x, y - origin.y, z - origin.z))
-        if (!block || !/_door$/.test(block.name) || /iron_door$/.test(block.name)) continue
-        let properties = {}
-        try { properties = block.getProperties() || {} } catch {}
-        if (properties.open === true || properties.open === 'true') continue
-        let door = block
-        if (properties.half === 'upper') {
-          const lower = bot.blockAt(block.position.offset(0, -1, 0))
-          if (lower && lower.name === block.name) door = lower
-        }
-        try {
-          lastDoorInteractionAt = Date.now()
-          await bot.activateBlock(door)
-          log('Opened wooden door while moving:', door.name, door.position)
-          return true
-        } catch (error) {
-          log('Could not open door:', error.message)
-          return false
-        }
-      }
-    }
-  }
-  return false
-}
+  const ids = Object.keys(mcData?.blocksByName || {})
+    .filter(name => /_door$/.test(name) && !/iron_door$/.test(name))
+    .map(name => mcData.blocksByName[name]?.id)
+    .filter(id => id !== undefined)
+  const positions = bot.findBlocks({ matching: ids, maxDistance: 3, count: 12, point: origin })
+  const doors = positions.map(pos => bot.blockAt(pos)).filter(block => block && /_door$/.test(block.name) && !/iron_door$/.test(block.name))
+  const candidate = doors.map(block => {
+    const center = block.position.offset(0.5, 0.5, 0.5)
+    const dx = center.x - origin.x
+    const dz = center.z - origin.z
+    const distance = Math.hypot(dx, dz)
+    const dot = distance ? (dx * forward.x + dz * forward.z) / distance : -1
+    return { block, distance, dot }
+  }).filter(item => item.distance >= 0.35 && item.distance <= 2.7 && item.dot >= 0.72)
+    .sort((a, b) => a.distance - b.distance)[0]
+  if (!candidate) return false
 
+  let door = candidate.block
+  const props = door.getProperties?.() || {}
+  if (props.half === 'upper') {
+    const lower = bot.blockAt(door.position.offset(0, -1, 0))
+    if (lower?.name === door.name) door = lower
+  }
+  const current = door.getProperties?.() || {}
+  if (current.open === true || current.open === 'true') return false
+  try {
+    lastDoorInteractionAt = Date.now()
+    await bot.activateBlock(door)
+    log('Opened wooden door directly ahead:', door.name, door.position, { distance: candidate.distance, dot: candidate.dot })
+    return true
+  } catch (error) {
+    log('Could not open door directly ahead:', error.message)
+    return false
+  }
+}
 
 function isBotInsideHome () {
   if (!bot?.entity) return false
@@ -691,24 +694,39 @@ async function exitHomeThroughDoor () {
           log('Explicitly activated home exit door:', door.name, door.position, properties)
         }
 
+        // Do not trust Pathfinder to cross a one-block doorway: it may stop
+        // on the threshold. Face the actual opening and walk straight through.
+        try { bot.pathfinder.setGoal(null) } catch {}
         const beforeCrossing = bot.entity.position.clone()
-        await gotoGoal(new pathfinderApi.goals.GoalNear(
-          Math.floor(outsideSide.side.x), Math.floor(outsideSide.side.y), Math.floor(outsideSide.side.z), 1
-        ), 18000)
-        const afterCrossing = bot.entity.position
-        const destinationDistance = afterCrossing.distanceTo(outsideSide.side)
-        const displacement = beforeCrossing.distanceTo(afterCrossing)
-        log('Door crossing verification:', {
-          before: beforeCrossing,
-          after: afterCrossing,
-          destination: outsideSide.side,
-          destinationDistance,
-          displacement
-        })
-        if (destinationDistance > 2.2 || displacement < 0.7) {
-          throw new Error('Pathfinder reported arrival but bot did not cross the doorway')
+        const target = outsideSide.side.offset(0.5, 0, 0.5)
+        await bot.lookAt(target.offset(0, 0.8, 0), true)
+        const walkStarted = Date.now()
+        let crossed = false
+        try {
+          bot.setControlState('forward', true)
+          while (Date.now() - walkStarted < 3200) {
+            await new Promise(resolve => setTimeout(resolve, 100))
+            const current = bot.entity.position
+            const distanceToExit = current.distanceTo(target)
+            if (distanceToExit <= 1.15) {
+              crossed = true
+              break
+            }
+            // If movement is blocked, do not keep pushing indefinitely.
+            if (Date.now() - walkStarted > 900 && current.distanceTo(beforeCrossing) < 0.22) break
+          }
+        } finally {
+          bot.setControlState('forward', false)
+          bot.clearControlStates()
         }
-        log('Verified that bot crossed the wooden doorway')
+        const afterCrossing = bot.entity.position
+        const destinationDistance = afterCrossing.distanceTo(target)
+        const displacement = beforeCrossing.distanceTo(afterCrossing)
+        log('Door crossing verification:', { before: beforeCrossing, after: afterCrossing, destination: target, destinationDistance, displacement, crossed })
+        if (!crossed || destinationDistance > 1.4 || displacement < 0.7) {
+          throw new Error('Could not physically walk through the doorway')
+        }
+        log('Verified physical walk through wooden doorway')
         return true
       } catch (error) {
         log('Door exit candidate failed:', candidate.door.name, error.message)
