@@ -96,6 +96,7 @@ let lastFailedTarget = new Map()
 let woodTaskToken = 0
 let followingEntity = null
 let huntTaskToken = 0
+let lastMobSearchTarget = null
 let homeMemory = null
 const protectedHomes = []
 
@@ -259,6 +260,7 @@ async function connect () {
       log('Owner command:', JSON.stringify(ownerCommand))
       const mobSearch = parseMobSearchTarget(ownerCommand)
       if (mobSearch) {
+        lastMobSearchTarget = mobSearch
         mode = 'stay'
         followingEntity = null
         woodTaskToken++
@@ -422,8 +424,12 @@ const MOB_SEARCH_TARGETS = [
   { label: 'паука', names: ['spider'], words: /паук|паука/iu }
 ]
 function parseMobSearchTarget (command) {
-  if (!/(?:найди|отыщи|поищи|ищи)\b/i.test(command)) return null
-  return MOB_SEARCH_TARGETS.find(target => target.words.test(command)) || null
+  const asksToSearch = /(?:^|\s)(?:найди|отыщи|поищи|ищи)(?=\s|$|[,!?])/i.test(command)
+  if (!asksToSearch) return null
+  const explicitTarget = MOB_SEARCH_TARGETS.find(target => target.words.test(command))
+  if (explicitTarget) return explicitTarget
+  if (lastMobSearchTarget && /(?:её|ее|его|ей|это|туда|да)/i.test(command)) return lastMobSearchTarget
+  return null
 }
 function nearestLoadedMob (names) {
   if (!bot?.entity) return null
