@@ -1,0 +1,16 @@
+{
+  "name": "chatly-ai-player",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Chatly AI autonomous Minecraft Java player for Fabric-compatible servers",
+  "main": "index.js",
+  "scripts": {
+    "start": "node index.js"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "@wp2508/mineflayer": "4.42.11"
+  }
+}
