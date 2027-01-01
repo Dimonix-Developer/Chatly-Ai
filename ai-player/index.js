@@ -231,6 +231,8 @@ async function connect () {
       reconnectNotBefore = Date.now() + 60000
       reconnectDelay = Math.max(reconnectDelay, 15000)
     }
+    // A kick should trigger a reconnect even if the socket never emits "end".
+    scheduleReconnect()
   })
   bot.on('error', error => {
     lastError = error.message
