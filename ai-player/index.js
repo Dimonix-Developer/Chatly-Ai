@@ -22,6 +22,9 @@ let reconnectTimer = null
 let reconnectDelay = 5000
 let aiBusy = false
 let lastChatAt = 0
+const conversationHistory = new Map()
+let lastLookAt = 0
+let idleLookUntil = 0
 
 function log (...args) { console.log('[chatly_ai]', ...args) }
 function stopMovement () {
@@ -158,95 +161,123 @@ async function connect () {
     }
   })
 }
+function findOwnerEntity () {
+  if (!bot?.players) return null
+  const entry = Object.entries(bot.players).find(([name]) => name.toLowerCase() === config.owner)
+  return entry?.[1]?.entity || null
+}
 function startMovementLoop () {
   clearInterval(moveTimer)
   moveTimer = setInterval(() => {
     if (!bot || state !== 'online' || !bot.entity) return
-    if (mode === 'stay') { stopMovement(); return }
-    const owner = bot.players?.[config.owner]?.entity
-    if (mode === 'follow' && owner?.position) {
+    const owner = findOwnerEntity()
+    const now = Date.now()
+
+    // Keep eye contact even when standing still or already close to the owner.
+    if (owner?.position && now - lastLookAt > 650) {
+      lastLookAt = now
+      const target = owner.position.offset(0, 1.55, 0)
+      bot.lookAt(target, true).catch(() => {})
+    }
+
+    if (mode === 'stay') {
+      stopMovement()
+      // Natural idle behavior: occasionally glance around, then look back at the owner.
+      if (!owner && now > idleLookUntil) {
+        idleLookUntil = now + 1800 + Math.random() * 2600
+        const yaw = bot.entity.yaw + (Math.random() - 0.5) * 1.4
+        bot.look(yaw, (Math.random() - 0.5) * 0.25, true).catch(() => {})
+      }
+      return
+    }
+
+    if (mode === 'follow') {
+      if (!owner?.position) {
+        stopMovement()
+        return
+      }
       const distance = bot.entity.position.distanceTo(owner.position)
-      if (distance > 4) {
-        bot.lookAt(owner.position.offset(0, 1, 0), true).catch(() => {})
-        bot.setControlState('forward', distance > 5)
-        bot.setControlState('sprint', distance > 10)
-        bot.setControlState('jump', false)
+      if (distance > 3.2) {
+        bot.setControlState('forward', true)
+        bot.setControlState('sprint', distance > 9)
+        // Small occasional hop while following; do not jump continuously.
+        bot.setControlState('jump', distance > 5 && Math.random() < 0.12)
       } else {
         stopMovement()
       }
       return
     }
+
     if (mode === 'explore') {
-      if (Math.random() < 0.18) {
-        const yaw = bot.entity.yaw + (Math.random() - 0.5) * 2.4
-        bot.look(yaw, 0, true).catch(() => {})
+      if (now > idleLookUntil) {
+        idleLookUntil = now + 2200 + Math.random() * 3000
+        const yaw = bot.entity.yaw + (Math.random() - 0.5) * 2.2
+        bot.look(yaw, (Math.random() - 0.5) * 0.3, true).catch(() => {})
       }
       bot.setControlState('forward', true)
       bot.setControlState('sprint', false)
-      bot.setControlState('jump', Math.random() < 0.08)
+      bot.setControlState('jump', false)
     }
-  }, 350)
+  }, 250)
+}
+function describeBotState () {
+  if (!bot?.entity) return 'Положение пока неизвестно.'
+  const p = bot.entity.position
+  const round = n => Math.round(n * 10) / 10
+  const health = Number.isFinite(bot.health) ? bot.health : '?'
+  const food = Number.isFinite(bot.food) ? bot.food : '?'
+  const owner = findOwnerEntity()
+  const distance = owner ? round(p.distanceTo(owner.position)) + ' блоков от владельца' : 'владелец сейчас не виден'
+  return 'Координаты: ' + round(p.x) + ', ' + round(p.y) + ', ' + round(p.z) +
+    '. Здоровье: ' + health + '/20. Сытость: ' + food + '/20. Режим: ' + mode +
+    '. Игрок Dimonix: ' + distance + '.'
 }
 async function answerWithChatly (username, question) {
-  if (aiBusy || Date.now() - lastChatAt < 2500) return
+  if (aiBusy || Date.now() - lastChatAt < 1200) return
   aiBusy = true
   lastChatAt = Date.now()
   try {
+    const key = username.toLowerCase()
+    const history = conversationHistory.get(key) || []
+    const observation = describeBotState()
+    const messages = [
+      {
+        role: 'system',
+        content: [
+          'Ты Chatly AI — живой игровой напарник chatly_ai в Minecraft Java.',
+          'Общайся естественно, тепло и по-русски, как игрок в чате: не повторяй приветствие в каждом сообщении, не говори канцеляритом, отвечай кратко и по делу.',
+          'Ты играешь вместе с Dimonix. Помни предыдущие реплики диалога и используй их, чтобы сохранять тему.',
+          'Не выдумывай действия, предметы, события, координаты и то, чего не наблюдаешь. Если не можешь выполнить действие в игре, честно скажи об этом.',
+          'Ты можешь описывать только реально доступное наблюдение. Сейчас состояние бота: ' + observation,
+          'Текущий режим движения: ' + mode + '. Команды владельца: «следуй за мной», «исследуй», «стой».',
+          'Не утверждай, что добыла ресурсы, построила дом или победила мобов, если это не подтверждено состоянием игры.'
+        ].join(' ')
+      },
+      ...history,
+      { role: 'user', content: question }
+    ]
     const response = await fetch(config.aiUrl, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({
         model: config.aiModel,
-        messages: [
-          { role: 'system', content: 'Ты Chatly AI, дружелюбный помощник внутри Minecraft. Отвечай по-русски кратко, максимум 1-2 предложения. Не утверждай, что видишь то, чего бот не наблюдает.' },
-          { role: 'user', content: username + ': ' + question }
-        ],
-        max_tokens: 100,
-        temperature: 0.7
+        messages,
+        max_tokens: 140,
+        temperature: 0.8
       }),
-      signal: AbortSignal.timeout(12000)
+      signal: AbortSignal.timeout(15000)
     })
     if (!response.ok) throw new Error('Chatly API HTTP ' + response.status)
     const data = await response.json()
-    const answer = data.choices?.[0]?.message?.content || 'Пока не получилось придумать ответ.'
-    say(username + ', ' + String(answer).replace(/\s+/g, ' ').slice(0, 140))
+    const answer = String(data.choices?.[0]?.message?.content || 'Я тут. Повтори, пожалуйста, сообщение?').replace(/\s+/g, ' ').trim()
+    history.push({ role: 'user', content: question }, { role: 'assistant', content: answer })
+    conversationHistory.set(key, history.slice(-16))
+    // Minecraft chat has a short line limit; keep the answer readable.
+    say(username + ', ' + answer.slice(0, 170))
   } catch (error) {
     log('Chatly AI request failed:', error.message)
-    say(username + ', сейчас ИИ временно недоступна.')
+    say(username + ', сейчас не могу связаться с Chatly AI. Попробуй чуть позже.')
   } finally {
     aiBusy = false
   }
 }
-
-const server = http.createServer((req, res) => {
-  res.setHeader('content-type', 'application/json; charset=utf-8')
-  res.setHeader('cache-control', 'no-store')
-  if (req.url === '/health' || req.url === '/') {
-    res.writeHead(200)
-    res.end(JSON.stringify({
-      service: 'Chatly AI Player',
-      bot: config.username,
-      state,
-      mode,
-      server: config.host,
-      connection: 'DNS SRV (_minecraft._tcp)',
-      version: config.version,
-      lastError
-    }))
-    return
-  }
-  res.writeHead(404)
-  res.end(JSON.stringify({ error: 'not found' }))
-})
-const port = Number(process.env.PORT || 3000)
-server.listen(port, '0.0.0.0', () => log('Health server listening on', port))
-connect()
-
-process.on('SIGTERM', () => {
-  state = 'stopping'
-  clearInterval(moveTimer)
-  clearTimeout(reconnectTimer)
-  stopMovement()
-  try { bot?.quit('Service stopping') } catch {}
-  server.close(() => process.exit(0))
-})
