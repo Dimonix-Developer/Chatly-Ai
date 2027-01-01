@@ -83,6 +83,11 @@ const conversationHistory = new Map()
 const lastQuestionByUser = new Map()
 let lastLookAt = 0
 let idleLookUntil = 0
+let survivalTimer = null
+let survivalBusy = false
+let mcData = null
+let pathfinderApi = null
+let lastSurvivalActionAt = 0
 
 function log (...args) { console.log('[chatly_ai]', ...args) }
 function stopMovement () {
@@ -168,10 +173,23 @@ async function connect () {
     state = 'online'
     lastError = null
     reconnectDelay = 5000
-    mode = 'follow'
+    mode = 'survival'
+    try {
+      pathfinderApi = require('mineflayer-pathfinder')
+      mcData = require('minecraft-data')(bot.version)
+      bot.loadPlugin(pathfinderApi.pathfinder)
+      bot.once('inject_allowed', () => {
+        const movements = new pathfinderApi.Movements(bot, mcData)
+        movements.allowSprinting = true
+        movements.canDig = true
+        bot.pathfinder.setMovements(movements)
+        log('Survival pathfinder ready')
+      })
+    } catch (error) { log('Pathfinder setup failed:', error.message) }
     log('Spawned in world')
     say('Привет! Я chatly_ai. Я подключилась и готова играть!')
     startMovementLoop()
+    startSurvivalLoop()
   })
   bot.on('kicked', reason => {
     lastError = typeof reason === 'string' ? reason : JSON.stringify(reason)
@@ -185,7 +203,9 @@ async function connect () {
     log('Disconnected:', reason || 'connection ended')
     state = 'offline'
     clearInterval(moveTimer)
+    clearInterval(survivalTimer)
     moveTimer = null
+    survivalTimer = null
     stopMovement()
     bot = null
     scheduleReconnect()
@@ -195,6 +215,9 @@ async function connect () {
     const text = String(message || '').trim()
     const lower = text.toLowerCase()
     if (username.toLowerCase() === config.owner) {
+      if (/^(chatly_ai[, :]*)?(выживай|играй сам|играй самостоятельно|survival)$/i.test(text)) {
+        mode = 'survival'; say('Перехожу в самостоятельное выживание. Буду собирать ресурсы и готовить инструменты.'); return
+      }
       if (/^(chatly_ai[, :]*)?(следуй за мной|иди за мной|follow me)$/i.test(text)) {
         mode = 'follow'; say('Хорошо, иду за тобой.'); return
       }
@@ -238,6 +261,11 @@ function startMovementLoop () {
       bot.lookAt(target, true).catch(() => {})
     }
 
+    if (mode === 'survival') {
+      stopMovement()
+      return
+    }
+
     if (mode === 'stay') {
       stopMovement()
       // Natural idle behavior: occasionally glance around, then look back at the owner.
@@ -278,6 +306,135 @@ function startMovementLoop () {
     }
   }, 250)
 }
+
+function inventoryCount (name) {
+  const item = mcData?.itemsByName?.[name]
+  if (!item || !bot?.inventory) return 0
+  return bot.inventory.items().filter(entry => entry.type === item.id).reduce((sum, entry) => sum + entry.count, 0)
+}
+function findInventoryItem (names) {
+  for (const name of names) {
+    const id = mcData?.itemsByName?.[name]?.id
+    if (id) {
+      const found = bot.inventory.items().find(item => item.type === id)
+      if (found) return found
+    }
+  }
+  return null
+}
+async function moveNearBlock (block, range = 1) {
+  if (!block || !bot.pathfinder || !pathfinderApi) return false
+  await bot.pathfinder.goto(new pathfinderApi.goals.GoalNear(block.position.x, block.position.y, block.position.z, range))
+  return true
+}
+async function craftOne (name) {
+  const item = mcData?.itemsByName?.[name]
+  if (!item) return false
+  const tableBlock = mcData.blocksByName.crafting_table
+  let table = bot.findBlock({ matching: tableBlock.id, maxDistance: 5 })
+  const recipes = bot.recipesFor(item.id, null, 1, table || null)
+  if (!recipes.length && !table) {
+    const tableItem = findInventoryItem(['crafting_table'])
+    if (tableItem) {
+      await bot.equip(tableItem, 'hand')
+      await bot.placeBlock(bot.blockAt(bot.entity.position.offset(0, -1, 0)), new (require('vec3'))(1, 0, 0))
+      table = bot.findBlock({ matching: tableBlock.id, maxDistance: 5 })
+    }
+  }
+  const available = bot.recipesFor(item.id, null, 1, table || null)
+  if (!available.length) return false
+  await bot.craft(available[0], 1, table || null)
+  return true
+}
+async function collectNearbyLogs () {
+  const logIds = ['oak_log','birch_log','spruce_log','jungle_log','acacia_log','dark_oak_log','mangrove_log','cherry_log']
+    .map(name => mcData.blocksByName[name]?.id).filter(Boolean)
+  const block = bot.findBlock({ matching: logIds, maxDistance: 32 })
+  if (!block) return false
+  await moveNearBlock(block, 2)
+  const current = bot.blockAt(block.position)
+  if (current && current.name.endsWith('_log')) await bot.dig(current)
+  return true
+}
+async function eatIfNeeded () {
+  if (bot.food >= 17) return false
+  const food = findInventoryItem(['cooked_beef','cooked_porkchop','cooked_mutton','cooked_chicken','bread','baked_potato','apple','carrot','potato'])
+  if (!food) return false
+  await bot.equip(food, 'hand')
+  await bot.consume()
+  log('Ate food; hunger:', bot.food)
+  return true
+}
+async function survivalStep () {
+  if (!bot || state !== 'online' || !bot.entity || !bot.pathfinder || survivalBusy) return
+  survivalBusy = true
+  try {
+    if (await eatIfNeeded()) return
+    const logs = inventoryCount('oak_log') + inventoryCount('birch_log') + inventoryCount('spruce_log') +
+      inventoryCount('jungle_log') + inventoryCount('acacia_log') + inventoryCount('dark_oak_log') +
+      inventoryCount('mangrove_log') + inventoryCount('cherry_log')
+    const planks = inventoryCount('oak_planks') + inventoryCount('birch_planks') + inventoryCount('spruce_planks') +
+      inventoryCount('jungle_planks') + inventoryCount('acacia_planks') + inventoryCount('dark_oak_planks')
+    if (logs === 0 && planks < 8) {
+      if (await collectNearbyLogs()) { say('Нашла дерево, собираю древесину.'); return }
+      // Explore safely in short steps when no tree is in sight.
+      const p = bot.entity.position
+      const angle = Math.random() * Math.PI * 2
+      bot.pathfinder.setGoal(new pathfinderApi.goals.GoalNear(
+        Math.floor(p.x + Math.cos(angle) * 10), Math.floor(p.y), Math.floor(p.z + Math.sin(angle) * 10), 2
+      ))
+      return
+    }
+    if (logs > 0) {
+      const logItem = findInventoryItem(['oak_log','birch_log','spruce_log','jungle_log','acacia_log','dark_oak_log','mangrove_log','cherry_log'])
+      if (logItem) {
+        const plankName = logItem.name.replace('_log', '_planks')
+        const recipe = bot.recipesFor(mcData.itemsByName[plankName]?.id, null, 1, null)[0]
+        if (recipe) { await bot.craft(recipe, Math.max(1, Math.min(4, logItem.count)), null); say('Перерабатываю древесину в доски.'); return }
+      }
+    }
+    if (!findInventoryItem(['wooden_pickaxe','stone_pickaxe','iron_pickaxe'])) {
+      if (planks < 4) { await collectNearbyLogs(); return }
+      if (!findInventoryItem(['crafting_table']) && !bot.findBlock({ matching: mcData.blocksByName.crafting_table.id, maxDistance: 5 })) {
+        if (await craftOne('crafting_table')) { say('Сделала верстак.'); return }
+      }
+      if (await craftOne('stick')) return
+      if (await craftOne('wooden_pickaxe')) { say('Сделала деревянную кирку.'); return }
+    }
+    if (!findInventoryItem(['stone_pickaxe','iron_pickaxe'])) {
+      const stone = bot.findBlock({ matching: mcData.blocksByName.stone?.id, maxDistance: 24 })
+      if (stone) {
+        await moveNearBlock(stone, 1)
+        const pick = findInventoryItem(['wooden_pickaxe'])
+        if (pick) await bot.equip(pick, 'hand')
+        const target = bot.blockAt(stone.position)
+        if (target?.name === 'stone') await bot.dig(target)
+        return
+      }
+    }
+    // Continue exploring instead of standing still after the first tools.
+    const pos = bot.entity.position
+    const theta = Math.random() * Math.PI * 2
+    bot.pathfinder.setGoal(new pathfinderApi.goals.GoalNear(
+      Math.floor(pos.x + Math.cos(theta) * 12), Math.floor(pos.y), Math.floor(pos.z + Math.sin(theta) * 12), 3
+    ))
+  } catch (error) {
+    log('Survival action failed:', error.message)
+    try { bot.pathfinder.setGoal(null) } catch {}
+  } finally {
+    survivalBusy = false
+  }
+}
+function startSurvivalLoop () {
+  clearInterval(survivalTimer)
+  survivalTimer = setInterval(() => {
+    if (mode === 'survival' && Date.now() - lastSurvivalActionAt > 2500) {
+      lastSurvivalActionAt = Date.now()
+      survivalStep()
+    }
+  }, 3000)
+}
+
 function describeBotState () {
   if (!bot?.entity) return 'Положение пока неизвестно.'
   const p = bot.entity.position
@@ -314,7 +471,7 @@ async function answerWithChatly (username, question) {
           'Не выдумывай действия, предметы, события, координаты и то, чего не наблюдаешь. Если не можешь выполнить действие в игре, честно скажи об этом.',
           'Не повторяй дословно предыдущий ответ. Если игрок повторяет вопрос, ответь по-новому и сообщи только то, что изменилось или что ещё мешает.',
           'Ты можешь описывать только реально доступное наблюдение. Сейчас состояние бота: ' + observation,
-          'Текущий режим движения: ' + mode + '. Команды владельца: «следуй за мной», «исследуй», «стой».',
+          'Текущий режим: ' + mode + '. В режиме выживания бот пока осваивает базовый сбор древесины и создание первых инструментов.',
           'Не утверждай, что добыла ресурсы, построила дом или победила мобов, если это не подтверждено состоянием игры.'
         ].join(' ')
       },
@@ -399,6 +556,7 @@ server.listen(port, '0.0.0.0', () => {
 process.on('SIGTERM', () => {
   state = 'stopping'
   clearInterval(moveTimer)
+  clearInterval(survivalTimer)
   clearTimeout(reconnectTimer)
   stopMovement()
   try { bot?.quit('Service stopping') } catch {}
