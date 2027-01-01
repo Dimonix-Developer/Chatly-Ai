@@ -203,10 +203,12 @@ async function connect () {
       if (bot.pathfinder) {
         const movements = new pathfinderApi.Movements(bot, mcData)
         movements.allowSprinting = true
-        // Pathfinder may walk around obstacles, but must never break blocks by itself.
-        // All resource mining goes through digSafely() and its strict whitelist.
+        // Navigate around chests, walls and furniture; never break blocks to force a route.
         movements.canDig = false
+        // Let the pathfinder use doors as passages instead of treating them as walls.
+        movements.canOpenDoors = true
         bot.pathfinder.setMovements(movements)
+        log('Pathfinder door handling enabled; block breaking remains disabled')
         log('Survival pathfinder ready')
       } else {
         log('Pathfinder plugin is not ready yet')
@@ -627,14 +629,19 @@ function startMovementLoop () {
     }
 
     if (mode === 'explore') {
+      // Never walk forward blindly: that makes the bot push into chests and walls.
+      // Exploration uses the same collision-aware pathfinder as following the owner.
+      stopMovement()
       if (now > idleLookUntil) {
         idleLookUntil = now + 2200 + Math.random() * 3000
         const yaw = bot.entity.yaw + (Math.random() - 0.5) * 2.2
         bot.look(yaw, (Math.random() - 0.5) * 0.3, true).catch(() => {})
       }
-      bot.setControlState('forward', true)
-      bot.setControlState('sprint', false)
-      bot.setControlState('jump', false)
+      let moving = false
+      try { moving = !!bot.pathfinder?.isMoving() } catch {}
+      if (bot.pathfinder && pathfinderApi && now >= nextExploreAt && !moving) {
+        startExploreRoute()
+      }
     }
   }, 250)
 }
@@ -1370,7 +1377,8 @@ function startExploreRoute () {
   const x = Math.floor(p.x + Math.cos(angle) * 9)
   const z = Math.floor(p.z + Math.sin(angle) * 9)
   bot.pathfinder.setGoal(new pathfinderApi.goals.GoalNear(x, Math.floor(p.y), z, 3))
-  log('Started AI-selected exploration route toward', x, Math.floor(p.y), z)
+  nextExploreAt = Date.now() + 18000
+  log('Started safe pathfinder exploration route toward', x, Math.floor(p.y), z)
 }
 
 function startSurvivalLoop () {
