@@ -658,14 +658,109 @@ async function survivalStep () {
     survivalBusy = false
   }
 }
+let plannerBusy = false
+let lastPlannerAt = 0
+
+async function requestGamePlan () {
+  if (!bot || state !== 'online' || !bot.entity || !bot.pathfinder || plannerBusy) return
+  plannerBusy = true
+  try {
+    const p = bot.entity.position
+    const owner = findOwnerEntity()
+    const nearbyLogs = bot.findBlocks({
+      matching: ['oak_log','birch_log','spruce_log','jungle_log','acacia_log','dark_oak_log','mangrove_log','cherry_log','pale_oak_log']
+        .map(name => mcData.blocksByName[name]?.id).filter(Boolean),
+      maxDistance: 24,
+      count: 8
+    }).length
+    const observation = {
+      position: { x: Math.round(p.x), y: Math.round(p.y), z: Math.round(p.z) },
+      health: Math.round(bot.health),
+      food: bot.food,
+      inventory: bot.inventory.items().slice(0, 12).map(item => ({ name: item.name, count: item.count })),
+      nearbyTreeTrunks: nearbyLogs,
+      ownerVisible: !!owner,
+      ownerDistance: owner ? Math.round(p.distanceTo(owner.position) * 10) / 10 : null,
+      currentTask: survivalTask
+    }
+    const prompt = [
+      'Ты управляешь игровым персонажем chatly_ai в Minecraft. Выбери СЛЕДУЮЩЕЕ одно действие по текущему наблюдению.',
+      'Верни только один JSON-объект без Markdown: {"action":"gather_wood|explore|follow|look_around|wait","say":"короткая фраза или пустая строка"}.',
+      'gather_wood — подойти к ближайшему дереву и добыть древесину; explore — пройти к новой безопасной точке; follow — подойти к Dimonix; look_around — осмотреться; wait — остановиться.',
+      'Не выдумывай предметы и события. Не выбирай несуществующие действия. Не повторяй одно и то же действие бесконечно: учитывай наблюдение и текущую задачу.',
+      'Сейчас наблюдение: ' + JSON.stringify(observation)
+    ].join(' ')
+    const response = await fetch(config.aiUrl, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        model: config.aiModel,
+        messages: [{ role: 'system', content: 'Ты игровой планировщик. Отвечай строго JSON.' }, { role: 'user', content: prompt }],
+        max_tokens: 110,
+        temperature: 0.35
+      }),
+      signal: AbortSignal.timeout(60000)
+    })
+    if (!response.ok) throw new Error('Planner API HTTP ' + response.status + ': ' + (await response.text()).slice(0, 250))
+    const data = await response.json()
+    let raw = String(data.choices?.[0]?.message?.content || '').trim()
+    raw = raw.replace(/^\`\`\`(?:json)?\s*/i, '').replace(/\`\`\`$/i, '').trim()
+    const plan = JSON.parse(raw)
+    const allowed = ['gather_wood','explore','follow','look_around','wait']
+    if (!allowed.includes(plan.action)) throw new Error('Planner returned unsupported action: ' + plan.action)
+    log('AI chose game action:', plan.action, plan.say || '')
+    if (plan.say) say(String(plan.say).slice(0, 120))
+    if (plan.action === 'gather_wood') {
+      survivalTask = 'ИИ решила добывать древесину'
+      const collected = await collectNearbyLogs()
+      if (!collected && !bot.pathfinder.isMoving()) startExploreRoute()
+    } else if (plan.action === 'explore') {
+      survivalTask = 'ИИ исследует окрестности'
+      if (!bot.pathfinder.isMoving()) startExploreRoute()
+    } else if (plan.action === 'follow') {
+      const target = findOwnerEntity()
+      if (target) {
+        survivalTask = 'ИИ идёт к Dimonix'
+        await gotoGoal(new pathfinderApi.goals.GoalNear(Math.floor(target.position.x), Math.floor(target.position.y), Math.floor(target.position.z), 3), 15000)
+      }
+    } else if (plan.action === 'look_around') {
+      survivalTask = 'ИИ осматривает местность'
+      const yaw = bot.entity.yaw + (Math.random() - 0.5) * 2.4
+      await bot.look(yaw, (Math.random() - 0.5) * 0.35, true)
+    } else {
+      survivalTask = 'ИИ решила пока подождать'
+      bot.pathfinder.setGoal(null)
+      stopMovement()
+    }
+  } catch (error) {
+    log('AI game planner failed:', error.message)
+    // Keep the character safe and try again on the next planning cycle.
+    try { if (bot?.pathfinder && !bot.pathfinder.isMoving()) startExploreRoute() } catch {}
+  } finally {
+    plannerBusy = false
+  }
+}
+
+function startExploreRoute () {
+  if (!bot?.entity || !bot.pathfinder || !pathfinderApi) return
+  const p = bot.entity.position
+  const angle = Math.random() * Math.PI * 2
+  const x = Math.floor(p.x + Math.cos(angle) * 9)
+  const z = Math.floor(p.z + Math.sin(angle) * 9)
+  bot.pathfinder.setGoal(new pathfinderApi.goals.GoalNear(x, Math.floor(p.y), z, 3))
+  log('Started AI-selected exploration route toward', x, Math.floor(p.y), z)
+}
+
 function startSurvivalLoop () {
   clearInterval(survivalTimer)
+  // CHT-1 now chooses the bot's next in-game action from live world observations.
+  requestGamePlan()
   survivalTimer = setInterval(() => {
-    if (mode === 'survival' && Date.now() - lastSurvivalActionAt > 2500) {
-      lastSurvivalActionAt = Date.now()
-      survivalStep()
+    if (mode === 'survival' && Date.now() - lastPlannerAt > 10000 && !plannerBusy) {
+      lastPlannerAt = Date.now()
+      requestGamePlan()
     }
-  }, 3000)
+  }, 12000)
 }
 
 function describeBotState () {
