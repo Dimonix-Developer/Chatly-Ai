@@ -96,6 +96,7 @@ let lastFailedTarget = new Map()
 let woodTaskToken = 0
 let followingEntity = null
 let homeMemory = null
+const protectedHomes = []
 
 function log (...args) { console.log('[chatly_ai]', ...args) }
 function stopMovement () {
@@ -258,7 +259,9 @@ async function connect () {
         const ownerPosition = findOwnerEntity()?.position
         const p = ownerPosition || bot.entity?.position
         if (p) {
-          homeMemory = { x: Math.round(p.x), y: Math.round(p.y), z: Math.round(p.z), dimension: bot.game?.dimension || 'unknown', savedAt: Date.now() }
+          homeMemory = { x: Math.round(p.x), y: Math.round(p.y), z: Math.round(p.z), dimension: bot.game?.dimension || 'unknown', savedAt: Date.now(), radius: 18 }
+          protectedHomes.push(homeMemory)
+          while (protectedHomes.length > 20) protectedHomes.shift()
           mode = 'stay'
           followingEntity = null
           woodTaskToken++
@@ -267,7 +270,7 @@ async function connect () {
           stopMovement()
           survivalTask = 'остаюсь у сохранённого дома и не ломаю блоки'
           log('Saved home and entered protected stay mode from', ownerPosition ? 'owner position' : 'bot position', homeMemory)
-          say('Поняла. Запомнила наш дом и остановилась здесь. Больше не буду добывать блоки без твоей команды.')
+          say(/не\s+ломай/i.test(ownerCommand) ? 'Хорошо, не ломаю. Больше не буду.' : 'Хорошо, запомнила наш дом. Не буду его ломать.')
         } else {
           say('Сейчас не могу определить координаты дома.')
         }
@@ -450,36 +453,58 @@ async function gotoGoal (goal, timeoutMs = 12000) {
   }
 }
 function isInsideHomeProtection (position, radius = 12) {
-  if (!homeMemory || !position) return false
-  const dx = position.x - homeMemory.x
-  const dz = position.z - homeMemory.z
-  return dx * dx + dz * dz <= radius * radius
+  if (!position) return false
+  const homes = [...protectedHomes]
+  if (homeMemory && !homes.includes(homeMemory)) homes.push(homeMemory)
+  return homes.some(home => {
+    if (home.dimension && bot?.game?.dimension && home.dimension !== bot.game.dimension) return false
+    const dx = position.x - home.x
+    const dz = position.z - home.z
+    const r = Math.max(radius, Number(home.radius) || 18)
+    // Protect the whole home footprint and its floors/roof, not only the exact saved Y.
+    return dx * dx + dz * dz <= r * r && position.y >= home.y - 8 && position.y <= home.y + 12
+  })
 }
 
-// Heuristic "building awareness": recognize clusters of crafted blocks around a target.
-// This protects houses even when the owner has not explicitly saved their location.
+// Conservative residential/building recognition. Beds, doors, workstations,
+// windows and enclosed wall/roof patterns are evidence of a home. Villager
+// settlements are protected too; the bot never treats them as resource areas.
 function inspectPossibleBuild (position) {
-  if (!position || !bot || !mcData) return { isBuild: false, score: 0, evidence: [] }
+  if (!position || !bot || !mcData) return { isBuild: false, isHouse: false, score: 0, evidence: [] }
   const craftedPattern = /(?:_planks|_stairs|_slab|_fence|_fence_gate|_door|_trapdoor|_glass|_glass_pane|_wall|_bricks|_terracotta|_concrete|_wool|_carpet|_bed|_banner|_sign|_pressure_plate|_button)$/
-  const strongPattern = /(?:_door|_trapdoor|_glass|_glass_pane|chest|barrel|crafting_table|furnace|smoker|blast_furnace|bed|lantern|torch|lectern|bookshelf|bell|campfire|ladder|scaffolding)/
+  const residentialPattern = /(?:_bed|_door|_trapdoor|_glass|_glass_pane|chest|barrel|crafting_table|furnace|smoker|blast_furnace|lectern|bookshelf|bell|lantern|torch|campfire|ladder)/
+  const wallPattern = /(?:_planks|_log|_wood|_stone|_bricks|_terracotta|_concrete|_wool|_glass|_glass_pane|_deepslate|_cobblestone)$/
   let craftedCount = 0
-  let strongCount = 0
+  let residentialCount = 0
+  let wallCount = 0
+  let roofCount = 0
   const evidence = new Set()
-  for (let dx = -4; dx <= 4; dx++) {
-    for (let dy = -2; dy <= 4; dy++) {
-      for (let dz = -4; dz <= 4; dz++) {
+  for (let dx = -5; dx <= 5; dx++) {
+    for (let dy = -3; dy <= 5; dy++) {
+      for (let dz = -5; dz <= 5; dz++) {
         const block = bot.blockAt(position.offset(dx, dy, dz))
         if (!block || block.boundingBox === 'empty') continue
         if (craftedPattern.test(block.name)) {
           craftedCount++
           evidence.add(block.name)
         }
-        if (strongPattern.test(block.name)) strongCount++
+        if (residentialPattern.test(block.name)) residentialCount++
+        if (wallPattern.test(block.name)) {
+          wallCount++
+          if (dy >= 2) roofCount++
+        }
       }
     }
   }
-  const isBuild = craftedCount >= 10 || (craftedCount >= 4 && strongCount >= 1)
-  return { isBuild, score: craftedCount + strongCount * 2, evidence: [...evidence].slice(0, 6) }
+  const villagersNearby = Object.values(bot.entities || {}).some(entity =>
+    entity && /villager|wandering_trader/i.test(entity.name || '') &&
+    entity.position && entity.position.distanceTo(position) <= 16
+  )
+  const hasResidentialFeatures = residentialCount >= 2 || (residentialCount >= 1 && craftedCount >= 5)
+  const enclosedStructure = wallCount >= 22 && roofCount >= 5 && craftedCount >= 12
+  const isHouse = hasResidentialFeatures || enclosedStructure || (villagersNearby && craftedCount >= 5)
+  const isBuild = isHouse || craftedCount >= 10 || (craftedCount >= 4 && residentialCount >= 1)
+  return { isBuild, isHouse, villagersNearby, score: craftedCount + residentialCount * 3, evidence: [...evidence].slice(0, 8) }
 }
 
 async function digSafely (block) {
@@ -499,9 +524,9 @@ async function digSafely (block) {
     return false
   }
   const buildCheck = inspectPossibleBuild(block.position)
-  if (buildCheck.isBuild) {
+  if (buildCheck.isBuild || buildCheck.isHouse || buildCheck.villagersNearby) {
     log('Blocked mining near a suspected player-built structure:', block.name, block.position, buildCheck)
-    say('Похоже, здесь постройка. Не буду её разбирать.')
+    say(buildCheck.villagersNearby ? 'Похоже, это дом жителей. Я не буду его трогать.' : 'Похоже, это дом или постройка. Я не буду её разбирать.')
     return false
   }
   let timer
