@@ -97,6 +97,8 @@ let woodTaskToken = 0
 let followingEntity = null
 let huntTaskToken = 0
 let lastMobSearchTarget = null
+let mobSearchRegion = 0
+let mobSearchActive = false
 let homeMemory = null
 let homeReturnTask = false
 const protectedHomes = []
@@ -262,8 +264,21 @@ async function connect () {
         .trim()
       log('Owner command:', JSON.stringify(ownerCommand))
       const mobSearch = parseMobSearchTarget(ownerCommand)
-      if (mobSearch) {
-        lastMobSearchTarget = mobSearch
+      const continueMobSearch = !mobSearch && lastMobSearchTarget && isMobSearchContinuation(ownerCommand)
+      if (continueMobSearch && mobSearchActive) {
+        mobSearchRegion = Math.min(mobSearchRegion + 1, 6)
+        survivalTask = 'расширяю поиск: ' + lastMobSearchTarget.label + ', район ' + (mobSearchRegion + 1)
+        say('Хорошо, попробую найти ' + lastMobSearchTarget.label + ' в другом районе. Отойду подальше и продолжу искать.')
+        return
+      }
+      if (mobSearch || continueMobSearch) {
+        const target = mobSearch || lastMobSearchTarget
+        if (mobSearch) {
+          lastMobSearchTarget = mobSearch
+          mobSearchRegion = 0
+        } else {
+          mobSearchRegion = Math.min(mobSearchRegion + 1, 6)
+        }
         mode = 'stay'
         followingEntity = null
         woodTaskToken++
@@ -272,11 +287,14 @@ async function connect () {
         const token = huntTaskToken
         try { bot.pathfinder?.setGoal(null) } catch {}
         stopMovement()
-        survivalTask = 'ищу моба: ' + mobSearch.label
-        say('Хорошо, ищу ' + mobSearch.label + '. Осмотрю окрестности и подойду, когда найду.')
-        findMobForOwner(mobSearch, token).catch(error => {
+        mobSearchActive = true
+        survivalTask = 'ищу моба: ' + target.label + (mobSearchRegion ? ' в другом районе' : '')
+        say(mobSearch ? 'Хорошо, ищу ' + target.label + '. Осмотрю окрестности и подойду, когда найду.' : 'Хорошо, попробую в другом районе. Продолжаю искать ' + target.label + '.')
+        findMobForOwner(target, token).catch(error => {
           log('Mob search failed:', error.message)
-          if (token === huntTaskToken) say('Пока не получилось найти ' + mobSearch.label + '. Продолжу искать позже.')
+          if (token === huntTaskToken) say('Пока не получилось найти ' + target.label + '. Продолжу искать позже.')
+        }).finally(() => {
+          if (token === huntTaskToken) mobSearchActive = false
         })
         return
       }
@@ -405,6 +423,8 @@ async function connect () {
         mode = 'stay'
         followingEntity = null
         woodTaskToken++
+        huntTaskToken++
+        mobSearchActive = false
         try { bot.stopDigging() } catch {}
         try { bot.pathfinder?.setGoal(null) } catch {}
         stopMovement()
@@ -474,6 +494,10 @@ function parseMobSearchTarget (command) {
   if (lastMobSearchTarget && /(?:её|ее|его|ей|это|туда|да)/i.test(command)) return lastMobSearchTarget
   return null
 }
+function isMobSearchContinuation (command) {
+  return /(?:попробуй|давай|продолжай|ищи|поищи|найди|отыщи)/iu.test(command) &&
+    /(?:друг(?:ом|ой|ую)\s+(?:район|мест|лес)|район|лес|месте|подальше|дальше|ещ[её]|продолж)/iu.test(command)
+}
 function nearestLoadedMob (names) {
   if (!bot?.entity) return null
   let nearest = null
@@ -530,8 +554,10 @@ async function findMobForOwner (target, token) {
       }
       const p = bot.entity.position
       const angle = Math.random() * Math.PI * 2
-      const x = Math.floor(p.x + Math.cos(angle) * 18)
-      const z = Math.floor(p.z + Math.sin(angle) * 18)
+      // Follow-up requests increase the radius to search a genuinely different area.
+      const searchRadius = 18 + Math.min(mobSearchRegion, 6) * 24
+      const x = Math.floor(p.x + Math.cos(angle) * searchRadius)
+      const z = Math.floor(p.z + Math.sin(angle) * searchRadius)
       try {
         // Search over X/Z, letting the pathfinder choose the correct terrain height.
         // A fixed Y goal often fails on hills, stairs and house exits.
