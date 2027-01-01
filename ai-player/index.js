@@ -597,7 +597,7 @@ async function openDoorAhead () {
 
 
 function isBotInsideHome () {
-  if (!bot?.entity || !homeMemory || !isInsideHomeProtection(bot.entity.position)) return false
+  if (!bot?.entity) return false
   const p = bot.entity.position
   let blockedSides = 0
   for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
@@ -724,6 +724,7 @@ function startMovementLoop () {
       // Use Mineflayer Pathfinder's moving-entity goal, not forward-only steering.
       // GoalFollow recalculates the route as the owner moves and navigates around obstacles.
       if (bot.pathfinder && pathfinderApi && followingEntity !== owner) {
+        if (followExitBusy) return
         if (isBotInsideHome()) {
           if (!followExitBusy) {
             followExitBusy = true
