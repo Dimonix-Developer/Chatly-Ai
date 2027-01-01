@@ -21,16 +21,16 @@ replaceRequired(
 )
 
 let section = fs.readFileSync(sectionFile, 'utf8')
-const conditionalFluidRead = /const solidBlockCount = smartBuffer\\.readInt16BE\\(\\)\\s+let fluidCount\\s+if \\(hasFluidCount\\) \\{\\s+fluidCount = smartBuffer\\.readInt16BE\\(\\)\\s+\\}/
+const conditionalFluidRead = /const solidBlockCount = smartBuffer\.readInt16BE\(\)\s+let fluidCount\s+if \(hasFluidCount\) \{\s+fluidCount = smartBuffer\.readInt16BE\(\)\s+\}/
 if (conditionalFluidRead.test(section)) {
   section = section.replace(
     conditionalFluidRead,
-    'const solidBlockCount = smartBuffer.readInt16BE()\\n      const fluidCount = smartBuffer.readInt16BE()'
+    'const solidBlockCount = smartBuffer.readInt16BE()\n      const fluidCount = smartBuffer.readInt16BE()'
   )
 } else if (!section.includes('const fluidCount = smartBuffer.readInt16BE()')) {
   const blockCountRead = 'const solidBlockCount = smartBuffer.readInt16BE()'
   if (!section.includes(blockCountRead)) throw new Error('Could not locate chunk section block counter: ' + sectionFile)
-  section = section.replace(blockCountRead, blockCountRead + '\\n      const fluidCount = smartBuffer.readInt16BE()')
+  section = section.replace(blockCountRead, blockCountRead + '\n      const fluidCount = smartBuffer.readInt16BE()')
 }
 
 section = section.replace(
