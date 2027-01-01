@@ -95,6 +95,7 @@ let nextExploreAt = 0
 let lastFailedTarget = new Map()
 let woodTaskToken = 0
 let followingEntity = null
+let huntTaskToken = 0
 let homeMemory = null
 const protectedHomes = []
 
@@ -256,6 +257,24 @@ async function connect () {
         .replace(/^(?:пожалуйста[, ]*|ну[, ]*)/i, '')
         .trim()
       log('Owner command:', JSON.stringify(ownerCommand))
+      const mobSearch = parseMobSearchTarget(ownerCommand)
+      if (mobSearch) {
+        mode = 'stay'
+        followingEntity = null
+        woodTaskToken++
+        huntTaskToken++
+        try { bot.stopDigging() } catch {}
+        const token = huntTaskToken
+        try { bot.pathfinder?.setGoal(null) } catch {}
+        stopMovement()
+        survivalTask = 'ищу моба: ' + mobSearch.label
+        say('Хорошо, ищу ' + mobSearch.label + '. Осмотрю окрестности и подойду, когда найду.')
+        findMobForOwner(mobSearch, token).catch(error => {
+          log('Mob search failed:', error.message)
+          if (token === huntTaskToken) say('Пока не получилось найти ' + mobSearch.label + '. Продолжу искать позже.')
+        })
+        return
+      }
       const woodRequest = /(?:добудь|добывай|добыть|собери|собрать|наруби|нарубать)/i.test(ownerCommand) && /(?:дерев|древесин|бревн)/i.test(ownerCommand)
       // A statement about the player's location is conversation, not a command
       // to claim that the bot is home or to overwrite the saved home position.
@@ -376,6 +395,100 @@ async function connect () {
     }
   })
 }
+const MOB_SEARCH_TARGETS = [
+  { label: 'овцу', names: ['sheep'], words: /овц|овеч/iu },
+  { label: 'свинью', names: ['pig'], words: /свин/iu },
+  { label: 'корову', names: ['cow'], words: /коров/iu },
+  { label: 'курицу', names: ['chicken'], words: /куриц|кур(?!сор)/iu },
+  { label: 'лошадь', names: ['horse'], words: /лошад/iu },
+  { label: 'осла', names: ['donkey'], words: /ос[её]л/iu },
+  { label: 'мула', names: ['mule'], words: /мул/iu },
+  { label: 'волка', names: ['wolf'], words: /волк|волка|волку/iu },
+  { label: 'кошку', names: ['cat'], words: /кошк/iu },
+  { label: 'попугая', names: ['parrot'], words: /попуга/iu },
+  { label: 'кролика', names: ['rabbit'], words: /кролик|кролика/iu },
+  { label: 'черепаху', names: ['turtle'], words: /черепах/iu },
+  { label: 'лису', names: ['fox'], words: /лис/iu },
+  { label: 'пчелу', names: ['bee'], words: /пчел|пчелу/iu },
+  { label: 'аксолотля', names: ['axolotl'], words: /аксолотл/iu },
+  { label: 'лам', names: ['llama'], words: /лам/iu },
+  { label: 'верблюда', names: ['camel'], words: /верблюд/iu },
+  { label: 'деревенского жителя', names: ['villager'], words: /жител|деревенск/iu },
+  { label: 'железного голема', names: ['iron_golem'], words: /голем/iu },
+  { label: 'зомби', names: ['zombie'], words: /зомб/iu },
+  { label: 'скелета', names: ['skeleton'], words: /скелет/iu },
+  { label: 'крипера', names: ['creeper'], words: /крипер/iu },
+  { label: 'эндермена', names: ['enderman'], words: /эндермен/iu },
+  { label: 'паука', names: ['spider'], words: /паук|паука/iu }
+]
+function parseMobSearchTarget (command) {
+  if (!/(?:найди|отыщи|поищи|ищи)\\b/i.test(command)) return null
+  return MOB_SEARCH_TARGETS.find(target => target.words.test(command)) || null
+}
+function nearestLoadedMob (names) {
+  if (!bot?.entity) return null
+  let nearest = null
+  let nearestDistance = Infinity
+  for (const entity of Object.values(bot.entities || {})) {
+    if (!entity || entity === bot.entity || entity.type !== 'mob' || !names.includes(entity.name) || !entity.position) continue
+    const distance = bot.entity.position.distanceTo(entity.position)
+    if (distance < nearestDistance) {
+      nearest = entity
+      nearestDistance = distance
+    }
+  }
+  return nearest ? { entity: nearest, distance: nearestDistance } : null
+}
+async function findMobForOwner (target, token) {
+  if (!bot?.entity || !bot.pathfinder || !pathfinderApi) throw new Error('Навигация пока не готова')
+  const maxSearchMs = 180000
+  const startedAt = Date.now()
+  let announcedSearch = false
+  while (Date.now() - startedAt < maxSearchMs && token === huntTaskToken && bot && state === 'online') {
+    const found = nearestLoadedMob(target.names)
+    if (found) {
+      const entity = found.entity
+      say('Нашла ' + target.label + ' примерно в ' + Math.round(found.distance) + ' блоках. Иду к ней.')
+      survivalTask = 'иду к найденной цели: ' + target.label
+      try {
+        await gotoGoal(new pathfinderApi.goals.GoalNear(
+          Math.floor(entity.position.x), Math.floor(entity.position.y), Math.floor(entity.position.z), 2
+        ), 60000)
+      } catch (error) {
+        log('Could not reach mob target:', error.message)
+      }
+      if (token !== huntTaskToken || !bot || state !== 'online') return
+      const stillThere = bot.entities?.[entity.id]
+      if (stillThere && stillThere.position && bot.entity.position.distanceTo(stillThere.position) <= 5) {
+        say('Я рядом, нашла ' + target.label + '.')
+        survivalTask = 'нашла ' + target.label
+        return
+      }
+      say('Цель убежала или пропала из виду. Продолжаю поиск.')
+    } else {
+      if (!announcedSearch) {
+        say('Пока не вижу ' + target.label + ' поблизости. Исследую местность.')
+        announcedSearch = true
+      }
+      const p = bot.entity.position
+      const angle = Math.random() * Math.PI * 2
+      const x = Math.floor(p.x + Math.cos(angle) * 18)
+      const z = Math.floor(p.z + Math.sin(angle) * 18)
+      try {
+        await gotoGoal(new pathfinderApi.goals.GoalNear(x, Math.floor(p.y), z, 4), 25000)
+      } catch (error) {
+        log('Mob search exploration route failed:', error.message)
+      }
+    }
+    await new Promise(resolve => setTimeout(resolve, 1200))
+  }
+  if (token === huntTaskToken && bot && state === 'online') {
+    try { bot.pathfinder?.setGoal(null) } catch {}
+    survivalTask = 'поиск не дал результата: ' + target.label
+    say('Я обыскала доступную местность, но пока не нашла ' + target.label + '. Возможно, нужно исследовать дальше.')
+  }
+}
+
 function findOwnerEntity () {
   if (!bot?.players) return null
   const entry = Object.entries(bot.players).find(([name]) => name.toLowerCase() === config.owner)
