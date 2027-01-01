@@ -480,6 +480,21 @@ async function craftPlanksFromLogs () {
   }
   return false
 }
+async function mineNearbyBlock (names, maxDistance = 28, toolNames = ['stone_pickaxe','iron_pickaxe','diamond_pickaxe','netherite_pickaxe']) {
+  const ids = names.map(name => mcData.blocksByName[name]?.id).filter(Boolean)
+  if (!ids.length) return false
+  const block = bot.findBlock({ matching: ids, maxDistance })
+  if (!block) return false
+  await moveNearBlock(block, 3)
+  const current = bot.blockAt(block.position)
+  if (!current || !ids.includes(current.type)) return false
+  const tool = findInventoryItem(toolNames)
+  if (tool) await bot.equip(tool, 'hand')
+  await bot.lookAt(current.position.offset(0.5, 0.5, 0.5), true)
+  await digSafely(current)
+  log('Mined resource block:', current.name)
+  return true
+}
 async function eatIfNeeded () {
   if (bot.food >= 17) return false
   const food = findInventoryItem(['cooked_beef','cooked_porkchop','cooked_mutton','cooked_chicken','bread','baked_potato','apple','carrot','potato','beef','porkchop','mutton','chicken','rabbit'])
@@ -589,6 +604,34 @@ async function survivalStep () {
           log('Mined stone')
           return
         }
+      }
+    }
+
+    // Stage 5: make useful stone tools before going deeper.
+    if (stonePick) {
+      if (!findInventoryItem(['stone_axe','iron_axe','diamond_axe','netherite_axe']) && cobblestone >= 3) {
+        survivalTask = 'создаю каменный топор'
+        if (await craftOne('stone_axe')) return
+      }
+      if (!findInventoryItem(['stone_sword','iron_sword','diamond_sword','netherite_sword']) && cobblestone >= 2) {
+        survivalTask = 'создаю каменный меч'
+        if (await craftOne('stone_sword')) return
+      }
+      if (!findInventoryItem(['furnace']) && cobblestone >= 8) {
+        survivalTask = 'создаю печь'
+        if (await craftOne('furnace')) { say('Сделала печь для переплавки руды.'); return }
+      }
+      if (inventoryCount('coal') < 8) {
+        survivalTask = 'ищу уголь для факелов и печи'
+        if (await mineNearbyBlock(['coal_ore','deepslate_coal_ore'])) return
+      }
+      if (inventoryCount('iron_ingot') < 5) {
+        survivalTask = 'ищу железную руду'
+        if (await mineNearbyBlock(['iron_ore','deepslate_iron_ore'])) return
+      }
+      if (inventoryCount('torch') < 12 && inventoryCount('coal') > 0 && inventoryCount('stick') > 0) {
+        survivalTask = 'делаю факелы для освещения'
+        if (await craftOne('torch')) return
       }
     }
 
