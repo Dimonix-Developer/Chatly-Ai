@@ -456,11 +456,43 @@ function isInsideHomeProtection (position, radius = 12) {
   return dx * dx + dz * dz <= radius * radius
 }
 
+// Heuristic "building awareness": recognize clusters of crafted blocks around a target.
+// This protects houses even when the owner has not explicitly saved their location.
+function inspectPossibleBuild (position) {
+  if (!position || !bot || !mcData) return { isBuild: false, score: 0, evidence: [] }
+  const craftedPattern = /(?:_planks|_stairs|_slab|_fence|_fence_gate|_door|_trapdoor|_glass|_glass_pane|_wall|_bricks|_terracotta|_concrete|_wool|_carpet|_bed|_banner|_sign|_pressure_plate|_button)$/
+  const strongPattern = /(?:_door|_trapdoor|_glass|_glass_pane|chest|barrel|crafting_table|furnace|smoker|blast_furnace|bed|lantern|torch|lectern|bookshelf|bell|campfire|ladder|scaffolding)/
+  let craftedCount = 0
+  let strongCount = 0
+  const evidence = new Set()
+  for (let dx = -4; dx <= 4; dx++) {
+    for (let dy = -2; dy <= 4; dy++) {
+      for (let dz = -4; dz <= 4; dz++) {
+        const block = bot.blockAt(position.offset(dx, dy, dz))
+        if (!block || block.boundingBox === 'empty') continue
+        if (craftedPattern.test(block.name)) {
+          craftedCount++
+          evidence.add(block.name)
+        }
+        if (strongPattern.test(block.name)) strongCount++
+      }
+    }
+  }
+  const isBuild = craftedCount >= 10 || (craftedCount >= 4 && strongCount >= 1)
+  return { isBuild, score: craftedCount + strongCount * 2, evidence: [...evidence].slice(0, 6) }
+}
+
 async function digSafely (block) {
   if (!block || !bot) return false
   if (isInsideHomeProtection(block.position)) {
     log('Blocked mining inside protected home area:', block.name, block.position)
     say('Не буду ломать блоки рядом с нашим домом. Ищу дерево подальше.')
+    return false
+  }
+  const buildCheck = inspectPossibleBuild(block.position)
+  if (buildCheck.isBuild) {
+    log('Blocked mining near a suspected player-built structure:', block.name, block.position, buildCheck)
+    say('Похоже, здесь постройка. Не буду её разбирать.')
     return false
   }
   let timer
@@ -651,7 +683,15 @@ async function collectNearbyLogs (maxLogs = 16) {
     return leaves.some(leaf => leaf.distanceTo(position) <= 6)
   }
   const blocks = bot.findBlocks({ matching: logIds, maxDistance: 48, count: 128 })
-    .filter(pos => !isInsideHomeProtection(pos) && hasNearbyLeaves(pos))
+    .filter(pos => {
+      if (isInsideHomeProtection(pos) || !hasNearbyLeaves(pos)) return false
+      const buildCheck = inspectPossibleBuild(pos)
+      if (buildCheck.isBuild) {
+        log('Tree candidate rejected because it looks like part of a building:', pos, buildCheck)
+        return false
+      }
+      return true
+    })
   if (!blocks.length) {
     log('No tree trunks found outside the protected home area')
     return false
