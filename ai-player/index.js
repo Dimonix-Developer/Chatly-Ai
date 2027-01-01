@@ -88,6 +88,7 @@ let survivalBusy = false
 let mcData = null
 let pathfinderApi = null
 let lastSurvivalActionAt = 0
+let survivalTask = 'подготовка к выживанию'
 
 function log (...args) { console.log('[chatly_ai]', ...args) }
 function stopMovement () {
@@ -415,18 +416,43 @@ async function craftPlanksFromLogs () {
 }
 async function eatIfNeeded () {
   if (bot.food >= 17) return false
-  const food = findInventoryItem(['cooked_beef','cooked_porkchop','cooked_mutton','cooked_chicken','bread','baked_potato','apple','carrot','potato'])
+  const food = findInventoryItem(['cooked_beef','cooked_porkchop','cooked_mutton','cooked_chicken','bread','baked_potato','apple','carrot','potato','beef','porkchop','mutton','chicken','rabbit'])
   if (!food) return false
   await bot.equip(food, 'hand')
   await bot.consume()
   log('Ate food; hunger:', bot.food)
   return true
 }
+async function huntForFood () {
+  const foodAnimals = Object.values(bot.entities || {}).filter(entity =>
+    entity && entity.position && ['cow','pig','sheep','chicken','rabbit'].includes(entity.name) &&
+    bot.entity.position.distanceTo(entity.position) < 28
+  ).sort((a,b) => bot.entity.position.distanceTo(a.position) - bot.entity.position.distanceTo(b.position))
+  const animal = foodAnimals[0]
+  if (!animal) return false
+  survivalTask = 'добываю еду'
+  await bot.pathfinder.goto(new pathfinderApi.goals.GoalNear(
+    Math.floor(animal.position.x), Math.floor(animal.position.y), Math.floor(animal.position.z), 2
+  ))
+  const weapon = findInventoryItem(['stone_sword','iron_sword','wooden_sword'])
+  if (weapon) await bot.equip(weapon, 'hand')
+  for (let hit = 0; hit < 5 && bot.entities[animal.id]; hit++) {
+    if (bot.entity.position.distanceTo(animal.position) > 4.2) break
+    await bot.lookAt(animal.position.offset(0, 0.6, 0), true)
+    bot.attack(animal)
+    await new Promise(resolve => setTimeout(resolve, 650))
+  }
+  log('Hunted for food:', animal.name)
+  return true
+}
 async function survivalStep () {
   if (!bot || state !== 'online' || !bot.entity || !bot.pathfinder || survivalBusy) return
   survivalBusy = true
   try {
-    if (await eatIfNeeded()) return
+    if (await eatIfNeeded()) { survivalTask = 'восстанавливаю сытость'; return }
+    if (bot.food < 12 && !findInventoryItem(['cooked_beef','cooked_porkchop','cooked_mutton','cooked_chicken','bread','baked_potato','apple','carrot','potato','beef','porkchop','mutton','chicken','rabbit'])) {
+      if (await huntForFood()) return
+    }
 
     const logNames = ['oak_log','birch_log','spruce_log','jungle_log','acacia_log','dark_oak_log','mangrove_log','cherry_log','pale_oak_log']
     const plankNames = logNames.map(name => name.replace('_log', '_planks'))
@@ -436,6 +462,7 @@ async function survivalStep () {
 
     // Stage 1: gather a small reserve of wood before crafting.
     if (logs === 0 && planks < 8) {
+      survivalTask = 'ищу деревья и добываю древесину'
       const collected = await collectNearbyLogs()
       if (collected) { say('Я добыла древесину. Сейчас сделаю доски и инструменты.'); return }
       const p = bot.entity.position
@@ -448,13 +475,15 @@ async function survivalStep () {
     }
 
     // Stage 2: turn every gathered log into planks, then make sticks.
-    if (logs > 0 && await craftPlanksFromLogs()) return
+    if (logs > 0 && await craftPlanksFromLogs()) { survivalTask = 'перерабатываю древесину'; return }
     if (planks >= 2 && inventoryCount('stick') < 4) {
+      survivalTask = 'создаю палки'
       if (await craftOne('stick')) return
     }
 
     // Stage 3: craft and place a table, then make the first pickaxe.
     if (!hasPickaxe) {
+      survivalTask = 'создаю первые инструменты'
       if (!findInventoryItem(['crafting_table']) && !getCraftingTable()) {
         if (await craftOne('crafting_table')) { say('Сделала верстак.'); return }
       }
@@ -473,8 +502,14 @@ async function survivalStep () {
     }
 
     // Stage 4: mine exposed stone with a pickaxe; upgrade to stone tools.
+    const cobblestone = inventoryCount('cobblestone')
     const stonePick = findInventoryItem(['stone_pickaxe','iron_pickaxe','diamond_pickaxe','netherite_pickaxe'])
+    if (!stonePick && cobblestone >= 3 && getCraftingTable()) {
+      survivalTask = 'улучшаю кирку до каменной'
+      if (await craftOne('stone_pickaxe')) { say('У меня теперь каменная кирка!'); return }
+    }
     if (!stonePick) {
+      survivalTask = 'добываю булыжник для каменных инструментов'
       const stoneId = mcData.blocksByName.stone?.id
       const stone = stoneId && bot.findBlock({ matching: stoneId, maxDistance: 20 })
       if (stone) {
@@ -492,6 +527,7 @@ async function survivalStep () {
     }
 
     // Keep progressing deliberately rather than picking a random direction every tick.
+    survivalTask = 'исследую окрестности в поисках ресурсов'
     const pos = bot.entity.position
     const theta = Math.random() * Math.PI * 2
     log('Exploring for the next survival resource')
@@ -523,7 +559,7 @@ function describeBotState () {
   const food = Number.isFinite(bot.food) ? bot.food : '?'
   const owner = findOwnerEntity()
   const distance = owner ? round(p.distanceTo(owner.position)) + ' блоков от владельца' : 'владелец сейчас не виден'
-  return 'Координаты: ' + round(p.x) + ', ' + round(p.y) + ', ' + round(p.z) +
+  return 'Задача: ' + survivalTask + '. Инвентарь: ' + bot.inventory.items().slice(0, 8).map(item => item.name + ' x' + item.count).join(', ') + '. Координаты: ' + round(p.x) + ', ' + round(p.y) + ', ' + round(p.z) +
     '. Здоровье: ' + health + '/20. Сытость: ' + food + '/20. Режим: ' + mode +
     '. Игрок Dimonix: ' + distance + '.'
 }
