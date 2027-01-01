@@ -328,39 +328,90 @@ function findInventoryItem (names) {
   }
   return null
 }
-async function moveNearBlock (block, range = 1) {
+async function moveNearBlock (block, range = 3) {
   if (!block || !bot.pathfinder || !pathfinderApi) return false
   await bot.pathfinder.goto(new pathfinderApi.goals.GoalNear(block.position.x, block.position.y, block.position.z, range))
   return true
 }
+function getCraftingTable () {
+  if (!bot || !mcData?.blocksByName?.crafting_table) return null
+  return bot.findBlock({ matching: mcData.blocksByName.crafting_table.id, maxDistance: 6 })
+}
+async function ensureCraftingTable () {
+  let table = getCraftingTable()
+  if (table) return table
+  const tableItem = findInventoryItem(['crafting_table'])
+  if (!tableItem) {
+    const tableId = mcData.itemsByName.crafting_table?.id
+    const recipe = tableId && bot.recipesFor(tableId, null, 1, null)[0]
+    if (!recipe) return null
+    await bot.craft(recipe, 1, null)
+  }
+  const support = bot.blockAt(bot.entity.position.offset(0, -1, 0))
+  if (!support || support.boundingBox !== 'block') return null
+  const item = findInventoryItem(['crafting_table'])
+  if (!item) return null
+  await bot.equip(item, 'hand')
+  await bot.placeBlock(support, new (require('vec3'))(0, 1, 0))
+  await new Promise(resolve => setTimeout(resolve, 300))
+  table = getCraftingTable()
+  if (table) log('Placed crafting table at', table.position)
+  return table
+}
 async function craftOne (name) {
   const item = mcData?.itemsByName?.[name]
   if (!item) return false
-  const tableBlock = mcData.blocksByName.crafting_table
-  let table = bot.findBlock({ matching: tableBlock.id, maxDistance: 5 })
-  const recipes = bot.recipesFor(item.id, null, 1, table || null)
+  let table = getCraftingTable()
+  let recipes = bot.recipesFor(item.id, null, 1, table || null)
   if (!recipes.length && !table) {
-    const tableItem = findInventoryItem(['crafting_table'])
-    if (tableItem) {
-      await bot.equip(tableItem, 'hand')
-      await bot.placeBlock(bot.blockAt(bot.entity.position.offset(0, -1, 0)), new (require('vec3'))(1, 0, 0))
-      table = bot.findBlock({ matching: tableBlock.id, maxDistance: 5 })
-    }
+    table = await ensureCraftingTable()
+    recipes = bot.recipesFor(item.id, null, 1, table || null)
   }
-  const available = bot.recipesFor(item.id, null, 1, table || null)
-  if (!available.length) return false
-  await bot.craft(available[0], 1, table || null)
+  if (!recipes.length) return false
+  await bot.craft(recipes[0], 1, table || null)
+  log('Crafted', name)
   return true
 }
 async function collectNearbyLogs () {
-  const logIds = ['oak_log','birch_log','spruce_log','jungle_log','acacia_log','dark_oak_log','mangrove_log','cherry_log']
-    .map(name => mcData.blocksByName[name]?.id).filter(Boolean)
-  const block = bot.findBlock({ matching: logIds, maxDistance: 32 })
-  if (!block) return false
-  await moveNearBlock(block, 2)
-  const current = bot.blockAt(block.position)
-  if (current && current.name.endsWith('_log')) await bot.dig(current)
-  return true
+  const logNames = ['oak_log','birch_log','spruce_log','jungle_log','acacia_log','dark_oak_log','mangrove_log','cherry_log','pale_oak_log']
+  const logIds = logNames.map(name => mcData.blocksByName[name]?.id).filter(Boolean)
+  const blocks = bot.findBlocks({ matching: logIds, maxDistance: 24, count: 16 })
+  if (!blocks.length) return false
+  // Prefer low, reachable trunks over leaves or high canopy blocks.
+  blocks.sort((a, b) => a.y - b.y)
+  for (const position of blocks) {
+    try {
+      await bot.pathfinder.goto(new pathfinderApi.goals.GoalNear(position.x, position.y, position.z, 3))
+      const current = bot.blockAt(position)
+      if (!current || !current.name.endsWith('_log')) continue
+      if (bot.entity.position.distanceTo(current.position.offset(0.5, 0.5, 0.5)) > 4.5) continue
+      const axe = findInventoryItem(['wooden_axe','stone_axe','iron_axe','diamond_axe','netherite_axe'])
+      if (axe) await bot.equip(axe, 'hand')
+      await bot.lookAt(current.position.offset(0.5, 0.5, 0.5), true)
+      await bot.dig(current, true)
+      log('Collected', current.name, 'at', position)
+      return true
+    } catch (error) {
+      log('Could not collect log at', position, error.message)
+      try { bot.pathfinder.setGoal(null) } catch {}
+    }
+  }
+  return false
+}
+async function craftPlanksFromLogs () {
+  const names = ['oak_log','birch_log','spruce_log','jungle_log','acacia_log','dark_oak_log','mangrove_log','cherry_log','pale_oak_log']
+  for (const logName of names) {
+    const item = findInventoryItem([logName])
+    if (!item) continue
+    const plankName = logName.replace('_log', '_planks')
+    const plankId = mcData.itemsByName[plankName]?.id
+    const recipe = plankId && bot.recipesFor(plankId, null, 1, null)[0]
+    if (!recipe) continue
+    await bot.craft(recipe, Math.max(1, Math.min(4, item.count)), null)
+    log('Converted', logName, 'to', plankName)
+    return true
+  }
+  return false
 }
 async function eatIfNeeded () {
   if (bot.food >= 17) return false
@@ -376,53 +427,76 @@ async function survivalStep () {
   survivalBusy = true
   try {
     if (await eatIfNeeded()) return
-    const logs = inventoryCount('oak_log') + inventoryCount('birch_log') + inventoryCount('spruce_log') +
-      inventoryCount('jungle_log') + inventoryCount('acacia_log') + inventoryCount('dark_oak_log') +
-      inventoryCount('mangrove_log') + inventoryCount('cherry_log')
-    const planks = inventoryCount('oak_planks') + inventoryCount('birch_planks') + inventoryCount('spruce_planks') +
-      inventoryCount('jungle_planks') + inventoryCount('acacia_planks') + inventoryCount('dark_oak_planks')
+
+    const logNames = ['oak_log','birch_log','spruce_log','jungle_log','acacia_log','dark_oak_log','mangrove_log','cherry_log','pale_oak_log']
+    const plankNames = logNames.map(name => name.replace('_log', '_planks'))
+    const logs = logNames.reduce((sum, name) => sum + inventoryCount(name), 0)
+    const planks = plankNames.reduce((sum, name) => sum + inventoryCount(name), 0)
+    const hasPickaxe = !!findInventoryItem(['wooden_pickaxe','stone_pickaxe','iron_pickaxe','diamond_pickaxe','netherite_pickaxe'])
+
+    // Stage 1: gather a small reserve of wood before crafting.
     if (logs === 0 && planks < 8) {
-      if (await collectNearbyLogs()) { say('Нашла дерево, собираю древесину.'); return }
-      // Explore safely in short steps when no tree is in sight.
+      const collected = await collectNearbyLogs()
+      if (collected) { say('Я добыла древесину. Сейчас сделаю доски и инструменты.'); return }
       const p = bot.entity.position
       const angle = Math.random() * Math.PI * 2
+      log('No tree nearby; searching for trees')
       bot.pathfinder.setGoal(new pathfinderApi.goals.GoalNear(
-        Math.floor(p.x + Math.cos(angle) * 10), Math.floor(p.y), Math.floor(p.z + Math.sin(angle) * 10), 2
+        Math.floor(p.x + Math.cos(angle) * 9), Math.floor(p.y), Math.floor(p.z + Math.sin(angle) * 9), 3
       ))
       return
     }
-    if (logs > 0) {
-      const logItem = findInventoryItem(['oak_log','birch_log','spruce_log','jungle_log','acacia_log','dark_oak_log','mangrove_log','cherry_log'])
-      if (logItem) {
-        const plankName = logItem.name.replace('_log', '_planks')
-        const recipe = bot.recipesFor(mcData.itemsByName[plankName]?.id, null, 1, null)[0]
-        if (recipe) { await bot.craft(recipe, Math.max(1, Math.min(4, logItem.count)), null); say('Перерабатываю древесину в доски.'); return }
-      }
+
+    // Stage 2: turn every gathered log into planks, then make sticks.
+    if (logs > 0 && await craftPlanksFromLogs()) return
+    if (planks >= 2 && inventoryCount('stick') < 4) {
+      if (await craftOne('stick')) return
     }
-    if (!findInventoryItem(['wooden_pickaxe','stone_pickaxe','iron_pickaxe'])) {
-      if (planks < 4) { await collectNearbyLogs(); return }
-      if (!findInventoryItem(['crafting_table']) && !bot.findBlock({ matching: mcData.blocksByName.crafting_table.id, maxDistance: 5 })) {
+
+    // Stage 3: craft and place a table, then make the first pickaxe.
+    if (!hasPickaxe) {
+      if (!findInventoryItem(['crafting_table']) && !getCraftingTable()) {
         if (await craftOne('crafting_table')) { say('Сделала верстак.'); return }
       }
-      if (await craftOne('stick')) return
-      if (await craftOne('wooden_pickaxe')) { say('Сделала деревянную кирку.'); return }
-    }
-    if (!findInventoryItem(['stone_pickaxe','iron_pickaxe'])) {
-      const stone = bot.findBlock({ matching: mcData.blocksByName.stone?.id, maxDistance: 24 })
-      if (stone) {
-        await moveNearBlock(stone, 1)
-        const pick = findInventoryItem(['wooden_pickaxe'])
-        if (pick) await bot.equip(pick, 'hand')
-        const target = bot.blockAt(stone.position)
-        if (target?.name === 'stone') await bot.dig(target)
+      if (!getCraftingTable()) {
+        const table = await ensureCraftingTable()
+        if (!table) {
+          log('Waiting for a safe place to place crafting table')
+          return
+        }
+      }
+      if (await craftOne('wooden_pickaxe')) { say('Сделала деревянную кирку. Теперь добываю камень.'); return }
+      if (planks < 3) {
+        await collectNearbyLogs()
         return
       }
     }
-    // Continue exploring instead of standing still after the first tools.
+
+    // Stage 4: mine exposed stone with a pickaxe; upgrade to stone tools.
+    const stonePick = findInventoryItem(['stone_pickaxe','iron_pickaxe','diamond_pickaxe','netherite_pickaxe'])
+    if (!stonePick) {
+      const stoneId = mcData.blocksByName.stone?.id
+      const stone = stoneId && bot.findBlock({ matching: stoneId, maxDistance: 20 })
+      if (stone) {
+        await moveNearBlock(stone, 3)
+        const target = bot.blockAt(stone.position)
+        const pick = findInventoryItem(['wooden_pickaxe'])
+        if (pick) await bot.equip(pick, 'hand')
+        if (target?.name === 'stone' && bot.entity.position.distanceTo(target.position.offset(0.5,0.5,0.5)) <= 4.5) {
+          await bot.lookAt(target.position.offset(0.5,0.5,0.5), true)
+          await bot.dig(target, true)
+          log('Mined stone')
+          return
+        }
+      }
+    }
+
+    // Keep progressing deliberately rather than picking a random direction every tick.
     const pos = bot.entity.position
     const theta = Math.random() * Math.PI * 2
+    log('Exploring for the next survival resource')
     bot.pathfinder.setGoal(new pathfinderApi.goals.GoalNear(
-      Math.floor(pos.x + Math.cos(theta) * 12), Math.floor(pos.y), Math.floor(pos.z + Math.sin(theta) * 12), 3
+      Math.floor(pos.x + Math.cos(theta) * 10), Math.floor(pos.y), Math.floor(pos.z + Math.sin(theta) * 10), 3
     ))
   } catch (error) {
     log('Survival action failed:', error.message)
