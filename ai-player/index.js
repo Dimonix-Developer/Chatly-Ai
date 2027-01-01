@@ -196,7 +196,10 @@ async function connect () {
       }
     } catch (error) { log('Pathfinder setup failed:', error.message) }
     log('Spawned in world')
-    say('Привет! Я chatly_ai. Я подключилась и готова играть!')
+    if (!greetedThisProcess) {
+      say('Привет! Я chatly_ai. Я снова в игре и продолжаю наши дела.')
+      greetedThisProcess = true
+    }
     startMovementLoop()
     startSurvivalLoop()
   })
@@ -224,7 +227,7 @@ async function connect () {
     const text = String(message || '').trim()
     const lower = text.toLowerCase()
     if (username.toLowerCase() === config.owner) {
-      if (/^(статус|что делаешь|как дела|инвентарь)$/i.test(text)) {
+      if (/^(?:а\s+)?(?:статус|что делаешь|что ты делаешь|как дела|инвентарь)[?!., ]*$/i.test(text.trim())) {
         const items = bot.inventory.items().slice(0, 10).map(item => item.name + ' x' + item.count).join(', ') || 'пока пусто'
         say('Сейчас: ' + survivalTask + '. Здоровье ' + Math.round(bot.health) + '/20, сытость ' + bot.food + '/20. В инвентаре: ' + items)
         return
@@ -540,7 +543,13 @@ async function survivalStep () {
     if (logs === 0 && planks < 8) {
       survivalTask = 'ищу деревья и добываю древесину'
       const collected = await collectNearbyLogs()
-      if (collected) { say('Я добыла древесину. Сейчас сделаю доски и инструменты.'); return }
+      if (collected) {
+        if (Date.now() - lastWoodAnnouncementAt > 60000) {
+          say('Древесина собрана. Следующий шаг — подготовить доски и инструменты.')
+          lastWoodAnnouncementAt = Date.now()
+        }
+        return
+      }
       // Do not replace an active path every 3 seconds: that continually
       // resets pathfinder before the bot can reach its destination.
       if (bot.pathfinder.isMoving()) {
@@ -660,6 +669,8 @@ async function survivalStep () {
 }
 let plannerBusy = false
 let lastPlannerAt = 0
+let lastWoodAnnouncementAt = 0
+let greetedThisProcess = false
 
 async function requestGamePlan () {
   if (!bot || state !== 'online' || !bot.entity || !bot.pathfinder || plannerBusy) return
@@ -794,10 +805,10 @@ async function answerWithChatly (username, question) {
         role: 'system',
         content: [
           'Ты Chatly AI — живой игровой напарник chatly_ai в Minecraft Java.',
-          'Общайся естественно, тепло и по-русски, как игрок в чате: не повторяй приветствие в каждом сообщении, не говори канцеляритом, отвечай кратко и по делу.',
+          'Общайся естественно и по-русски, как игрок в чате. Не повторяй приветствие, отвечай прямо на конкретный вопрос и не пересказывай свою роль.',
           'Ты играешь вместе с Dimonix. Помни предыдущие реплики диалога и используй их, чтобы сохранять тему.',
           'Не выдумывай действия, предметы, события, координаты и то, чего не наблюдаешь. Если не можешь выполнить действие в игре, честно скажи об этом.',
-          'Не повторяй дословно предыдущий ответ. Если игрок повторяет вопрос, ответь по-новому и сообщи только то, что изменилось или что ещё мешает.',
+          'Если спрашивают «что делаешь» или «а что ты делаешь», ответь по полю «Сейчас» из наблюдения. Если спрашивают «где верстак», скажи, видишь ли ты верстак или знаешь ли его координаты; не выдумывай. Не повторяй дословно предыдущий ответ.',
           'Ты можешь описывать только реально доступное наблюдение. Сейчас состояние бота: ' + observation,
           'Текущий режим: ' + mode + '. Ты автономно управляешь персонажем через игровые действия; Chatly AI используется для диалога, а не для каждого шага выживания.',
           'Не утверждай, что добыла ресурсы, построила дом или победила мобов, если это не подтверждено состоянием игры.'
@@ -824,6 +835,9 @@ async function answerWithChatly (username, question) {
     const data = await response.json()
     const answer = String(data.choices?.[0]?.message?.content || data.message || '').replace(/\s+/g, ' ').trim()
     if (!answer) throw new Error('Chatly API returned an empty answer')
+    if (/короткая фраза или пустая строка|верни только один json|\"action\"\s*:/i.test(answer)) {
+      throw new Error('Chatly API returned planner instructions instead of a chat reply')
+    }
     history.push({ role: 'user', content: question }, { role: 'assistant', content: answer })
     conversationHistory.set(key, history.slice(-16))
     // Minecraft chat has a short line limit; keep the answer readable.
