@@ -578,65 +578,92 @@ async function collectNearbyLogs (maxLogs = 5) {
   let collectedCount = 0
   const logNames = ['oak_log','birch_log','spruce_log','jungle_log','acacia_log','dark_oak_log','mangrove_log','cherry_log','pale_oak_log']
   const logIds = logNames.map(name => mcData.blocksByName[name]?.id).filter(Boolean)
-  const blocks = bot.findBlocks({ matching: logIds, maxDistance: 24, count: 16 })
+  const blocks = bot.findBlocks({ matching: logIds, maxDistance: 24, count: 64 })
   if (!blocks.length) return false
-  // Select one exact trunk at a time; never dig whatever happens to be in front.
-  blocks.sort((a, b) => a.y - b.y)
-  for (const position of blocks) {
-    try {
-      await gotoGoal(new pathfinderApi.goals.GoalNear(position.x, position.y, position.z, 3))
-      const current = bot.blockAt(position)
-      if (!current || !current.name.endsWith('_log')) continue
-      if (bot.entity.position.distanceTo(current.position.offset(0.5, 0.5, 0.5)) > 4.2) continue
-      const axe = findInventoryItem(['wooden_axe','stone_axe','iron_axe','diamond_axe','netherite_axe'])
-      if (axe) await bot.equip(axe, 'hand')
 
-      // Try a few viewing angles. Dig only if the raycast hits this exact block.
-      let aimedAtTarget = false
-      for (let attempt = 0; attempt < 4; attempt++) {
-        const fresh = bot.blockAt(position)
-        if (!fresh || fresh.type !== current.type || !fresh.name.endsWith('_log')) break
-        const eyeTarget = fresh.position.offset(0.5, 0.5, 0.5)
-        await bot.lookAt(eyeTarget, true)
-        await new Promise(resolve => setTimeout(resolve, 120))
-        const hit = bot.blockAtCursor(5)
-        if (hit && hit.position.equals(position)) {
-          aimedAtTarget = true
-          break
-        }
-        const yaw = bot.entity.yaw + Math.PI / 2
-        await bot.look(yaw, bot.entity.pitch, true)
-      }
-      if (!aimedAtTarget) {
-        log('Skipped log: target is not directly visible at', position)
-        continue
-      }
-
-      // Re-read the exact coordinates immediately before starting the dig.
-      const target = bot.blockAt(position)
-      const hit = bot.blockAtCursor(5)
-      if (!target || target.type !== current.type || !target.name.endsWith('_log') ||
-          !hit || !hit.position.equals(position)) {
-        log('Skipped log: target changed or raycast no longer matches', position)
-        continue
-      }
-      await digSafely(target)
-      await new Promise(resolve => setTimeout(resolve, 250))
-      const after = bot.blockAt(position)
-      if (after && after.type === target.type) {
-        log('Dig finished but target block remains; not counting as collected', target.name, position)
-        continue
-      }
-      log('Collected exact log', target.name, 'at', position)
-      collectedCount++
-      if (collectedCount >= maxLogs) break
-    } catch (error) {
-      log('Could not collect exact log at', position, error.message)
-      try { bot.stopDigging() } catch {}
-      try { bot.pathfinder.setGoal(null) } catch {}
-    }
+  // Pick the nearest trunk column first and finish that tree before switching trees.
+  const columns = new Map()
+  for (const pos of blocks) {
+    const key = pos.x + ',' + pos.z
+    if (!columns.has(key)) columns.set(key, [])
+    columns.get(key).push(pos)
   }
-  log('Wood gathering finished; collected', collectedCount, 'logs')
+  const ranked = [...columns.values()].sort((a, b) => {
+    const da = bot.entity.position.distanceTo(a[0])
+    const db = bot.entity.position.distanceTo(b[0])
+    return da - db
+  })
+  let treePositions = ranked[0].sort((a, b) => a.y - b.y)
+
+  while (collectedCount < maxLogs) {
+    // Refresh the selected trunk column after every successful break so the bot
+    // can continue upward even when the server updates blocks asynchronously.
+    const first = treePositions[0]
+    if (!first) break
+    const x = first.x
+    const z = first.z
+    const freshColumn = bot.findBlocks({ matching: logIds, maxDistance: 24, count: 64 })
+      .filter(pos => pos.x === x && pos.z === z)
+      .sort((a, b) => a.y - b.y)
+    if (freshColumn.length) treePositions = freshColumn
+
+    let progressed = false
+    for (const position of treePositions) {
+      if (collectedCount >= maxLogs) break
+      try {
+        await gotoGoal(new pathfinderApi.goals.GoalNear(position.x, position.y, position.z, 3))
+        const current = bot.blockAt(position)
+        if (!current || !current.name.endsWith('_log')) continue
+        if (bot.entity.position.distanceTo(current.position.offset(0.5, 0.5, 0.5)) > 4.2) continue
+        const axe = findInventoryItem(['wooden_axe','stone_axe','iron_axe','diamond_axe','netherite_axe'])
+        if (axe) await bot.equip(axe, 'hand')
+
+        let aimedAtTarget = false
+        for (let attempt = 0; attempt < 6; attempt++) {
+          const fresh = bot.blockAt(position)
+          if (!fresh || !fresh.name.endsWith('_log')) break
+          await bot.lookAt(fresh.position.offset(0.5, 0.5, 0.5), true)
+          await new Promise(resolve => setTimeout(resolve, 180))
+          const hit = bot.blockAtCursor(5)
+          if (hit && hit.position.equals(position)) {
+            aimedAtTarget = true
+            break
+          }
+          await new Promise(resolve => setTimeout(resolve, 120))
+        }
+        if (!aimedAtTarget) {
+          log('Skipped trunk log: exact block is not visible at', position)
+          continue
+        }
+
+        const target = bot.blockAt(position)
+        const hit = bot.blockAtCursor(5)
+        if (!target || !target.name.endsWith('_log') || !hit || !hit.position.equals(position)) continue
+        await digSafely(target)
+        await new Promise(resolve => setTimeout(resolve, 650))
+        const after = bot.blockAt(position)
+        if (after && after.name.endsWith('_log')) {
+          log('Trunk log remains after dig; retrying later at', position)
+          continue
+        }
+        collectedCount++
+        progressed = true
+        log('Collected trunk log', target.name, 'at', position, 'total', collectedCount)
+        break
+      } catch (error) {
+        log('Could not collect trunk log at', position, error.message)
+        try { bot.stopDigging() } catch {}
+        try { bot.pathfinder.setGoal(null) } catch {}
+      }
+    }
+    if (!progressed) break
+    // Rebuild the remaining vertical trunk list after each block update.
+    treePositions = bot.findBlocks({ matching: logIds, maxDistance: 24, count: 64 })
+      .filter(pos => pos.x === treePositions[0]?.x && pos.z === treePositions[0]?.z)
+      .sort((a, b) => a.y - b.y)
+    if (!treePositions.length) break
+  }
+  log('Tree gathering finished; collected', collectedCount, 'logs from one trunk')
   return collectedCount > 0
 }
 async function craftPlanksFromLogs () {
