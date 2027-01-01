@@ -462,10 +462,26 @@ async function buildSimpleHouse () {
   )
   const total = blockItems.reduce((sum, item) => sum + item.count, 0)
   if (total < 32) {
-    say('Для небольшого домика нужно примерно 32 строительных блока. Сейчас у меня ' + total + '. Сначала соберу материалы.')
-    survivalTask = 'собираю блоки для домика'
+    say('Материалов пока мало. Сначала соберу древесину и подготовлю блоки для домика.')
+    survivalTask = 'собираю материалы для домика'
     mode = 'survival'
-    return false
+    let attempts = 0
+    while (attempts < 24 && bot?.entity) {
+      const currentBlocks = bot.inventory.items().filter(item => /(_planks|cobblestone|stone|bricks)$/.test(item.name)).reduce((sum, item) => sum + item.count, 0)
+      if (currentBlocks >= 32) break
+      if (await craftPlanksFromLogs()) { attempts++; continue }
+      const gathered = await collectNearbyLogs()
+      if (gathered) { attempts++; continue }
+      startExploreRoute()
+      await new Promise(resolve => setTimeout(resolve, 4500))
+      attempts++
+    }
+    const readyBlocks = bot.inventory.items().filter(item => /(_planks|cobblestone|stone|bricks)$/.test(item.name)).reduce((sum, item) => sum + item.count, 0)
+    if (readyBlocks < 32) {
+      say('Пока не удалось собрать 32 блока. У меня ' + readyBlocks + '. Продолжу искать древесину; попроси меня построить дом ещё раз, когда материалы будут готовы.')
+      return false
+    }
+    return buildSimpleHouse()
   }
   const Vec3 = require('vec3')
   const origin = bot.entity.position
