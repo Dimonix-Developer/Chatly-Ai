@@ -449,8 +449,20 @@ async function gotoGoal (goal, timeoutMs = 12000) {
     clearTimeout(timer)
   }
 }
+function isInsideHomeProtection (position, radius = 12) {
+  if (!homeMemory || !position) return false
+  const dx = position.x - homeMemory.x
+  const dz = position.z - homeMemory.z
+  return dx * dx + dz * dz <= radius * radius
+}
+
 async function digSafely (block) {
   if (!block || !bot) return false
+  if (isInsideHomeProtection(block.position)) {
+    log('Blocked mining inside protected home area:', block.name, block.position)
+    say('Не буду ломать блоки рядом с нашим домом. Ищу дерево подальше.')
+    return false
+  }
   let timer
   try {
     await Promise.race([
@@ -631,10 +643,21 @@ async function collectNearbyLogs (maxLogs = 16) {
   let collectedCount = 0
   const logNames = ['oak_log','birch_log','spruce_log','jungle_log','acacia_log','dark_oak_log','mangrove_log','cherry_log','pale_oak_log']
   const logIds = logNames.map(name => mcData.blocksByName[name]?.id).filter(Boolean)
-  const blocks = bot.findBlocks({ matching: logIds, maxDistance: 24, count: 64 })
-  if (!blocks.length) return false
+  const leafNames = Object.keys(mcData.blocksByName).filter(name => name.endsWith('_leaves'))
+  const leafIds = leafNames.map(name => mcData.blocksByName[name]?.id).filter(Boolean)
+  const hasNearbyLeaves = position => {
+    if (!leafIds.length) return false
+    const leaves = bot.findBlocks({ matching: leafIds, maxDistance: 7, count: 80, point: position })
+    return leaves.some(leaf => leaf.distanceTo(position) <= 6)
+  }
+  const blocks = bot.findBlocks({ matching: logIds, maxDistance: 48, count: 128 })
+    .filter(pos => !isInsideHomeProtection(pos) && hasNearbyLeaves(pos))
+  if (!blocks.length) {
+    log('No tree trunks found outside the protected home area')
+    return false
+  }
 
-  // Pick the nearest trunk column first and finish that tree before switching trees.
+  // Only consider logs with nearby leaves, and never select blocks in the home protection radius.
   const columns = new Map()
   for (const pos of blocks) {
     const key = pos.x + ',' + pos.z
@@ -655,8 +678,8 @@ async function collectNearbyLogs (maxLogs = 16) {
     if (!first) break
     const x = first.x
     const z = first.z
-    const freshColumn = bot.findBlocks({ matching: logIds, maxDistance: 24, count: 64 })
-      .filter(pos => pos.x === x && pos.z === z)
+    const freshColumn = bot.findBlocks({ matching: logIds, maxDistance: 48, count: 128 })
+      .filter(pos => pos.x === x && pos.z === z && !isInsideHomeProtection(pos) && hasNearbyLeaves(pos))
       .sort((a, b) => a.y - b.y)
     if (freshColumn.length) treePositions = freshColumn
 
@@ -713,8 +736,8 @@ async function collectNearbyLogs (maxLogs = 16) {
     }
     if (!progressed) break
     // Rebuild the remaining vertical trunk list after each block update.
-    treePositions = bot.findBlocks({ matching: logIds, maxDistance: 24, count: 64 })
-      .filter(pos => pos.x === treePositions[0]?.x && pos.z === treePositions[0]?.z)
+    treePositions = bot.findBlocks({ matching: logIds, maxDistance: 48, count: 128 })
+      .filter(pos => pos.x === treePositions[0]?.x && pos.z === treePositions[0]?.z && !isInsideHomeProtection(pos) && hasNearbyLeaves(pos))
       .sort((a, b) => a.y - b.y)
     if (!treePositions.length) break
   }
