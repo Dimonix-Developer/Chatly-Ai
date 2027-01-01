@@ -642,11 +642,21 @@ async function exitHomeThroughDoor () {
           floor.boundingBox !== 'empty'
         return clear ? { dx, dz, side, distance: bot.entity.position.distanceTo(side) } : null
       }).filter(Boolean).sort((a, b) => a.distance - b.distance)
-      const nearestSide = sides[0]
-      const oppositeSide = nearestSide && sides.find(side =>
-        side.dx === -nearestSide.dx && side.dz === -nearestSide.dz
-      )
-      if (nearestSide && oppositeSide) candidates.push({ door, sides: [nearestSide, oppositeSide] })
+      // A doorway only connects the two sides along the door's facing axis.
+      // The perpendicular pair is beside the frame/wall and can make the bot
+      // "complete" a route without ever crossing the actual doorway.
+      const facing = props.facing
+      const axis = facing === 'north' ? [0, -1]
+        : facing === 'south' ? [0, 1]
+          : facing === 'east' ? [1, 0]
+            : facing === 'west' ? [-1, 0] : null
+      if (!axis) continue
+      const entry = sides.find(side => side.dx === axis[0] && side.dz === axis[1])
+      const exit = sides.find(side => side.dx === -axis[0] && side.dz === -axis[1])
+      if (entry && exit) {
+        const [nearSide, farSide] = entry.distance <= exit.distance ? [entry, exit] : [exit, entry]
+        candidates.push({ door, sides: [nearSide, farSide], facing })
+      }
     }
     candidates.sort((a, b) => a.sides[0].distance - b.sides[0].distance)
     if (!candidates.length) {
@@ -661,8 +671,14 @@ async function exitHomeThroughDoor () {
       try {
         bot.pathfinder.setGoal(null)
         stopMovement()
+        log('Door exit route:', {
+          facing: candidate.facing,
+          approach: insideSide.side,
+          destination: outsideSide.side,
+          botPosition: bot.entity.position
+        })
         await gotoGoal(new pathfinderApi.goals.GoalNear(
-          Math.floor(insideSide.side.x), Math.floor(insideSide.side.y), Math.floor(insideSide.side.z), 0
+          Math.floor(insideSide.side.x), Math.floor(insideSide.side.y), Math.floor(insideSide.side.z), 1
         ), 18000)
 
         let door = bot.blockAt(candidate.door.position) || candidate.door
@@ -675,10 +691,24 @@ async function exitHomeThroughDoor () {
           log('Explicitly activated home exit door:', door.name, door.position, properties)
         }
 
+        const beforeCrossing = bot.entity.position.clone()
         await gotoGoal(new pathfinderApi.goals.GoalNear(
-          Math.floor(outsideSide.side.x), Math.floor(outsideSide.side.y), Math.floor(outsideSide.side.z), 0
+          Math.floor(outsideSide.side.x), Math.floor(outsideSide.side.y), Math.floor(outsideSide.side.z), 1
         ), 18000)
-        log('Successfully navigated through a wooden door')
+        const afterCrossing = bot.entity.position
+        const destinationDistance = afterCrossing.distanceTo(outsideSide.side)
+        const displacement = beforeCrossing.distanceTo(afterCrossing)
+        log('Door crossing verification:', {
+          before: beforeCrossing,
+          after: afterCrossing,
+          destination: outsideSide.side,
+          destinationDistance,
+          displacement
+        })
+        if (destinationDistance > 2.2 || displacement < 0.7) {
+          throw new Error('Pathfinder reported arrival but bot did not cross the doorway')
+        }
+        log('Verified that bot crossed the wooden doorway')
         return true
       } catch (error) {
         log('Door exit candidate failed:', candidate.door.name, error.message)
