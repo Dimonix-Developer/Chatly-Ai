@@ -249,8 +249,11 @@ async function connect () {
         mode = 'survival'
         survivalTask = 'по команде Dimonix добываю древесину'
         say('Хорошо, иду добывать древесину.')
-        collectNearbyLogs().then(found => {
-          if (!found && bot?.entity) {
+        collectNearbyLogs(5).then(found => {
+          if (found) {
+            survivalTask = 'собрала древесину; проверяю следующие задачи'
+            say('Собрала несколько брёвен. Проверяю, что ещё нужно для выживания.')
+          } else if (bot?.entity) {
             say('Рядом не вижу подходящего дерева. Осмотрюсь и продолжу искать.')
             startExploreRoute()
           }
@@ -571,7 +574,8 @@ async function buildSimpleHouse () {
   }
 }
 
-async function collectNearbyLogs () {
+async function collectNearbyLogs (maxLogs = 5) {
+  let collectedCount = 0
   const logNames = ['oak_log','birch_log','spruce_log','jungle_log','acacia_log','dark_oak_log','mangrove_log','cherry_log','pale_oak_log']
   const logIds = logNames.map(name => mcData.blocksByName[name]?.id).filter(Boolean)
   const blocks = bot.findBlocks({ matching: logIds, maxDistance: 24, count: 16 })
@@ -624,14 +628,16 @@ async function collectNearbyLogs () {
         continue
       }
       log('Collected exact log', target.name, 'at', position)
-      return true
+      collectedCount++
+      if (collectedCount >= maxLogs) break
     } catch (error) {
       log('Could not collect exact log at', position, error.message)
       try { bot.stopDigging() } catch {}
       try { bot.pathfinder.setGoal(null) } catch {}
     }
   }
-  return false
+  log('Wood gathering finished; collected', collectedCount, 'logs')
+  return collectedCount > 0
 }
 async function craftPlanksFromLogs () {
   const names = ['oak_log','birch_log','spruce_log','jungle_log','acacia_log','dark_oak_log','mangrove_log','cherry_log','pale_oak_log']
@@ -886,18 +892,28 @@ async function requestGamePlan () {
     const data = await response.json()
     let raw = String(data.choices?.[0]?.message?.content || '').trim()
     raw = raw.replace(/^\`\`\`(?:json)?\s*/i, '').replace(/\`\`\`$/i, '').trim()
+    const allowed = ['gather_wood','explore','follow','look_around','wait']
     const jsonStart = raw.indexOf('{')
     const jsonEnd = raw.lastIndexOf('}')
-    if (jsonStart < 0 || jsonEnd <= jsonStart) throw new Error('Planner did not return a complete JSON object')
-    const plan = JSON.parse(raw.slice(jsonStart, jsonEnd + 1))
-    const allowed = ['gather_wood','explore','follow','look_around','wait']
-    if (!allowed.includes(plan.action)) throw new Error('Planner returned unsupported action: ' + plan.action)
+    let plan = null
+    if (jsonStart >= 0 && jsonEnd > jsonStart) {
+      try { plan = JSON.parse(raw.slice(jsonStart, jsonEnd + 1)) } catch {}
+    }
+    let selectedAction = plan?.action
+    if (typeof selectedAction !== 'string' || !allowed.includes(selectedAction)) {
+      const normalized = raw.toLowerCase().replace(/[^a-z_]/g, ' ')
+      selectedAction = allowed.find(action => new RegExp('(?:^|\\s)' + action + '(?:$|\\s)').test(normalized))
+    }
+    // CHT-1 sometimes echoes the enum schema instead of selecting an action.
+    if (!selectedAction && /gather_wood\s*\|\s*explore\s*\|\s*follow/.test(raw)) selectedAction = 'gather_wood'
+    if (!selectedAction) throw new Error('Planner returned no recognized action: ' + raw.slice(0, 100))
+    plan = { action: selectedAction }
     // The planner is machine-readable control output, never player-facing chat.
     // Do not forward plan.say: CHT-1 can put prompt placeholders there.
     log('AI chose game action:', plan.action)
     if (plan.action === 'gather_wood') {
       survivalTask = 'ИИ решила добывать древесину'
-      const collected = await collectNearbyLogs()
+      const collected = await collectNearbyLogs(3)
       if (!collected && !bot.pathfinder.isMoving()) startExploreRoute()
     } else if (plan.action === 'explore') {
       survivalTask = 'ИИ исследует окрестности'
