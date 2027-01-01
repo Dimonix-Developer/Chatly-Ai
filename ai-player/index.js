@@ -492,7 +492,12 @@ async function findMobForOwner (target, token) {
       const x = Math.floor(p.x + Math.cos(angle) * 18)
       const z = Math.floor(p.z + Math.sin(angle) * 18)
       try {
-        await gotoGoal(new pathfinderApi.goals.GoalNear(x, Math.floor(p.y), z, 4), 25000)
+        // Search over X/Z, letting the pathfinder choose the correct terrain height.
+        // A fixed Y goal often fails on hills, stairs and house exits.
+        const searchGoal = pathfinderApi.goals.GoalXZ
+          ? new pathfinderApi.goals.GoalXZ(x, z)
+          : new pathfinderApi.goals.GoalNear(x, Math.floor(p.y), z, 4)
+        await gotoGoal(searchGoal, 25000)
       } catch (error) {
         log('Mob search exploration route failed:', error.message)
         // Do not hammer the same unreachable random goal every second.
@@ -1507,7 +1512,10 @@ function startExploreRoute () {
   const angle = Math.random() * Math.PI * 2
   const x = Math.floor(p.x + Math.cos(angle) * 9)
   const z = Math.floor(p.z + Math.sin(angle) * 9)
-  bot.pathfinder.setGoal(new pathfinderApi.goals.GoalNear(x, Math.floor(p.y), z, 3))
+  const goal = pathfinderApi.goals.GoalXZ
+    ? new pathfinderApi.goals.GoalXZ(x, z)
+    : new pathfinderApi.goals.GoalNear(x, Math.floor(p.y), z, 3)
+  bot.pathfinder.setGoal(goal)
   nextExploreAt = Date.now() + 18000
   log('Started safe pathfinder exploration route toward', x, Math.floor(p.y), z)
 }
