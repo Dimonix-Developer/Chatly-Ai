@@ -2,24 +2,39 @@
 
 const http = require('node:http')
 const dns = require('node:dns/promises')
-// Repair malformed literal newline escapes in the cached Prismarine chunk parser.
+// Apply the Minecraft 26.4.1 chunk compatibility patch before Mineflayer loads.
 const fs = require('node:fs')
 const path = require('node:path')
-const chunkFiles = [
-  path.join(__dirname, 'node_modules', 'prismarine-chunk', 'src', 'pc', 'common', 'PaletteChunkSection.js'),
-  path.join(__dirname, 'node_modules', 'prismarine-chunk', 'src', 'pc', '1.18', 'ChunkColumn.js')
-]
-for (const file of chunkFiles) {
-  try {
-    if (!fs.existsSync(file)) continue
-    const source = fs.readFileSync(file, 'utf8')
-    if (source.includes('\\n')) {
-      fs.writeFileSync(file, source.replaceAll('\\n', '\n'))
-      console.log('[chatly_ai] Repaired malformed newline escapes in', path.basename(file))
-    }
-  } catch (error) {
-    console.error('[chatly_ai] Could not repair', path.basename(file), error.message)
+const chunkRoot = path.dirname(require.resolve('prismarine-chunk'))
+const columnFile = path.join(chunkRoot, 'src/pc/1.18/ChunkColumn.js')
+const sectionFile = path.join(chunkRoot, 'src/pc/common/PaletteChunkSection.js')
+
+try {
+  let column = fs.readFileSync(columnFile, 'utf8')
+  column = column.replace(
+    "const hasFluidCount = mcData.version['>=']('26.1')",
+    'const hasFluidCount = true'
+  )
+  fs.writeFileSync(columnFile, column)
+
+  let section = fs.readFileSync(sectionFile, 'utf8')
+  section = section.replaceAll('\\n', '\n')
+  const conditionalFluidRead = /const solidBlockCount = smartBuffer\.readInt16BE\(\)\s+let fluidCount\s+if \(hasFluidCount\) \{\s+fluidCount = smartBuffer\.readInt16BE\(\)\s+\}/
+  if (conditionalFluidRead.test(section)) {
+    section = section.replace(
+      conditionalFluidRead,
+      'const solidBlockCount = smartBuffer.readInt16BE()\n      const fluidCount = smartBuffer.readInt16BE()'
+    )
   }
+  section = section.replace(
+    'if (bitsPerBlock > 16) throw new Error(\`Bits per block is too big: \${bitsPerBlock}\`)',
+    'if (bitsPerBlock > Math.max(16, maxBitsPerBlock)) throw new Error(\`Bits per block is too big: \${bitsPerBlock}\`)'
+  )
+  fs.writeFileSync(sectionFile, section)
+  console.log('[chatly_ai] Applied Minecraft 26.4.1 chunk parser compatibility patch')
+} catch (error) {
+  console.error('[chatly_ai] Chunk parser patch failed:', error.message)
+  throw error
 }
 
 const mineflayer = require('@wp2508/mineflayer')
