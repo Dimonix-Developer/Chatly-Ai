@@ -637,7 +637,11 @@ async function exitHomeThroughDoor () {
           floor.boundingBox !== 'empty'
         return clear ? { dx, dz, side, distance: bot.entity.position.distanceTo(side) } : null
       }).filter(Boolean).sort((a, b) => a.distance - b.distance)
-      if (sides.length >= 2) candidates.push({ door, sides })
+      const nearestSide = sides[0]
+      const oppositeSide = nearestSide && sides.find(side =>
+        side.dx === -nearestSide.dx && side.dz === -nearestSide.dz
+      )
+      if (nearestSide && oppositeSide) candidates.push({ door, sides: [nearestSide, oppositeSide] })
     }
     candidates.sort((a, b) => a.sides[0].distance - b.sides[0].distance)
     if (!candidates.length) {
