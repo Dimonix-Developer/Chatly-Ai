@@ -98,6 +98,7 @@ let followingEntity = null
 let huntTaskToken = 0
 let lastMobSearchTarget = null
 let homeMemory = null
+let homeReturnTask = false
 const protectedHomes = []
 
 function log (...args) { console.log('[chatly_ai]', ...args) }
@@ -286,6 +287,45 @@ async function connect () {
         say('Поняла, ты дома. Я не буду путать твоё местоположение со своим. Скажи, если нужно подойти к тебе.')
         return
       }
+      // "Иди домой" always uses the canonical saved home; it never learns a new one.
+      if (/^(?:(?:пожалуйста|ну)[, ]*)?(?:иди|возвращайся|вернись|пойдём|пойдем)\\s+(?:ко?\\s*)?(?:мне|домой|к\\s+нам|к\\s+нашему\\s+дому)[.!? ]*$/i.test(ownerCommand) ||
+          /^(?:иди|возвращайся|вернись)\\s+в\\s+(?:наш|мой)\\s+дом[.!? ]*$/i.test(ownerCommand)) {
+        if (!homeMemory) {
+          say('Я пока не знаю координаты нашего дома. Покажи его и скажи: «запомни, это наш дом».')
+          return
+        }
+        if (homeMemory.dimension && bot.game?.dimension && homeMemory.dimension !== bot.game.dimension) {
+          say('Наш дом сохранён в другом измерении. Сейчас я не могу проложить туда путь.')
+          return
+        }
+        mode = 'stay'
+        followingEntity = null
+        homeReturnTask = true
+        woodTaskToken++
+        huntTaskToken++
+        try { bot.stopDigging() } catch {}
+        try { bot.pathfinder?.setGoal(null) } catch {}
+        stopMovement()
+        survivalTask = 'возвращаюсь к сохранённому дому'
+        say('Хорошо, иду домой.')
+        const goal = new pathfinderApi.goals.GoalNear(homeMemory.x, homeMemory.y, homeMemory.z, 2)
+        gotoGoal(goal, 120000).then(() => {
+          if (!homeReturnTask || !bot?.entity) return
+          homeReturnTask = false
+          mode = 'stay'
+          survivalTask = 'вернулась к сохранённому дому'
+          say('Я дома.')
+          log('Reached saved home coordinates:', homeMemory)
+        }).catch(error => {
+          homeReturnTask = false
+          try { bot?.pathfinder?.setGoal(null) } catch {}
+          stopMovement()
+          survivalTask = 'не удалось дойти до сохранённого дома'
+          log('Return home failed:', error.message, homeMemory)
+          say('Не получилось дойти до дома: путь пока недоступен. Координаты дома я не меняла.')
+        })
+        return
+      }
       const mentionsHome = /дом(?:а|ик)?/i.test(ownerCommand)
       const asksToRememberHome = mentionsHome &&
         !/(?:построй|строй|построить|строить|сделай|возведи)/i.test(ownerCommand) &&
@@ -361,6 +401,7 @@ async function connect () {
         mode = 'explore'; say('Перехожу в режим исследования.'); return
       }
       if (/^(chatly_ai[, :]*)?(стой|остановись|стоп|хватит|прекрати|stop)$/i.test(text)) {
+        homeReturnTask = false
         mode = 'stay'
         followingEntity = null
         woodTaskToken++
@@ -552,8 +593,7 @@ function rememberOwnerHomeFromDoor () {
   if (!alreadyKnown) {
     protectedHomes.push(anchor)
     while (protectedHomes.length > 30) protectedHomes.shift()
-    homeMemory = anchor
-    log('Remembered a protected home entrance because Dimonix approached its door:', anchor)
+    log('Protected a possible home entrance because Dimonix approached its door (saved home unchanged):', anchor)
   }
   lastOwnerPositionForHome = owner.position.clone()
 }
@@ -744,6 +784,7 @@ function startMovementLoop () {
   clearInterval(moveTimer)
   moveTimer = setInterval(() => {
     if (!bot || state !== 'online' || !bot.entity) return
+    if (homeReturnTask) return
     const owner = findOwnerEntity()
     const now = Date.now()
 
