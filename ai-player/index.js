@@ -239,6 +239,7 @@ async function connect () {
     bot = null
     scheduleReconnect()
   })
+  bot.on('physicsTick', () => { openDoorAhead().catch(error => log('Door interaction failed:', error.message)) })
   bot.on('chat', (username, message) => {
     if (!username || username.toLowerCase() === config.username.toLowerCase()) return
     const text = String(message || '').trim()
@@ -375,6 +376,49 @@ function findOwnerEntity () {
   const entry = Object.entries(bot.players).find(([name]) => name.toLowerCase() === config.owner)
   return entry?.[1]?.entity || null
 }
+let lastDoorInteractionAt = 0
+async function openDoorAhead () {
+  if (!bot?.entity || state !== 'online' || !bot.pathfinder || mode === 'stay') return false
+  if (Date.now() - lastDoorInteractionAt < 1200) return false
+  let moving = false
+  try { moving = bot.pathfinder.isMoving() } catch {}
+  if (!moving && !bot.getControlState('forward')) return false
+
+  // Minecraft yaw: forward is (-sin(yaw), -cos(yaw)).
+  const yaw = bot.entity.yaw
+  const forwardX = -Math.sin(yaw)
+  const forwardZ = -Math.cos(yaw)
+  const origin = bot.entity.position
+  for (const distance of [1, 1.7, 2.3]) {
+    for (const side of [0, -0.35, 0.35]) {
+      const x = Math.floor(origin.x + forwardX * distance + Math.cos(yaw) * side)
+      const z = Math.floor(origin.z + forwardZ * distance + Math.sin(yaw) * side)
+      for (const y of [Math.floor(origin.y), Math.floor(origin.y + 1)]) {
+        const block = bot.blockAt(new (require('vec3').Vec3)(x, y, z))
+        if (!block || !/_door$/.test(block.name) || /iron_door$/.test(block.name)) continue
+        let properties = {}
+        try { properties = block.getProperties() || {} } catch {}
+        if (properties.open === true || properties.open === 'true') continue
+        let door = block
+        if (properties.half === 'upper') {
+          const lower = bot.blockAt(block.position.offset(0, -1, 0))
+          if (lower && lower.name === block.name) door = lower
+        }
+        try {
+          lastDoorInteractionAt = Date.now()
+          await bot.activateBlock(door)
+          log('Opened wooden door while moving:', door.name, door.position)
+          return true
+        } catch (error) {
+          log('Could not open door:', error.message)
+          return false
+        }
+      }
+    }
+  }
+  return false
+}
+
 function startMovementLoop () {
   clearInterval(moveTimer)
   moveTimer = setInterval(() => {
