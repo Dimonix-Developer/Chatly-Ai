@@ -93,6 +93,7 @@ let lastSurvivalActionAt = 0
 let survivalTask = 'подготовка к выживанию'
 let nextExploreAt = 0
 let lastFailedTarget = new Map()
+let woodTaskToken = 0
 
 function log (...args) { console.log('[chatly_ai]', ...args) }
 function stopMovement () {
@@ -249,7 +250,7 @@ async function connect () {
         mode = 'survival'
         survivalTask = 'по команде Dimonix добываю древесину'
         say('Хорошо, иду добывать древесину.')
-        collectNearbyLogs(5).then(found => {
+        collectNearbyLogs(16).then(found => {
           if (found) {
             survivalTask = 'собрала древесину; проверяю следующие задачи'
             say('Собрала несколько брёвен. Проверяю, что ещё нужно для выживания.')
@@ -288,8 +289,14 @@ async function connect () {
       if (/^(chatly_ai[, :]*)?(исследуй|гуляй|explore)$/i.test(text)) {
         mode = 'explore'; say('Перехожу в режим исследования.'); return
       }
-      if (/^(chatly_ai[, :]*)?(стой|остановись|stop)$/i.test(text)) {
-        mode = 'stay'; stopMovement(); say('Остановилась.'); return
+      if (/^(chatly_ai[, :]*)?(стой|остановись|стоп|хватит|прекрати|stop)$/i.test(text)) {
+        mode = 'stay'
+        woodTaskToken++
+        try { bot.stopDigging() } catch {}
+        try { bot.pathfinder?.setGoal(null) } catch {}
+        stopMovement()
+        say('Остановилась. Больше ничего не делаю.')
+        return
       }
       if (/^(chatly_ai[, :]*)?(иди ко мне|ко мне|come here)$/i.test(text)) {
         mode = 'follow'; say('Иду к тебе.'); return
@@ -574,7 +581,9 @@ async function buildSimpleHouse () {
   }
 }
 
-async function collectNearbyLogs (maxLogs = 5) {
+async function collectNearbyLogs (maxLogs = 16) {
+  const taskToken = ++woodTaskToken
+  const isCancelled = () => taskToken !== woodTaskToken || mode !== 'survival' || !bot || state !== 'online'
   let collectedCount = 0
   const logNames = ['oak_log','birch_log','spruce_log','jungle_log','acacia_log','dark_oak_log','mangrove_log','cherry_log','pale_oak_log']
   const logIds = logNames.map(name => mcData.blocksByName[name]?.id).filter(Boolean)
@@ -595,7 +604,7 @@ async function collectNearbyLogs (maxLogs = 5) {
   })
   let treePositions = ranked[0].sort((a, b) => a.y - b.y)
 
-  while (collectedCount < maxLogs) {
+  while (collectedCount < maxLogs && !isCancelled()) {
     // Refresh the selected trunk column after every successful break so the bot
     // can continue upward even when the server updates blocks asynchronously.
     const first = treePositions[0]
@@ -609,9 +618,10 @@ async function collectNearbyLogs (maxLogs = 5) {
 
     let progressed = false
     for (const position of treePositions) {
-      if (collectedCount >= maxLogs) break
+      if (collectedCount >= maxLogs || isCancelled()) break
       try {
         await gotoGoal(new pathfinderApi.goals.GoalNear(position.x, position.y, position.z, 3))
+        if (isCancelled()) break
         const current = bot.blockAt(position)
         if (!current || !current.name.endsWith('_log')) continue
         if (bot.entity.position.distanceTo(current.position.offset(0.5, 0.5, 0.5)) > 4.2) continue
@@ -640,6 +650,7 @@ async function collectNearbyLogs (maxLogs = 5) {
         const hit = bot.blockAtCursor(5)
         if (!target || !target.name.endsWith('_log') || !hit || !hit.position.equals(position)) continue
         await digSafely(target)
+        if (isCancelled()) break
         await new Promise(resolve => setTimeout(resolve, 650))
         const after = bot.blockAt(position)
         if (after && after.name.endsWith('_log')) {
@@ -663,7 +674,7 @@ async function collectNearbyLogs (maxLogs = 5) {
       .sort((a, b) => a.y - b.y)
     if (!treePositions.length) break
   }
-  log('Tree gathering finished; collected', collectedCount, 'logs from one trunk')
+  log('Tree gathering finished; collected', collectedCount, 'logs from one trunk', 'cancelled:', isCancelled())
   return collectedCount > 0
 }
 async function craftPlanksFromLogs () {
