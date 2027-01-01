@@ -169,22 +169,28 @@ async function connect () {
     return
   }
 
+  try {
+    pathfinderApi = require('mineflayer-pathfinder')
+    bot.loadPlugin(pathfinderApi.pathfinder)
+  } catch (error) { log('Pathfinder plugin load failed:', error.message) }
+
   bot.once('spawn', () => {
     state = 'online'
     lastError = null
     reconnectDelay = 5000
     mode = 'survival'
     try {
-      pathfinderApi = require('mineflayer-pathfinder')
-      mcData = require('minecraft-data')(bot.version)
-      bot.loadPlugin(pathfinderApi.pathfinder)
-      bot.once('inject_allowed', () => {
+      if (!pathfinderApi) pathfinderApi = require('mineflayer-pathfinder')
+      if (!mcData) mcData = require('minecraft-data')(config.version)
+      if (bot.pathfinder) {
         const movements = new pathfinderApi.Movements(bot, mcData)
         movements.allowSprinting = true
         movements.canDig = true
         bot.pathfinder.setMovements(movements)
         log('Survival pathfinder ready')
-      })
+      } else {
+        log('Pathfinder plugin is not ready yet')
+      }
     } catch (error) { log('Pathfinder setup failed:', error.message) }
     log('Spawned in world')
     say('Привет! Я chatly_ai. Я подключилась и готова играть!')
