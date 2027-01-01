@@ -394,7 +394,7 @@ async function openDoorAhead () {
       const x = Math.floor(origin.x + forwardX * distance + Math.cos(yaw) * side)
       const z = Math.floor(origin.z + forwardZ * distance + Math.sin(yaw) * side)
       for (const y of [Math.floor(origin.y), Math.floor(origin.y + 1)]) {
-        const block = bot.blockAt(new (require('vec3').Vec3)(x, y, z))
+        const block = bot.blockAt(origin.offset(x - origin.x, y - origin.y, z - origin.z))
         if (!block || !/_door$/.test(block.name) || /iron_door$/.test(block.name)) continue
         let properties = {}
         try { properties = block.getProperties() || {} } catch {}
