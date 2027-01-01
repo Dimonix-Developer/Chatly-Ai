@@ -589,14 +589,14 @@ async function survivalStep () {
       survivalTask = 'улучшаю кирку до каменной'
       if (await craftOne('stone_pickaxe')) { say('У меня теперь каменная кирка!'); return }
     }
-    if (!stonePick) {
+    if (!stonePick || cobblestone < 13) {
       survivalTask = 'добываю булыжник для каменных инструментов'
       const stoneId = mcData.blocksByName.stone?.id
       const stone = stoneId && bot.findBlock({ matching: stoneId, maxDistance: 20 })
       if (stone) {
         await moveNearBlock(stone, 3)
         const target = bot.blockAt(stone.position)
-        const pick = findInventoryItem(['wooden_pickaxe'])
+        const pick = findInventoryItem(['stone_pickaxe','iron_pickaxe','diamond_pickaxe','netherite_pickaxe','wooden_pickaxe'])
         if (pick) await bot.equip(pick, 'hand')
         if (target?.name === 'stone' && bot.entity.position.distanceTo(target.position.offset(0.5,0.5,0.5)) <= 4.5) {
           await bot.lookAt(target.position.offset(0.5,0.5,0.5), true)
