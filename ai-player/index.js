@@ -242,20 +242,27 @@ async function connect () {
     if (!username || username.toLowerCase() === config.username.toLowerCase()) return
     const text = String(message || '').trim()
     const lower = text.toLowerCase()
+    log('Chat received:', JSON.stringify(username), JSON.stringify(text))
     if (username.toLowerCase() === config.owner) {
       const ownerCommand = text
         .replace(/^chatly[_ ]ai[, :]*/i, '')
         .replace(/^(?:пожалуйста[, ]*|ну[, ]*)/i, '')
         .trim()
+      log('Owner command:', JSON.stringify(ownerCommand))
       const woodRequest = /(?:добудь|добывай|добыть|собери|собрать|наруби|нарубать)/i.test(ownerCommand) && /(?:дерев|древесин|бревн)/i.test(ownerCommand)
-      if (/(?:запомни|запоминай|это|вот)\\b/i.test(ownerCommand) && /(?:наш|мой|твой)?\\s*дом|дом\\s*(?:наш|мой)/i.test(ownerCommand) || /^(?:запомни[, ]*)?(?:это|вот)?\\s*(?:наш|мой)\\s+дом[.! ]*$/i.test(ownerCommand)) {
-        const p = bot.entity?.position
+      const mentionsHome = /\\bдом(?:а|ик)?\\b/i.test(ownerCommand)
+      const asksToRememberHome = mentionsHome &&
+        !/(?:построй|строй|построить|строить|сделай|возведи)\\w*/i.test(ownerCommand) &&
+        /(?:запомни|запоминай|запомнить|это|вот|наш|мой|тут|здесь|наше место)/i.test(ownerCommand)
+      if (asksToRememberHome) {
+        const ownerPosition = findOwnerEntity()?.position
+        const p = ownerPosition || bot.entity?.position
         if (p) {
           homeMemory = { x: Math.round(p.x), y: Math.round(p.y), z: Math.round(p.z), dimension: bot.game?.dimension || 'unknown', savedAt: Date.now() }
-          log('Saved home location:', homeMemory)
-          say('Запомнила! Это наш дом. Записала его координаты: ' + homeMemory.x + ', ' + homeMemory.y + ', ' + homeMemory.z + '.')
+          log('Saved home location from', ownerPosition ? 'owner position' : 'bot position', homeMemory)
+          say('Запомнила! Это наш дом. Записала координаты: ' + homeMemory.x + ', ' + homeMemory.y + ', ' + homeMemory.z + '.')
         } else {
-          say('Хочу запомнить наш дом, но сейчас не могу определить своё местоположение.')
+          say('Сейчас не могу определить координаты дома.')
         }
         return
       }
