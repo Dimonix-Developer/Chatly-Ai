@@ -24,11 +24,11 @@ try {
   // to exactly one declaration, and always consume the counter on 26.4.1.
   section = section.replace(
     /const solidBlockCount = smartBuffer\.readInt16BE\(\)\s+const fluidCount = smartBuffer\.readInt16BE\(\)\s+let fluidCount\s+if \(hasFluidCount\) \{\s+fluidCount = smartBuffer\.readInt16BE\(\)\s+\}/,
-    'const solidBlockCount = smartBuffer.readInt16BE()\\n      const fluidCount = smartBuffer.readInt16BE()'
+    'const solidBlockCount = smartBuffer.readInt16BE()\n      const fluidCount = smartBuffer.readInt16BE()'
   )
   section = section.replace(
     /const solidBlockCount = smartBuffer\.readInt16BE\(\)\s+let fluidCount\s+if \(hasFluidCount\) \{\s+fluidCount = smartBuffer\.readInt16BE\(\)\s+\}/,
-    'const solidBlockCount = smartBuffer.readInt16BE()\\n      const fluidCount = smartBuffer.readInt16BE()'
+    'const solidBlockCount = smartBuffer.readInt16BE()\n      const fluidCount = smartBuffer.readInt16BE()'
   )
   section = section.replace(
     'if (bitsPerBlock > 16) throw new Error(\`Bits per block is too big: \${bitsPerBlock}\`)',
