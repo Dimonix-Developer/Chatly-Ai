@@ -227,6 +227,23 @@ async function connect () {
     const text = String(message || '').trim()
     const lower = text.toLowerCase()
     if (username.toLowerCase() === config.owner) {
+      if (/^(?:chatly[_ ]ai[, :]*)?(?:добудь|добывай|собери|наруби)\s+(?:мне\s+)?(?:дерево|древесину|брёвна|бревна)[!. ]*$/i.test(text)) {
+        mode = 'survival'
+        survivalTask = 'по команде Dimonix добываю древесину'
+        say('Поняла. Иду добывать древесину.')
+        collectNearbyLogs().then(found => {
+          if (!found && bot?.entity) startExploreRoute()
+        }).catch(error => log('Manual wood command failed:', error.message))
+        return
+      }
+      if (/^(?:chatly[_ ]ai[, :]*)?(?:построй|строй)\s+(?:мне\s+)?(?:дом|домик|убежище)[!. ]*$/i.test(text)) {
+        mode = 'stay'
+        stopMovement()
+        buildSimpleHouse().then(built => {
+          if (!built && mode !== 'survival') mode = 'survival'
+        }).catch(error => log('Manual house command failed:', error.message))
+        return
+      }
       if (/^(?:а\s+)?(?:статус|что делаешь|что ты делаешь|как дела|инвентарь)[?!., ]*$/i.test(text.trim())) {
         const items = bot.inventory.items().slice(0, 10).map(item => item.name + ' x' + item.count).join(', ') || 'пока пусто'
         say('Сейчас: ' + survivalTask + '. Здоровье ' + Math.round(bot.health) + '/20, сытость ' + bot.food + '/20. В инвентаре: ' + items)
@@ -437,6 +454,80 @@ async function craftOne (name) {
   log('Crafted', name)
   return true
 }
+
+async function buildSimpleHouse () {
+  if (!bot?.entity || !mcData) return false
+  const blockItems = bot.inventory.items().filter(item =>
+    /(_planks|cobblestone|stone|bricks)$/.test(item.name)
+  )
+  const total = blockItems.reduce((sum, item) => sum + item.count, 0)
+  if (total < 32) {
+    say('Для небольшого домика нужно примерно 32 строительных блока. Сейчас у меня ' + total + '. Сначала соберу материалы.')
+    survivalTask = 'собираю блоки для домика'
+    mode = 'survival'
+    return false
+  }
+  const Vec3 = require('vec3')
+  const origin = bot.entity.position
+  const baseY = Math.floor(origin.y) - 1
+  let base = null
+  for (let radius = 0; radius <= 4 && !base; radius++) {
+    for (let dx = -radius; dx <= radius && !base; dx++) {
+      for (let dz = -radius; dz <= radius && !base; dz++) {
+        const floor = bot.blockAt(new Vec3(Math.floor(origin.x) + dx, baseY, Math.floor(origin.z) + dz))
+        if (floor && floor.boundingBox === 'block') base = floor.position.offset(0, 1, 0)
+      }
+    }
+  }
+  if (!base) { say('Не нашла ровное место для домика.'); return false }
+  const palette = blockItems.slice()
+  let paletteIndex = 0
+  let currentItem = palette[0]
+  await bot.equip(currentItem, 'hand')
+  const placeAt = async (x, y, z) => {
+    const targetPos = base.offset(x, y, z)
+    const target = bot.blockAt(targetPos)
+    if (!target || !['air','cave_air','void_air'].includes(target.name)) return true
+    const support = bot.blockAt(targetPos.offset(0, -1, 0))
+    if (!support || support.boundingBox !== 'block') return false
+    if (!currentItem || currentItem.count <= 0) {
+      paletteIndex++
+      currentItem = palette[paletteIndex]
+      if (!currentItem) return false
+      await bot.equip(currentItem, 'hand')
+    }
+    await bot.placeBlock(support, new Vec3(0, 1, 0))
+    await new Promise(resolve => setTimeout(resolve, 180))
+    return true
+  }
+  try {
+    survivalTask = 'строю небольшой домик'
+    say('Начинаю строить небольшой домик рядом с собой.')
+    // 3x3 floor.
+    for (let x = 0; x < 3; x++) for (let z = 0; z < 3; z++) {
+      if (!(await placeAt(x, 0, z))) throw new Error('Не удалось уложить пол')
+    }
+    // Two-high perimeter walls, leaving a doorway in the front.
+    for (let y = 1; y <= 2; y++) {
+      for (let x = 0; x < 3; x++) for (let z = 0; z < 3; z++) {
+        const edge = x === 0 || x === 2 || z === 0 || z === 2
+        if (!edge || (z === 0 && x === 1 && y <= 2)) continue
+        if (!(await placeAt(x, y, z))) throw new Error('Не удалось поставить стену')
+      }
+    }
+    for (let x = 0; x < 3; x++) for (let z = 0; z < 3; z++) {
+      if (!(await placeAt(x, 3, z))) throw new Error('Не удалось поставить крышу')
+    }
+    say('Домик готов! Я построила стены и крышу.')
+    survivalTask = 'построила небольшой домик'
+    return true
+  } catch (error) {
+    log('House building failed:', error.message)
+    say('Я начала строить, но размещение блоков не удалось: ' + error.message.slice(0, 70))
+    return false
+  }
+}
+
 async function collectNearbyLogs () {
   const logNames = ['oak_log','birch_log','spruce_log','jungle_log','acacia_log','dark_oak_log','mangrove_log','cherry_log','pale_oak_log']
   const logIds = logNames.map(name => mcData.blocksByName[name]?.id).filter(Boolean)
