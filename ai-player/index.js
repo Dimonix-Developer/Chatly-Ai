@@ -305,11 +305,14 @@ async function connect () {
       answerWithChatly(username, text)
       return
     }
-    // Other players can address the bot explicitly by its nickname.
-    if (lower.startsWith('chatly_ai') || lower.startsWith('chatly ai')) {
-      const question = text.replace(/^chatly[_ ]ai[, :]*/i, '').trim()
+    // Other players can address the bot by name or ask a direct question.
+    const addressed = lower.startsWith('chatly_ai') || lower.startsWith('chatly ai')
+    const looksLikeQuestion = /[?？]$/.test(text) ||
+      /^(?:кто|что|где|когда|почему|зачем|как|сколько|можешь|можно|ты|тебе|твой|твоя|твои|помоги|сделай|построй|пойд[её]шь|будешь)\b/i.test(text)
+    if (addressed || looksLikeQuestion) {
+      const question = addressed ? text.replace(/^chatly[_ ]ai[, :]*/i, '').trim() : text
       if (question) answerWithChatly(username, question)
-      else say('Я здесь! Напиши: chatly_ai исследуй, следуй за мной или стой.')
+      else say('Я здесь! Что хочешь узнать?')
     }
   })
 }
@@ -1013,13 +1016,28 @@ function describeBotState () {
     '. Здоровье: ' + health + '/20. Сытость: ' + food + '/20. Режим: ' + mode +
     '. Игрок Dimonix: ' + distance + '.'
 }
-async function answerWithChatly (username, question) {
+const pendingChatMessages = []
+let chatQueueRunning = false
+function answerWithChatly (username, question) {
+  pendingChatMessages.push({ username, question })
+  if (!chatQueueRunning) drainChatQueue()
+}
+async function drainChatQueue () {
+  chatQueueRunning = true
+  while (pendingChatMessages.length) {
+    const next = pendingChatMessages.shift()
+    const wait = Math.max(0, 1300 - (Date.now() - lastChatAt))
+    if (wait) await new Promise(resolve => setTimeout(resolve, wait))
+    await processChatlyMessage(next.username, next.question)
+  }
+  chatQueueRunning = false
+}
+async function processChatlyMessage (username, question) {
   const userKey = username.toLowerCase()
   const normalizedQuestion = question.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim()
   const previous = lastQuestionByUser.get(userKey)
   if (previous && previous.text === normalizedQuestion && Date.now() - previous.at < 20000) return
-  // Do not mark a question as handled until the AI is actually ready to process it.
-  if (aiBusy || Date.now() - lastChatAt < 1200) return
+  // Messages are processed sequentially; questions are not silently dropped.
   lastQuestionByUser.set(userKey, { text: normalizedQuestion, at: Date.now() })
   aiBusy = true
   lastChatAt = Date.now()
@@ -1032,7 +1050,7 @@ async function answerWithChatly (username, question) {
         role: 'system',
         content: [
           'Ты Chatly AI — живой игровой напарник chatly_ai в Minecraft Java.',
-          'Общайся естественно и по-русски, как обычный игрок Minecraft. Не начинай каждый ответ с приветствия. Не называй себя искусственным интеллектом без прямого вопроса. Не отказывайся от игровых поручений только потому, что ты бот: у тебя есть игровые действия и инструменты.',
+          'Общайся естественно и по-русски, как обычный игрок Minecraft. Отвечай по существу на каждый вопрос, поддерживай разговор, задавай уместные уточняющие вопросы и помни контекст. Не начинай каждый ответ с приветствия и не повторяй одну и ту же фразу. Не называй себя искусственным интеллектом без прямого вопроса. Не отказывайся от игровых поручений только потому, что ты бот: у тебя есть игровые действия и инструменты.',
           'Ты играешь вместе с Dimonix. Помни предыдущие реплики диалога и используй их, чтобы сохранять тему.',
           'Не выдумывай уже выполненные действия, предметы и координаты. Игровые поручения выполняй через подключённые игровые функции; если действие не удалось, кратко объясни конкретную причину.',
           'Если спрашивают «что делаешь» или «а что ты делаешь», ответь по полю «Сейчас» из наблюдения. Если спрашивают «где верстак», скажи, видишь ли ты верстак или знаешь ли его координаты; не выдумывай. Не повторяй дословно предыдущий ответ.',
@@ -1050,7 +1068,7 @@ async function answerWithChatly (username, question) {
       body: JSON.stringify({
         model: config.aiModel,
         messages,
-        max_tokens: 140,
+        max_tokens: 220,
         temperature: 0.8
       }),
       signal: AbortSignal.timeout(60000)
