@@ -44,7 +44,7 @@ function scheduleReconnect () {
   reconnectDelay = Math.min(reconnectDelay * 1.5, 30000)
 }
 async function resolveMinecraftServer () {
-  const recordName = '_minecraft._tcp.' + config.host.replace(/\\.$/, '')
+  const recordName = '_minecraft._tcp.' + config.host.replace(/\.$/, '')
   const records = await dns.resolveSrv(recordName)
   if (!records.length) throw new Error('No SRV records found for ' + recordName)
   const minPriority = Math.min(...records.map(record => record.priority))
@@ -60,7 +60,7 @@ async function resolveMinecraftServer () {
   } else {
     selected = candidates[Math.floor(Math.random() * candidates.length)]
   }
-  const targetHost = selected.name.replace(/\\.$/, '')
+  const targetHost = selected.name.replace(/\.$/, '')
   if (!targetHost || targetHost === '.') throw new Error('Minecraft SRV record has no target host')
   if (!Number.isInteger(selected.port) || selected.port < 1 || selected.port > 65535) {
     throw new Error('Minecraft SRV record contains an invalid port')
