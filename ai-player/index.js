@@ -94,6 +94,7 @@ let survivalTask = 'подготовка к выживанию'
 let nextExploreAt = 0
 let lastFailedTarget = new Map()
 let woodTaskToken = 0
+let followingEntity = null
 
 function log (...args) { console.log('[chatly_ai]', ...args) }
 function stopMovement () {
@@ -248,6 +249,7 @@ async function connect () {
       const woodRequest = /(?:добудь|добывай|добыть|собери|собрать|наруби|нарубать)/i.test(ownerCommand) && /(?:дерев|древесин|бревн)/i.test(ownerCommand)
       if (woodRequest || /^(?:дерево|древесину|брёвна|бревна)$/i.test(ownerCommand)) {
         mode = 'survival'
+        followingEntity = null
         survivalTask = 'по команде Dimonix добываю древесину'
         say('Хорошо, иду добывать древесину.')
         collectNearbyLogs(16).then(found => {
@@ -267,6 +269,7 @@ async function connect () {
       if (/(?:построй|строй|построить|строить|помоги|помогай|сделай)/i.test(ownerCommand) && /(?:дом|домик|убежищ)/i.test(ownerCommand) ||
           /^(?:дом|домик|убежище)\s+(?:построй|строй)/i.test(ownerCommand)) {
         mode = 'survival'
+        followingEntity = null
         survivalTask = 'готовлюсь построить дом'
         say('Хорошо, начинаю строить дом. Сначала проверю материалы и место для постройки.')
         buildSimpleHouse().catch(error => {
@@ -284,13 +287,14 @@ async function connect () {
         mode = 'survival'; say('Перехожу в самостоятельное выживание. Буду собирать ресурсы и готовить инструменты.'); return
       }
       if (/^(chatly_ai[, :]*)?(следуй за мной|иди за мной|follow me)$/i.test(text)) {
-        mode = 'follow'; say('Хорошо, иду за тобой.'); return
+        mode = 'follow'; followingEntity = null; try { bot.pathfinder?.setGoal(null) } catch {}; say('Хорошо, теперь иду прямо за тобой.'); return
       }
       if (/^(chatly_ai[, :]*)?(исследуй|гуляй|explore)$/i.test(text)) {
         mode = 'explore'; say('Перехожу в режим исследования.'); return
       }
       if (/^(chatly_ai[, :]*)?(стой|остановись|стоп|хватит|прекрати|stop)$/i.test(text)) {
         mode = 'stay'
+        followingEntity = null
         woodTaskToken++
         try { bot.stopDigging() } catch {}
         try { bot.pathfinder?.setGoal(null) } catch {}
@@ -299,7 +303,7 @@ async function connect () {
         return
       }
       if (/^(chatly_ai[, :]*)?(иди ко мне|ко мне|come here)$/i.test(text)) {
-        mode = 'follow'; say('Иду к тебе.'); return
+        mode = 'follow'; followingEntity = null; try { bot.pathfinder?.setGoal(null) } catch {}; say('Иду к тебе.'); return
       }
       // Owner messages are sent to Chatly AI even without the "chatly_ai" prefix.
       answerWithChatly(username, text)
@@ -348,17 +352,24 @@ function startMovementLoop () {
 
     if (mode === 'follow') {
       if (!owner?.position) {
+        if (followingEntity) {
+          try { bot.pathfinder?.setGoal(null) } catch {}
+          followingEntity = null
+        }
         stopMovement()
         return
       }
-      const distance = bot.entity.position.distanceTo(owner.position)
-      if (distance > 3.2) {
-        bot.setControlState('forward', true)
-        bot.setControlState('sprint', distance > 9)
-        // Small occasional hop while following; do not jump continuously.
-        bot.setControlState('jump', distance > 5 && Math.random() < 0.12)
-      } else {
-        stopMovement()
+      // Use Mineflayer Pathfinder's moving-entity goal, not forward-only steering.
+      // GoalFollow recalculates the route as the owner moves and navigates around obstacles.
+      if (bot.pathfinder && pathfinderApi && followingEntity !== owner) {
+        try {
+          stopMovement()
+          bot.pathfinder.setGoal(new pathfinderApi.goals.GoalFollow(owner, 2), true)
+          followingEntity = owner
+          log('Following owner with dynamic pathfinder goal')
+        } catch (error) {
+          log('Could not start owner follow:', error.message)
+        }
       }
       return
     }
