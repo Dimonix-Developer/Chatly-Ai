@@ -5,8 +5,7 @@
   "description": "Chatly AI autonomous Minecraft Java player for Fabric-compatible servers",
   "main": "index.js",
   "scripts": {
-    "start": "node index.js",
-    "postinstall": "node patch-prismarine.js"
+    "start": "node index.js"
   },
   "engines": {
     "node": ">=22"
