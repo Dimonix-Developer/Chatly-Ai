@@ -77,6 +77,8 @@ let mode = 'follow'
 let moveTimer = null
 let reconnectTimer = null
 let reconnectDelay = 5000
+let reconnectNotBefore = 0
+let connectInProgress = false
 let aiBusy = false
 let lastChatAt = 0
 const conversationHistory = new Map()
@@ -106,10 +108,11 @@ function say (message) {
 }
 function scheduleReconnect () {
   if (reconnectTimer) return
+  const wait = Math.max(reconnectDelay, reconnectNotBefore - Date.now(), 5000)
   reconnectTimer = setTimeout(() => {
     reconnectTimer = null
     connect()
-  }, reconnectDelay)
+  }, wait)
   reconnectDelay = Math.min(reconnectDelay * 1.5, 30000)
 }
 async function resolveMinecraftServer () {
@@ -137,6 +140,8 @@ async function resolveMinecraftServer () {
   return { host: targetHost, port: selected.port, recordName }
 }
 async function connect () {
+  if (connectInProgress) return
+  connectInProgress = true
   if (bot) {
     try { bot.removeAllListeners(); bot.quit('Reconnecting') } catch {}
     bot = null
@@ -150,6 +155,7 @@ async function connect () {
     lastError = 'SRV lookup failed: ' + error.message
     state = 'error'
     log(lastError)
+    connectInProgress = false
     scheduleReconnect()
     return
   }
@@ -168,9 +174,12 @@ async function connect () {
     lastError = error.message
     state = 'error'
     log('Create bot failed:', error.message)
+    connectInProgress = false
     scheduleReconnect()
     return
   }
+  const thisBot = bot
+  connectInProgress = false
 
   try {
     pathfinderApi = require('mineflayer-pathfinder')
@@ -196,22 +205,26 @@ async function connect () {
       }
     } catch (error) { log('Pathfinder setup failed:', error.message) }
     log('Spawned in world')
-    if (!greetedThisProcess) {
-      say('Я вернулась в игру. Продолжаю наши дела.')
-      greetedThisProcess = true
-    }
+    // Do not send an unsolicited greeting on every spawn/reconnect.
     startMovementLoop()
     startSurvivalLoop()
   })
   bot.on('kicked', reason => {
     lastError = typeof reason === 'string' ? reason : JSON.stringify(reason)
     log('Kicked:', lastError)
+    if (/duplicate_login/i.test(lastError)) {
+      // Render may briefly overlap old/new instances during a deploy. Avoid a rapid
+      // reconnect loop that would repeatedly kick the instance already online.
+      reconnectNotBefore = Date.now() + 60000
+      reconnectDelay = Math.max(reconnectDelay, 15000)
+    }
   })
   bot.on('error', error => {
     lastError = error.message
     log('Minecraft error:', error.message)
   })
   bot.on('end', reason => {
+    if (bot !== thisBot) return
     log('Disconnected:', reason || 'connection ended')
     state = 'offline'
     clearInterval(moveTimer)
@@ -231,8 +244,8 @@ async function connect () {
         .replace(/^chatly[_ ]ai[, :]*/i, '')
         .replace(/^(?:пожалуйста[, ]*|ну[, ]*)/i, '')
         .trim()
-      if (/^(?:(?:ты\s+)?(?:можешь\s+)?(?:пожалуйста\s+)?(?:добудь|добывай|собери|наруби)|(?:мне\s+)?(?:нужно|надо)\s+(?:добыть|собрать))\b.*(?:дерев|древесин|бревн)/i.test(ownerCommand) ||
-          /^(?:дерево|древесину|брёвна|бревна)\s+(?:добудь|собери)/i.test(ownerCommand)) {
+      const woodRequest = /(?:добудь|добывай|добыть|собери|собрать|наруби|нарубать)/i.test(ownerCommand) && /(?:дерев|древесин|бревн)/i.test(ownerCommand)
+      if (woodRequest || /^(?:дерево|древесину|брёвна|бревна)$/i.test(ownerCommand)) {
         mode = 'survival'
         survivalTask = 'по команде Dimonix добываю древесину'
         say('Хорошо, иду добывать древесину.')
@@ -853,7 +866,7 @@ async function requestGamePlan () {
     }
     const prompt = [
       'Ты управляешь игровым персонажем chatly_ai в Minecraft. Выбери СЛЕДУЮЩЕЕ одно действие по текущему наблюдению.',
-      'Верни только один JSON-объект без Markdown: {"action":"gather_wood|explore|follow|look_around|wait","say":"короткая фраза или пустая строка"}.',
+      'Верни только один JSON-объект без Markdown и без поля say: {"action":"gather_wood|explore|follow|look_around|wait"}. Не добавляй пояснения.',
       'gather_wood — подойти к ближайшему дереву и добыть древесину; explore — пройти к новой безопасной точке; follow — подойти к Dimonix; look_around — осмотреться; wait — остановиться.',
       'Не выдумывай предметы и события. Не выбирай несуществующие действия. Не повторяй одно и то же действие бесконечно: учитывай наблюдение и текущую задачу.',
       'Сейчас наблюдение: ' + JSON.stringify(observation)
@@ -864,8 +877,8 @@ async function requestGamePlan () {
       body: JSON.stringify({
         model: config.aiModel,
         messages: [{ role: 'system', content: 'Ты игровой планировщик. Отвечай строго JSON.' }, { role: 'user', content: prompt }],
-        max_tokens: 220,
-        temperature: 0.25
+        max_tokens: 450,
+        temperature: 0.1
       }),
       signal: AbortSignal.timeout(60000)
     })
@@ -873,7 +886,10 @@ async function requestGamePlan () {
     const data = await response.json()
     let raw = String(data.choices?.[0]?.message?.content || '').trim()
     raw = raw.replace(/^\`\`\`(?:json)?\s*/i, '').replace(/\`\`\`$/i, '').trim()
-    const plan = JSON.parse(raw)
+    const jsonStart = raw.indexOf('{')
+    const jsonEnd = raw.lastIndexOf('}')
+    if (jsonStart < 0 || jsonEnd <= jsonStart) throw new Error('Planner did not return a complete JSON object')
+    const plan = JSON.parse(raw.slice(jsonStart, jsonEnd + 1))
     const allowed = ['gather_wood','explore','follow','look_around','wait']
     if (!allowed.includes(plan.action)) throw new Error('Planner returned unsupported action: ' + plan.action)
     // The planner is machine-readable control output, never player-facing chat.
@@ -903,8 +919,7 @@ async function requestGamePlan () {
     }
   } catch (error) {
     log('AI game planner failed:', error.message)
-    // Keep the character safe and try again on the next planning cycle.
-    try { if (bot?.pathfinder && !bot.pathfinder.isMoving()) startExploreRoute() } catch {}
+    // Invalid planner output must not trigger random movement. Retry on the next cycle.
   } finally {
     plannerBusy = false
   }
